@@ -29,22 +29,6 @@
   font-display: block;
 }
 
-/* Always reserve the scrollbar's width, even on a page short enough not to
-   need one. Explore is ~5300px tall and Match My Room is ~900px, so moving
-   between tabs added and removed the scrollbar, the viewport changed width by
-   ~15px, and the header — which is justify-content: space-between and so
-   pinned to the right edge — jumped sideways by exactly that much on every
-   switch. Measured: a 15px viewport change moves the tabs 15px.
-
-   Headless browsers use overlay scrollbars and never show this, which is why
-   it survived testing; it is only visible in a real desktop browser. */
-html {
-  scrollbar-gutter: stable;
-}
-@supports not (scrollbar-gutter: stable) {
-  html { overflow-y: scroll; }
-}
-
 body {
   font-family: Georgia, 'Times New Roman', serif;
   background: var(--bg);

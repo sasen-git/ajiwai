@@ -24,6 +24,26 @@
                  #acct-links            about        (a, .who)
    ========================================================================== */
 
+/* Always reserve the scrollbar's width, on every page, even ones short enough
+   not to need one. Without this the viewport changes width by ~15px whenever a
+   page or tab is tall enough to scroll and the next one is not, and the header
+   — justify-content: space-between, so pinned to the right edge — jumps
+   sideways by exactly that much. Measured: a 15px viewport change moves the
+   tabs 15px.
+
+   This lives in header.css and not style.css because index.html and about.html
+   link only this file. Putting it in style.css fixed /app, /faq and /privacy
+   and left the landing page and About still jumping, which is precisely the
+   pair of routes that were reported: home -> gallery, and Tastemaker -> About.
+
+   Headless browsers use overlay scrollbars and never reproduce any of this. */
+html {
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  html { overflow-y: scroll; }
+}
+
 :root {
   --nav-gap: 0.9rem;        /* space between items inside one row */
   --nav-group-gap: 1.8rem;  /* 2x --nav-gap: enough to read as a deliberate break */
