@@ -2759,7 +2759,17 @@ main > section[id$="-view"].view-settling { opacity: 0; }
      you get the counts on one line and the words on the next */
   white-space: nowrap;
 }
-.sf-count b { color: var(--ink); font-weight: 600; margin-right: 0.15rem; }
+/* .sf-body b is the artist's name — 1.15rem and display:block. The count's
+   own <b> lives inside .sf-body and inherited both, so the number took a whole
+   line to itself and pushed its label onto the next one. white-space could not
+   help: a block element breaks regardless. */
+.sf-count b {
+  display: inline;
+  font-size: inherit;
+  margin: 0 0.15rem 0 0;
+  color: var(--ink);
+  font-weight: 600;
+}
 .sf-count:hover { color: var(--ink); }
 
 #follow-pop {
@@ -2804,8 +2814,31 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .fl-name { font-size: 0.88rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-empty { padding: 1.6rem 1rem; text-align: center; font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
 
-/* what a listing has collected in public, shown on the artist's own card */
-.lc-engage { display: block; margin-top: 0.2rem; font-size: 0.76rem; color: var(--muted); }
+/* What a listing has collected in public, on the artist's own card. Both
+   counts always show, including zero: "no notes yet" is information an artist
+   wants, and a missing icon would be indistinguishable from a count of none. */
+.lc-engage { display: flex; gap: 0.7rem; margin-top: 0.3rem; }
+.lc-stat {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  font-style: normal; font-size: 0.76rem; color: var(--muted);
+}
+.lc-stat svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+/* filled and inked once there is something to see, so a glance down the list
+   picks out the pieces people are responding to */
+.lc-stat.on { color: var(--ink); }
+.lc-stat.on svg { fill: currentColor; stroke: currentColor; }
+
+/* your own photo is a button to change it */
+.avatar-editable { cursor: pointer; transition: filter 0.15s, opacity 0.15s; }
+.avatar-editable:hover { filter: brightness(0.93); }
+
+/* the same edit controls the Profile tab has, on the storefront */
+.sf-edits { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-top: 0.5rem; }
+
+/* the engagement row inside the Studio's own detail view */
+.work-engage { margin: 0.4rem 0 0.2rem; }
+.work-engage .lc-engage { gap: 0.9rem; }
+#work-talk { margin-top: 1.2rem; border-top: 1px solid var(--line); padding-top: 0.9rem; }
 
 @media (max-width: 820px) {
   .fl-card { width: 100%; max-height: 76vh; }

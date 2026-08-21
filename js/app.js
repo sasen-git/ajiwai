@@ -2834,6 +2834,34 @@ function resizeToDataUrl(file, size) {
 
 // mode: 'onboard' (role question first, then all chunks) or a single step key
 // for edits from the profile page.
+// The same edit controls wherever a person is looking at their own profile.
+// They used to exist only on the Profile tab, so an artist working in the
+// Studio had to leave it to change their own name, bio or photo.
+function editButtons(a) {
+  const edits = [['basics', 'edit basics']];
+  if (a.roles.includes('artist')) {
+    edits.push(['practice', 'your practice'], ['identity', 'identity & background'], ['tags', 'tags']);
+  }
+  if (a.roles.includes('buyer')) edits.push(['prefs', 'preferences']);
+  return edits.map(([key, label]) => {
+    const b = document.createElement('button');
+    b.className = 'ghost-btn';
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', () => startWizard(key));
+    return b;
+  });
+}
+
+// Your own photo is always a way to change it. The Basics step opens with the
+// photo control at the top, so this lands exactly where you meant to go.
+function wireAvatarClick(el) {
+  if (!el || account?.demo) return;
+  el.classList.add('avatar-editable');
+  el.title = 'Change your photo';
+  el.addEventListener('click', () => startWizard('basics'));
+}
+
 function startWizard(mode) {
   showAuthPop();
   $('auth-signin').hidden = true;
@@ -2878,7 +2906,15 @@ function renderRoleStep() {
 
 function renderWizardStep() {
   const step = wiz.steps[wiz.idx];
-  if (!step) { closeAuthPop(); if (!$('profile-view').hidden) renderProfile(); return; }
+  if (!step) {
+    closeAuthPop();
+    // Refresh whatever is on screen. Editing basics from the Studio used to
+    // leave the storefront showing the old name and photo until you navigated
+    // away and back, which reads as the save not having worked.
+    if (!$('profile-view').hidden) renderProfile();
+    if (!$('studio-view').hidden) renderStudio();
+    return;
+  }
   const dots = wiz.steps.length > 1
     ? `<div class="wz-dots">${wiz.steps.map((_, i) =>
       `<span class="${i === wiz.idx ? 'on' : i < wiz.idx ? 'done' : ''}"></span>`).join('')}</div>`
@@ -3046,6 +3082,7 @@ async function renderProfile() {
   }
   const a = account;
   $('pf-avatar').src = a.avatar || '';
+  wireAvatarClick($('pf-avatar'));
   const isArtist = a.roles.includes('artist');
   $('pf-name').textContent = (isArtist ? a.artistDisplay : '') || a.name || a.email;
   const line = [
@@ -3070,17 +3107,7 @@ async function renderProfile() {
   } else {
     $('pf-bio').textContent = a.bio || '';
   }
-  const edits = [['basics', 'edit basics']];
-  if (isArtist) edits.push(['practice', 'your practice'], ['identity', 'identity & background'], ['tags', 'tags']);
-  if (a.roles.includes('buyer')) edits.push(['prefs', 'preferences']);
-  if (!account.demo) $('pf-edits').replaceChildren(...edits.map(([key, label]) => {
-    const b = document.createElement('button');
-    b.className = 'ghost-btn';
-    b.type = 'button';
-    b.textContent = label;
-    b.addEventListener('click', () => startWizard(key));
-    return b;
-  }));
+  if (!account.demo) $('pf-edits').replaceChildren(...editButtons(a));
 
   await catalogReady;
   renderProfileLikes();
@@ -3687,13 +3714,20 @@ async function postComment() {
   renderTalk();
 }
 
-async function mountComments(workId) {
+// hostId lets the Studio's own detail view show the same thread as Explore.
+// Only one is ever mounted: the inner ids (talk-list, talk-input, ...) are
+// created by this function, so leaving a stale copy in the other container
+// would put duplicates in the document and $() would find the wrong one.
+async function mountComments(workId, hostId = 'art-talk') {
   talk.workId = workId;
   talk.items = [];
   talk.failed = false;
   talk.replyTo = null;
   talk.known.clear();
-  const host = $('art-talk');
+  for (const el of document.querySelectorAll('.art-talk')) {
+    if (el.id !== hostId) el.replaceChildren();
+  }
+  const host = $(hostId);
   if (!host) return;
   const signedIn = account && !account.demo;
   host.innerHTML = `
@@ -4003,14 +4037,19 @@ function feedbackList(l) {
 // What the piece has collected in public. The artist could previously only
 // find this by hunting their own work down in Explore, which is a strange way
 // to learn that someone left them a note.
+const ICON_HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2s-7.3-4.5-7.3-9.6a4 4 0 0 1 7.3-2.3 4 4 0 0 1 7.3 2.3c0 5.1-7.3 9.6-7.3 9.6Z"/></svg>';
+const ICON_NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4.8H4a1 1 0 0 0-1 1v9.4a1 1 0 0 0 1 1h3v3.4l3.9-3.4H20a1 1 0 0 0 1-1V5.8a1 1 0 0 0-1-1Z"/></svg>';
+
 function engagementLine(l) {
   const likes = Number(l.like_count ?? 0);
   const notes = Number(l.comment_count ?? 0);
-  if (!likes && !notes) return '';
-  const bits = [];
-  if (likes) bits.push(`♥ ${likes}`);
-  if (notes) bits.push(`${notes} note${notes === 1 ? '' : 's'}`);
-  return `<span class="lc-engage">${bits.join(' · ')}</span>`;
+  // Zero is worth showing here, unlike in the public grid: an artist checking
+  // their own work wants to know it has no notes yet, not be left guessing
+  // whether the number is missing or the count is nought.
+  return `<span class="lc-engage">
+    <i class="lc-stat${likes ? ' on' : ''}" title="${likes} like${likes === 1 ? '' : 's'}">${ICON_HEART}${likes}</i>
+    <i class="lc-stat${notes ? ' on' : ''}" title="${notes} note${notes === 1 ? '' : 's'}">${ICON_NOTE}${notes}</i>
+  </span>`;
 }
 
 // Counts first, names on demand. The panel is only fetched when opened, and an
@@ -4068,7 +4107,10 @@ async function renderStudio() {
         <button type="button" class="sf-count" data-list="followers"><b>–</b> followers</button>
         <button type="button" class="sf-count" data-list="following"><b>–</b> following</button>
       </p>
+      <div class="sf-edits" id="sf-edits"></div>
     </div>`;
+  if (!account.demo) $('sf-edits').replaceChildren(...editButtons(account));
+  wireAvatarClick($('storefront').querySelector('img, .sf-blank'));
   loadFollowCounts();
   studioTab('listings'); // always land on Listings when opening the Studio
   if (account.demo) {
@@ -4215,6 +4257,7 @@ function closeWorkPop() {
   el.classList.remove('open');
   document.body.classList.remove('modal-open');
   setTimeout(() => { el.hidden = true; $('work-body').replaceChildren(); }, 200);
+  talk.workId = null;
 }
 
 // /api/listings hands back the wizard's photo shape; normalise it to the one
@@ -4250,7 +4293,14 @@ function openListingPop(l) {
       ['ships from', [l.ship_from, l.lead_time].filter(Boolean).join(' · ')],
       ['ship note', l.ship_note],
     ],
+    // The same conversation the piece has in Explore. Opening your own work
+    // from the Studio used to show every fact about it and none of what
+    // anyone had said, so the only way to read your own notes was to find the
+    // listing in the public grid.
+    extra: `<div class="work-engage">${engagementLine(l)}</div>
+      <section class="art-talk" id="work-talk"></section>`,
   });
+  mountComments(l.id, 'work-talk');
 }
 
 // Human-readable payout state for the artist (hold-until-delivered). The funds
