@@ -2360,6 +2360,11 @@ async function initAccount() {
   }
   markAccountReady();   // signed in or genuinely signed out: either is an answer
   if (!account) { renderAccount(); return; }
+  // Warm the slow one now, in the background, so the Studio opens instantly
+  // later. Returning from Stripe onboarding always asks again.
+  if (account.roles?.includes('artist')) {
+    loadConnect({ fresh: new URLSearchParams(location.search).has('connect') });
+  }
   try {
     renderAccount();
     await loadLikes();
@@ -4016,8 +4021,12 @@ async function renderStudio() {
     return;
   }
   $('new-listing').hidden = false;
-  await renderPayoutBanner();
-  renderStudioOrders();
+  // Three independent fetches. In series the Studio waited for /api/connect to
+  // come back before it even asked for the listings, and the sales tab was not
+  // awaited at all, so it landed after the view was already on screen. Started
+  // together and settled together, the whole view arrives at once.
+  const banner = renderPayoutBanner();
+  const sales = renderStudioOrders();
   let listings = [];
   try { listings = (await (await fetch('/api/listings')).json()).listings ?? []; } catch { /* offline */ }
   const by = (s) => listings.filter((l) => l.status === s).length;
@@ -4070,6 +4079,10 @@ async function renderStudio() {
     return card;
   }) : [Object.assign(document.createElement('p'),
     { className: 'pf-empty', textContent: 'no listings yet — “+ new listing” to get started' })]));
+
+  // Settle only once the payout banner and the sales tab have landed too, so
+  // switchTab fades in a finished view rather than one that grows afterwards.
+  await Promise.allSettled([banner, sales]);
 }
 
 // A listing or a sale, opened in full: every photo, every detail the artist
@@ -4190,11 +4203,25 @@ let ARTIST_SHARE_PCT = 87;
 // Payout readiness banner in the Studio. Stripe collects and verifies bank
 // details — Ajiwai never sees them. An artist must be payout-ready before a
 // listing can go live (enforced server-side too).
+// /api/connect asks Stripe for the account's real state, which costs 400-700ms
+// — far and away the slowest thing the Studio waits on, and the reason the view
+// used to sit blank. Fetched once per page load and shared, and warmed in the
+// background at sign-in, so opening the Studio does not pay for it at all.
+let connectPromise = null;
+function loadConnect({ fresh = false } = {}) {
+  if (fresh || !connectPromise) {
+    connectPromise = fetch('/api/connect')
+      .then((r) => r.json())
+      .catch(() => null);          // null means "could not ask", not "not set up"
+  }
+  return connectPromise;
+}
+
 async function renderPayoutBanner() {
   const el = $('studio-payout');
   if (!el) return;
-  let s = { status: 'none' };
-  try { s = await (await fetch('/api/connect')).json(); } catch { el.hidden = true; return; }
+  const s = await loadConnect();
+  if (!s) { el.hidden = true; return; }
   if (Number.isFinite(s.artistSharePct)) ARTIST_SHARE_PCT = s.artistSharePct;
   el.hidden = false;
   el.style.cssText = 'margin:.5rem 0 1rem;padding:.85rem 1rem;border-radius:10px;'
@@ -4969,8 +4996,13 @@ async function loadNotifications() {
       const d = await r.json();
       notif.items = d.items || [];
       notif.unread = d.unread || 0;
-    }
-  } catch { /* offline: keep the last known state rather than blanking it */ }
+      notif.unavailable = !!d.unavailable;
+    } else { notif.unavailable = true; }
+  } catch {
+    // Offline is its own case: the last known list is better than a blank one,
+    // and an error banner for a dropped connection is noise.
+    notif.unavailable = navigator.onLine !== false;
+  }
   notif.loading = false;
   paintBell();
   if (notif.open) renderNotifList();
@@ -4996,7 +5028,10 @@ function renderNotifList() {
   if (!list) return;
   $('notif-read-all').disabled = !notif.unread;
   if (!notif.items.length) {
-    list.innerHTML = '<li class="np-empty">Nothing yet. Sales and notes on your work land here.</li>';
+    // "nothing here" and "could not look" must not read the same
+    list.innerHTML = notif.unavailable
+      ? '<li class="np-empty">Couldn\'t load your notifications. Try again in a moment.</li>'
+      : '<li class="np-empty">Nothing yet. Sales and notes on your work land here.</li>';
     return;
   }
   list.replaceChildren(...notif.items.map((n) => {
@@ -8353,8 +8388,13 @@ function hideDesktopOnly() {
   gate.classList.remove('inline');
 }
 
+// Bumped on every switch so a slow render cannot reveal a view you have since
+// navigated away from.
+let viewSeq = 0;
+
 function switchTab(name) {
   const prev = analytics.tab();
+  const seq = ++viewSeq;
   for (const v of ['match', 'gallery', 'profile', 'saved', 'taste', 'studio', 'artist', 'admin', 'rooms', 'orders', 'settings']) {
     $(`${v}-view`).hidden = v !== name;
   }
@@ -8368,15 +8408,32 @@ function switchTab(name) {
   }
   document.querySelectorAll('.tab').forEach((t) =>
     t.classList.toggle('active', t.dataset.tab === name));
-  if (name === 'profile') renderProfile();
-  if (name === 'gallery') renderGallery();
-  if (name === 'saved') renderSaved();
-  if (name === 'taste') renderTaste();
-  if (name === 'studio') renderStudio();
-  if (name === 'admin') renderAdmin();
-  if (name === 'rooms') renderRoomsPage();
-  if (name === 'orders') renderOrders();
-  if (name === 'settings') renderSettings();
+
+  // Hold the view blank while it builds, then fade it in fully formed. The
+  // timeout is a floor, not a schedule: whichever comes first wins, so a render
+  // that hangs or throws can never strand someone on an invisible page.
+  const view = $(`${name}-view`);
+  const settling = view && !view.hidden;
+  if (settling) view.classList.add('view-settling');
+  const reveal = () => {
+    if (seq !== viewSeq) return;          // they moved on; that switch owns the reveal
+    view?.classList.remove('view-settling');
+  };
+
+  let building;
+  if (name === 'profile') building = renderProfile();
+  if (name === 'gallery') building = renderGallery();
+  if (name === 'saved') building = renderSaved();
+  if (name === 'taste') building = renderTaste();
+  if (name === 'studio') building = renderStudio();
+  if (name === 'admin') building = renderAdmin();
+  if (name === 'rooms') building = renderRoomsPage();
+  if (name === 'orders') building = renderOrders();
+  if (name === 'settings') building = renderSettings();
+  if (settling) {
+    Promise.resolve(building).catch(() => {}).then(() => requestAnimationFrame(reveal));
+    setTimeout(reveal, 1200);
+  }
   if (name !== prev) analytics.page(name, prev);
   // Record where you are, so a refresh comes back here instead of falling back
   // to whichever tab happens to be marked active in app.html (Match My Room).

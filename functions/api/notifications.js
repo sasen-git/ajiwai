@@ -37,10 +37,18 @@ export async function onRequestGet(context) {
         at: r.created_at,
       })),
     });
-  } catch {
-    // pre-v16: no table yet. An empty bell is the honest answer and keeps the
-    // header working rather than failing the whole account row.
-    return json({ unread: 0, items: [] });
+  } catch (e) {
+    // A missing table is expected before v16, and for that an empty bell is
+    // the honest answer. Everything else must not render the same way: a D1
+    // outage or a statement broken by a later migration would show as "you
+    // have no notifications", which is pixel-identical to the truth, so
+    // nobody would ever report it and we would never find out.
+    //
+    // (v16 is applied now, so the branch this catch was written for cannot
+    // happen any more — leaving it swallowing everything else was the bug.)
+    const missing = /no such table|no such column/i.test(e?.message || '');
+    if (!missing) console.log('notifications read failed', e?.message);
+    return json({ unread: 0, items: [], unavailable: !missing });
   }
 }
 
