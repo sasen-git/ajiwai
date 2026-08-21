@@ -3947,10 +3947,12 @@ function seeInRoom(it) {
 async function openArtistView(artistId) {
   let card = null;
   let sections = {};
+  let studio = {};
   try {
     const d = await (await fetch(`/api/artists?id=${encodeURIComponent(artistId)}`)).json();
     card = d.artist ?? null;
     sections = d.sections ?? {};
+    studio = d.studio ?? {};
   } catch { /* offline */ }
   if (!card) return;
   let works = [];
@@ -3963,6 +3965,14 @@ async function openArtistView(artistId) {
   const p = card.practice ?? {};
   const line = [card.location, card.pronouns, card.age].filter(Boolean).join(' · ');
   const chips = [...card.identity, ...card.tags].slice(0, 6);
+  // The room this storefront hangs in. Validated again here because the page
+  // renders whatever the API sends, and an unknown wall must fall back to the
+  // default rather than to an unstyled section.
+  const wall = ROOM_WALLS.some(([k]) => k === studio.wall) ? studio.wall : 'gesso';
+  const hang = ROOM_HANGS.some(([k]) => k === studio.hang) ? studio.hang : 'gallery';
+  const entrance = works.find((w) => w.id === studio.featured) ?? null;
+  const gridWorks = works.map((w, i) => ({ w, i })).filter(({ w }) => w !== entrance);
+  $('artist-view').dataset.wall = wall;
   $('artist-view').innerHTML = `
     <div id="profile-head">
       ${card.avatar ? `<img id="pf-avatar" src="${esc(card.avatar)}" alt="">` : '<div class="ac-blank" style="width:108px;height:108px"></div>'}
@@ -3977,9 +3987,20 @@ async function openArtistView(artistId) {
     p.commissions ? 'commissions open' : '',
     (p.types ?? []).slice(0, 3).join(', '),
   ].filter(Boolean).map(esc).join(' · ')}</p>
+        ${studio.listening ? `<p class="av-listening">\u266a ${studio.listeningUrl
+    ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening)}</a>`
+    : esc(studio.listening)}</p>` : ''}
         <button type="button" class="btn small" id="av-follow">follow</button>
       </div>
     </div>
+    ${entrance ? `
+    <figure class="av-entrance" id="av-entrance">
+      <img src="${esc(entrance.media[0] ?? '')}" alt="${esc(entrance.title)}">
+      <figcaption><strong>${esc(entrance.title)}</strong>
+        <span>${artPrice({ priceCents: entrance.priceCents })}</span>
+        ${studio.note ? `<em class="av-walltext">${esc(studio.note)}</em>` : ''}
+      </figcaption>
+    </figure>` : ''}
     ${sections.following?.length ? `<div class="pf-section"><h3>following</h3>
       <p class="pf-empty">${sections.following.map(esc).join(' · ')}</p></div>` : ''}
     ${sections.likedIds ? `<div class="pf-section"><h3>liked pieces</h3>
@@ -3990,8 +4011,8 @@ async function openArtistView(artistId) {
     .join('') || '<p class="pf-empty">nothing public yet</p>'}</div></div>` : ''}
     <div class="pf-section">
       <h3>works</h3>
-      ${works.length
-    ? `<div class="pf-likes-grid">${works.map((w, i) => `
+      ${gridWorks.length
+    ? `<div class="av-works hang-${hang}">${gridWorks.map(({ w, i }) => `
           <figure class="gallery-item" data-i="${i}">
             ${artImgTag(w.media[0] ?? '', w.title, w, i)}
             ${w.status === 'sold' ? '<span class="orig-badge sold">sold</span>' : '<span class="orig-badge">original</span>'}
@@ -4022,6 +4043,7 @@ async function openArtistView(artistId) {
     fig.addEventListener('click', () => openArtPop(listingItem(works[Number(fig.dataset.i)]))));
   document.querySelectorAll('#artist-view .met-work').forEach((fig) =>
     fig.addEventListener('click', () => openArtPop(metItem(metWorks[Number(fig.dataset.m)]))));
+  if (entrance) $('av-entrance')?.addEventListener('click', () => openArtPop(listingItem(entrance)));
   switchTab('artist');
 }
 
@@ -4235,6 +4257,132 @@ function openFollowList(which) {
 
 function closeFollowPop() { $('follow-pop').hidden = true; }
 
+// --- your room ---------------------------------------------------------------
+// The storefront customization a gallery would recognise. Curators control a
+// small vocabulary — the wall, the hang, what greets you at the entrance, the
+// atmosphere — and that is exactly what an artist gets here. Never raw markup
+// and never a free colour picker: the room stays ajiwai's architecture with
+// the artist's choices inside it.
+const ROOM_WALLS = [
+  ['gesso', 'white cube'],
+  ['bone', 'warm white'],
+  ['dove', 'pale grey'],
+  ['slate', 'photography grey'],
+  ['charcoal', 'near black'],
+  ['viridian', 'gallery green'],
+  ['oxblood', 'salon red'],
+  ['prussian', 'deep blue'],
+];
+const ROOM_HANGS = [
+  ['gallery', 'gallery', 'an even grid, quiet spacing'],
+  ['eyeline', 'eye line', 'one work per wall, museum pacing'],
+  ['salon', 'salon', 'a dense cluster, floor to ceiling'],
+];
+// tiny line-art diagrams, same hairline style as the upload studio's slots
+const ROOM_HANG_ART = {
+  gallery: '<rect x="4" y="5" width="10" height="8"/><rect x="17" y="5" width="10" height="8"/><rect x="30" y="5" width="10" height="8"/><rect x="4" y="17" width="10" height="8"/><rect x="17" y="17" width="10" height="8"/><rect x="30" y="17" width="10" height="8"/>',
+  eyeline: '<path d="M2 15h10M32 15h10" stroke-dasharray="2 3"/><rect x="15" y="8" width="14" height="14"/>',
+  salon: '<rect x="4" y="3" width="12" height="9"/><rect x="18" y="4" width="8" height="6"/><rect x="28" y="3" width="12" height="12"/><rect x="4" y="14" width="8" height="12"/><rect x="14" y="12" width="12" height="8"/><rect x="14" y="22" width="12" height="5"/><rect x="28" y="17" width="12" height="9"/>',
+};
+
+function closeRoomEditor() {
+  $('room-pop').hidden = true;
+  document.body.classList.remove('modal-open');
+}
+
+async function openRoomEditor() {
+  if (!requireReal()) return;
+  const sel = {
+    wall: 'gesso', hang: 'gallery', featured: '', note: '', listening: '', listeningUrl: '',
+    ...(account.studio ?? {}),
+  };
+  let works = [];
+  try {
+    works = ((await (await fetch('/api/listings')).json()).listings ?? [])
+      .filter((l) => l.status === 'live');
+  } catch { /* offline: everything but the entrance strip still works */ }
+
+  $('room-body').innerHTML = `
+    <p class="auth-title">Your room</p>
+    <p class="auth-note">The choices a gallery makes: the wall, the hang, what greets
+      people first. Your works stay exactly as you listed them.</p>
+    <div class="rw-field"><span>The wall</span>
+      <div class="rw-swatches">${ROOM_WALLS.map(([k, label]) => `
+        <button type="button" class="rw-swatch${sel.wall === k ? ' on' : ''}" data-wall="${k}"
+          title="${label}" aria-label="${label}"></button>`).join('')}</div>
+      <em class="rw-walllabel" id="rw-walllabel"></em></div>
+    <div class="rw-field"><span>The hang</span>
+      <div class="rw-hangs">${ROOM_HANGS.map(([k, label, hint]) => `
+        <button type="button" class="rw-hang${sel.hang === k ? ' on' : ''}" data-hang="${k}">
+          <svg viewBox="0 0 44 30" aria-hidden="true">${ROOM_HANG_ART[k]}</svg>
+          <b>${label}</b><span>${hint}</span></button>`).join('')}</div></div>
+    <div class="rw-field"><span>The entrance <i class="opt">one piece greets every visitor (optional)</i></span>
+      ${works.length ? `<div class="rw-entrance">${works.map((w) => `
+        <button type="button" class="rw-work${sel.featured === w.id ? ' on' : ''}"
+          data-id="${esc(w.id)}" title="${esc(w.title || 'untitled')}">
+          <img src="${esc(w.media?.[0] ?? '')}" alt=""></button>`).join('')}</div>`
+    : '<p class="pf-empty">your live works will appear here to choose from</p>'}
+      <input id="rw-note" maxlength="200" value="${esc(sel.note)}"
+        placeholder="wall text under it, a line in your own voice"></div>
+    <div class="rw-field"><span>In the studio &#9834;</span>
+      <input id="rw-listening" maxlength="120" value="${esc(sel.listening)}"
+        placeholder="what plays while you work">
+      <input id="rw-listening-url" maxlength="300" value="${esc(sel.listeningUrl)}"
+        placeholder="a link to it (optional)"></div>
+    <p class="us-error" id="rw-error" role="alert"></p>
+    <div class="rw-foot">
+      <button type="button" class="ghost-btn" id="rw-view">see your room</button>
+      <button type="button" class="btn small solid" id="rw-save">save</button>
+    </div>`;
+
+  const wallLabel = () => {
+    $('rw-walllabel').textContent = ROOM_WALLS.find(([k]) => k === sel.wall)?.[1] ?? '';
+  };
+  wallLabel();
+  $('room-body').querySelectorAll('.rw-swatch').forEach((b) => b.addEventListener('click', () => {
+    sel.wall = b.dataset.wall;
+    $('room-body').querySelectorAll('.rw-swatch').forEach((o) => o.classList.toggle('on', o === b));
+    wallLabel();
+  }));
+  $('room-body').querySelectorAll('.rw-hang').forEach((b) => b.addEventListener('click', () => {
+    sel.hang = b.dataset.hang;
+    $('room-body').querySelectorAll('.rw-hang').forEach((o) => o.classList.toggle('on', o === b));
+  }));
+  $('room-body').querySelectorAll('.rw-work').forEach((b) => b.addEventListener('click', () => {
+    // tapping the chosen piece again clears the entrance
+    sel.featured = sel.featured === b.dataset.id ? '' : b.dataset.id;
+    $('room-body').querySelectorAll('.rw-work').forEach((o) =>
+      o.classList.toggle('on', o.dataset.id === sel.featured));
+  }));
+  $('rw-save').addEventListener('click', async () => {
+    const payload = {
+      wall: sel.wall, hang: sel.hang, featured: sel.featured,
+      note: $('rw-note').value.trim(),
+      listening: $('rw-listening').value.trim(),
+      listeningUrl: $('rw-listening-url').value.trim(),
+    };
+    // instant feedback; the server runs the same filter as the authority
+    for (const [label, text] of [['wall text', payload.note], ['listening', payload.listening]]) {
+      if (!text) continue;
+      const v = checkComment(text);
+      if (!v.ok) { $('rw-error').textContent = `${label}: ${v.message}`; return; }
+    }
+    $('rw-error').textContent = '';
+    const r = await fetch('/api/profile', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ section: 'studio', studio: payload }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $('rw-error').textContent = d.error || 'could not save'; return; }
+    setAccount(d.user);
+    closeRoomEditor();
+  });
+  $('rw-view').addEventListener('click', () => { closeRoomEditor(); openArtistView(account.id); });
+  $('room-close').onclick = closeRoomEditor;
+  $('room-pop').hidden = false;
+  document.body.classList.add('modal-open');
+}
+
 async function renderStudio() {
   await accountReady;
   if (!account?.roles.includes('artist')) { switchTab('gallery'); return; }
@@ -4252,7 +4400,15 @@ async function renderStudio() {
       </p>
       <div class="sf-edits" id="sf-edits"></div>
     </div>`;
-  if (!account.demo) $('sf-edits').replaceChildren(...editButtons(account));
+  if (!account.demo) {
+    $('sf-edits').replaceChildren(...editButtons(account));
+    const rb = document.createElement('button');
+    rb.className = 'ghost-btn';
+    rb.type = 'button';
+    rb.textContent = 'your room';
+    rb.addEventListener('click', openRoomEditor);
+    $('sf-edits').appendChild(rb);
+  }
   wireAvatarClick($('storefront').querySelector('img, .sf-blank'));
   loadFollowCounts();
   studioTab('listings'); // always land on Listings when opening the Studio

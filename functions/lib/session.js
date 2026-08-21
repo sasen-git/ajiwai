@@ -85,6 +85,7 @@ export function publicUser(u, env) {
     prefs: parse(u.prefs, {}),
     publicProfile: u.public_profile !== 0,
     pubSections: parse(u.pub_sections, {}),
+    studio: parse(u.studio, {}),
     // both default on, including on a database still on v14 where the columns
     // read as undefined
     notify: { sales: u.notify_sales !== 0, comments: u.notify_comments !== 0 },

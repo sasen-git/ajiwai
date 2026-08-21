@@ -1,0 +1,27 @@
+-- v21: the artist's room — how their public storefront is dressed.
+--
+--   * users.studio — JSON: { wall, hang, featured, note, listening, listeningUrl }
+--
+--     wall       one of eight curated gallery tones (gesso .. prussian). The
+--                vocabulary is curatorial, not decorative: white cube for
+--                contemporary work, deep green as the chromatic opposite for
+--                red-heavy palettes, oxblood from the salon tradition, grey
+--                for photography. Never a free colour picker.
+--     hang       gallery (uniform grid) | eyeline (one work per wall, museum
+--                single-row pacing) | salon (dense Paris-salon cluster)
+--     featured   an artworks.id owned by this artist: the entrance wall
+--     note       wall text under the entrance piece, <= 200 chars
+--     listening  what plays in the studio, <= 120 chars, optional http(s) link
+--
+-- Free text here is public artist copy, so profile.js runs it through
+-- js/contact-filter.js before storing — same rule as comments and tags.
+-- Defaults are all-empty: an artist who never opens the editor gets exactly
+-- the page they have today.
+--
+-- Additive only. Apply LOCAL first, verify, then remote once approved:
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v21.sql --local
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v21.sql
+-- Verify:
+--   SELECT name FROM pragma_table_info('users') WHERE name = 'studio';
+
+ALTER TABLE users ADD COLUMN studio TEXT DEFAULT '{}';

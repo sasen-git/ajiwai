@@ -1,4 +1,5 @@
 import { currentUser, publicUser, json } from '../lib/session.js';
+import { checkComment } from '../../js/contact-filter.js';
 
 const clip = (v, n) => String(v ?? '').slice(0, n).trim();
 const VIS = ['show', 'discover', 'private'];
@@ -146,6 +147,46 @@ export async function onRequestPost(context) {
     };
     await db.prepare('UPDATE users SET public_profile = ?, pub_sections = ? WHERE id = ?')
       .bind(body.publicProfile === false ? 0 : 1, JSON.stringify(pub), user.id).run();
+
+  } else if (section === 'studio') {
+    // The room their storefront hangs in. The vocabulary is deliberately the
+    // one a gallery uses — a curated wall, a hang, an entrance piece — never
+    // free markup or a colour picker.
+    const WALLS = ['gesso', 'bone', 'dove', 'slate', 'charcoal', 'viridian', 'oxblood', 'prussian'];
+    const HANGS = ['gallery', 'eyeline', 'salon'];
+    const raw = body.studio ?? {};
+
+    // Wall text and the listening line are public artist copy, so they pass
+    // the same contact filter as comments and tags.
+    for (const [label, text] of [['wall text', raw.note], ['listening', raw.listening]]) {
+      const t = String(text ?? '').trim();
+      if (!t) continue;
+      const v = checkComment(t);
+      if (!v.ok) return json({ error: `${label}: ${v.message}`, reason: v.reason }, 422);
+    }
+
+    // The entrance piece must be their own; anything else is silently dropped
+    // rather than erroring, so a deleted work cannot strand the whole save.
+    let featured = clip(raw.featured, 60);
+    if (featured) {
+      const own = await db.prepare(
+        "SELECT 1 AS x FROM artworks WHERE id = ? AND artist_id = ? AND status != 'archived'")
+        .bind(featured, user.id).first();
+      if (!own) featured = '';
+    }
+    let listeningUrl = clip(raw.listeningUrl, 300);
+    if (listeningUrl && !/^https:\/\/|^http:\/\//i.test(listeningUrl)) listeningUrl = '';
+
+    const studio = {
+      wall: WALLS.includes(raw.wall) ? raw.wall : 'gesso',
+      hang: HANGS.includes(raw.hang) ? raw.hang : 'gallery',
+      featured,
+      note: clip(raw.note, 200),
+      listening: clip(raw.listening, 120),
+      listeningUrl,
+    };
+    await db.prepare('UPDATE users SET studio = ? WHERE id = ?')
+      .bind(JSON.stringify(studio), user.id).run();
 
   } else if (section === 'notify') {
     await db.prepare('UPDATE users SET notify_sales = ?, notify_comments = ? WHERE id = ?')

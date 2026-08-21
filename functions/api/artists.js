@@ -32,6 +32,8 @@ export async function onRequestGet(context) {
     let pub = {};
     try { pub = JSON.parse(u.pub_sections || '{}'); } catch { /* none */ }
     const detail = { artist: artistCard(u, u.fc), sections: {} };
+    // how their room is dressed — public presentation data, validated on write
+    try { detail.studio = JSON.parse(u.studio || '{}'); } catch { detail.studio = {}; }
     if (pub.follows) {
       const { results } = await env.DB.prepare(
         `SELECT COALESCE(NULLIF(x.artist_display, ''), x.name) AS n FROM follows f

@@ -2845,6 +2845,144 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   .fl-row { padding: 0.75rem 1rem; }
 }
 
+/* ---- the artist's room ------------------------------------------------------
+   Each artist's storefront hangs in a room of their choosing. The vocabulary is
+   curatorial: eight wall tones with real gallery lineage (white cube for
+   contemporary work, deep green as the chromatic opposite of red-heavy
+   palettes, oxblood from the salon tradition, grey for photography), and three
+   hangs (grid, museum eye line, dense salon). Dark walls flip the ink. The
+   default is byte-identical to the page before this feature existed. */
+#artist-view {
+  --wall: var(--bg); --wall-ink: var(--ink); --wall-muted: var(--muted); --wall-line: var(--line);
+  background: var(--wall);
+  color: var(--wall-ink);
+  /* the room runs wall to wall; the content stays on the page's own grid */
+  margin-inline: calc(50% - 50vw);
+  padding-inline: calc(50vw - 50%);
+  padding-top: 0.6rem;
+  padding-bottom: 3rem;
+}
+#artist-view[data-wall='bone']     { --wall: #f4efe4; }
+#artist-view[data-wall='dove']     { --wall: #e7e4de; }
+#artist-view[data-wall='slate']    { --wall: #77777a; --wall-ink: #f4f3f1; --wall-muted: #d6d4d0; --wall-line: rgba(255, 255, 255, 0.3); }
+#artist-view[data-wall='charcoal'] { --wall: #2b2b2c; --wall-ink: #efedea; --wall-muted: #aaa79f; --wall-line: rgba(255, 255, 255, 0.17); }
+#artist-view[data-wall='viridian'] { --wall: #24382d; --wall-ink: #eef0e9; --wall-muted: #a9b4a5; --wall-line: rgba(255, 255, 255, 0.17); }
+#artist-view[data-wall='oxblood']  { --wall: #4b262a; --wall-ink: #f2ebe6; --wall-muted: #c4aba6; --wall-line: rgba(255, 255, 255, 0.17); }
+#artist-view[data-wall='prussian'] { --wall: #1f2b3a; --wall-ink: #eaeef2; --wall-muted: #a2aeba; --wall-line: rgba(255, 255, 255, 0.17); }
+
+/* everything inside the room reads in the room's ink, not the site's */
+#artist-view #pf-line, #artist-view .artist-meta, #artist-view .pf-empty,
+#artist-view figcaption span, #artist-view .av-listening { color: var(--wall-muted); }
+#artist-view figcaption strong { color: var(--wall-ink); }
+#artist-view #pf-tags i { color: var(--wall-muted); border-color: var(--wall-line); }
+#artist-view .pf-section h3 { color: var(--wall-ink); border-color: var(--wall-line); }
+#artist-view .btn { color: var(--wall-ink); border-color: var(--wall-muted); background: none; }
+#artist-view .btn.solid { background: var(--wall-ink); color: var(--wall); border-color: var(--wall-ink); }
+#artist-view .av-listening { font-size: 0.84rem; font-style: italic; margin: 0.25rem 0 0.55rem; }
+#artist-view .av-listening a { color: inherit; }
+
+/* the entrance wall: one piece, gallery-lit, wall text in the artist's voice */
+.av-entrance { max-width: 660px; margin: 2.4rem auto 3rem; text-align: center; cursor: pointer; }
+.av-entrance img {
+  width: 100%; display: block; border-radius: 2px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
+}
+.av-entrance figcaption { margin-top: 0.9rem; font-size: 0.9rem; }
+.av-entrance figcaption strong { font-weight: 500; }
+.av-entrance figcaption span { margin-left: 0.6rem; }
+.av-walltext {
+  display: block; max-width: 34rem; margin: 0.55rem auto 0;
+  font-family: 'EBGaramond', Georgia, serif; font-style: italic;
+  font-size: 1.05rem; line-height: 1.5; color: var(--wall-muted);
+}
+
+/* Inside the artist's own room every work is an original by definition, so the
+   badge is chrome, not information — and bright green shouts against a curated
+   wall. Sold still matters and stays. */
+#artist-view .av-works .orig-badge:not(.sold) { display: none; }
+
+/* the three hangs */
+.av-works.hang-gallery { columns: 4 170px; column-gap: 0.9rem; }
+.av-works.hang-gallery .gallery-item { margin-bottom: 0.9rem; }
+.av-works.hang-salon { columns: 6 118px; column-gap: 0.45rem; }
+.av-works.hang-salon .gallery-item { margin-bottom: 0.45rem; border-radius: 4px; }
+.av-works.hang-eyeline { display: flex; flex-direction: column; align-items: center; gap: 3.2rem; }
+.av-works.hang-eyeline .gallery-item { width: min(100%, 540px); margin: 0; }
+.av-works.hang-eyeline figcaption { text-align: center; }
+
+/* ---- the room editor -------------------------------------------------------- */
+#room-pop {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(20, 20, 20, 0.45);
+}
+.room-card {
+  position: relative; width: min(94vw, 560px); max-height: 90vh; overflow-y: auto;
+  background: var(--bg); border-radius: 16px; padding: 1.6rem 1.7rem 1.3rem;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
+}
+#room-close {
+  position: absolute; top: 10px; right: 12px;
+  border: none; background: none; color: var(--muted); font-size: 0.95rem; cursor: pointer;
+}
+.rw-field { margin: 1rem 0 0; }
+.rw-field > span { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.45rem; }
+.rw-field .opt { font-style: italic; text-transform: none; }
+.rw-field input {
+  width: 100%; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.55rem; margin-top: 0.4rem;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink);
+}
+.rw-field input:focus { outline: none; border-color: var(--accent); }
+
+.rw-swatches { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; }
+.rw-swatch {
+  width: 34px; height: 34px; border-radius: 50%; cursor: pointer; padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.rw-swatch:hover { transform: scale(1.1); }
+.rw-swatch.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+.rw-swatch[data-wall='gesso']    { background: #f9f9f9; }
+.rw-swatch[data-wall='bone']     { background: #f4efe4; }
+.rw-swatch[data-wall='dove']     { background: #e7e4de; }
+.rw-swatch[data-wall='slate']    { background: #77777a; }
+.rw-swatch[data-wall='charcoal'] { background: #2b2b2c; }
+.rw-swatch[data-wall='viridian'] { background: #24382d; }
+.rw-swatch[data-wall='oxblood']  { background: #4b262a; }
+.rw-swatch[data-wall='prussian'] { background: #1f2b3a; }
+.rw-walllabel { display: block; margin-top: 0.35rem; font-size: 0.76rem; color: var(--muted); font-style: italic; }
+
+.rw-hangs { display: flex; gap: 0.6rem; }
+.rw-hang {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 0.6rem 0.4rem 0.5rem; cursor: pointer; font: inherit;
+}
+.rw-hang svg { width: 44px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); }
+.rw-hang b { font-size: 0.8rem; font-weight: 500; }
+.rw-hang span { font-size: 0.66rem; color: var(--muted); text-align: center; line-height: 1.3; }
+.rw-hang.on { border-color: var(--ink); }
+.rw-hang.on svg { color: var(--ink); }
+
+.rw-entrance { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+.rw-work {
+  padding: 0; border: 2px solid transparent; border-radius: 8px; cursor: pointer;
+  background: none; line-height: 0; overflow: hidden;
+}
+.rw-work img { width: 58px; height: 58px; object-fit: cover; display: block; opacity: 0.7; border-radius: 6px; }
+.rw-work:hover img { opacity: 0.95; }
+.rw-work.on { border-color: var(--ink); }
+.rw-work.on img { opacity: 1; }
+
+.rw-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 1.2rem; }
+
+@media (max-width: 720px) {
+  .rw-hangs { flex-direction: column; }
+  .rw-hang { flex-direction: row; gap: 0.6rem; padding: 0.5rem 0.7rem; }
+  .rw-hang span { text-align: left; }
+  .av-works.hang-eyeline { gap: 2.2rem; }
+}
+
 /* ---- medium filter: headings and mediums, any mix ------------------------- */
 /* The button wears the same quiet dress as the selects beside it. */
 .mfilter { position: relative; display: inline-block; }
