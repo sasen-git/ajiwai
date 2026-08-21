@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>frame picks — choose the ornate frames to keep</title>
+<style>
+  body { margin: 0; padding: 26px 34px 120px; font: 14px/1.45 system-ui, sans-serif;
+         background: #e9e6df; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .note { color: #777; font-size: 12.5px; margin: 0 0 18px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 26px; }
+  body.qa #grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .card { background: #dedad2; border-radius: 8px; padding: 20px 12px 12px; text-align: center;
+          cursor: pointer; border: 3px solid transparent; position: relative; }
+  .card.checked { border-color: #2a7f00; background: #d7dfd0; }
+  .card .cap { margin-top: 10px; font-size: 12px; color: #555; display: flex;
+               justify-content: center; gap: 8px; align-items: center; }
+  .card input { width: 17px; height: 17px; accent-color: #2a7f00; pointer-events: none; }
+  .chip { background: #cfc9bc; border-radius: 8px; padding: 1px 7px; font-size: 10.5px; color: #555; }
+  .card .err { color: #a33; font-size: 12px; padding: 60px 10px; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fffef9; border-top: 1px solid #c9c4b8;
+         padding: 12px 34px; display: flex; gap: 18px; align-items: center; z-index: 5; }
+  #bar button { background: #2a7f00; color: #fff; border: 0; border-radius: 8px; padding: 10px 22px;
+                font-size: 14.5px; cursor: pointer; }
+  #bar button:disabled { background: #9aa; cursor: default; }
+  #status { color: #555; }
+  #result { color: #2a7f00; font-weight: 600; }
+  #fallback { width: 100%; height: 70px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>frame picks</h1>
+<p class="note">Same artwork in every frame, shown at <b>three painting sizes</b> per frame in QA.
+Click a card to select; submit sends picks to the dev server (<code>dev/picks/…json</code>).
+Uniform antique-gold treatment — tone is tunable per frame afterwards. <span id="progress"></span></p>
+
+<div id="grid"></div>
+
+<div id="bar">
+  <button id="submit" disabled>submit picks</button>
+  <span id="count">0 selected</span>
+  <span id="status"></span>
+  <span id="result"></span>
+</div>
+
+<script src="/dev/frame-atlas.js"></script>
+<script>
+const ART = '/art/436005.jpg';
+const BORDER = 30;
+const $ = (s) => document.querySelector(s);
+const QA = new URLSearchParams(location.search).has('qa');
+if (QA) document.body.classList.add('qa');
+
+const VINTAGE = 'sepia(0.35) saturate(0.75) brightness(0.8)';
+// hand-culled after QA iterations (broken geometry / absurd renders) — baked
+// rp_5: art shows through side lace · sw_004/007/008: flared standing frames
+// render as warped pillows · sw_102: ghosted scroll edges · sw_128: streaky
+// top rail at portrait aspects
+const CULL = new Set(['rp_5', 'sw_004', 'sw_007', 'sw_008', 'sw_102', 'sw_128']);
+
+const USER = [ // Sasen's reference frames
+  { id: 'u_15', src: '/dev/frames/user/u_15.png', o: { filter: VINTAGE, patina: 0.35 } },
+  { id: 'u_16', src: '/dev/frames/user/u_16.png', o: { filter: 'saturate(0.85) brightness(0.9)', patina: 0.25 } },
+  { id: 'u_17', src: '/dev/frames/user/u_17.png', o: { filter: 'saturate(0.85) brightness(0.95)', patina: 0.25, keyThr: 75 } },
+];
+const EXISTING = [
+  { id: 'rp_1', src: '/dev/frames/rp_1.jpg', o: { filter: 'sepia(0.42) saturate(0.78) brightness(0.76) contrast(1.03) hue-rotate(-6deg)', patina: 0.55 } },
+  { id: 'rp_6', src: '/dev/frames/rp_6.jpg', o: { filter: 'saturate(0.5) brightness(0.68) sepia(0.3) hue-rotate(4deg)', patina: 0.65,
+      geom: { cx: 177, cy: 53, ix: 410, iy: 285, centerX: [556, 754], centerY: [545, 760] } } },
+  { id: 'rp_8', src: '/dev/frames/rp_8.jpg', o: { filter: 'saturate(0.8) brightness(0.9) sepia(0.15)', patina: 0.35 } },
+  { id: 'rp_2', src: '/dev/frames/rp_2.jpg', o: { filter: 'saturate(0.45) brightness(0.6) sepia(0.35) hue-rotate(-10deg)', patina: 0.5 } },
+  { id: 'rp_7', src: '/dev/frames/rp_7.jpg', o: { filter: 'sepia(0.55) saturate(0.7) brightness(0.66) contrast(1.05)', patina: 0.6 } },
+  { id: 'rp_5', src: '/dev/frames/rp_5.jpg', o: { filter: 'saturate(0.4) brightness(0.85) sepia(0.25) contrast(0.95)', patina: 0.45,
+      geom: { cx: 243, cy: 54, ix: 430, iy: 245, centerX: [568, 744], centerY: [520, 760] } } },
+  { id: 'rp_40', src: '/dev/frames/rp_40.jpg', o: { filter: 'sepia(0.3) saturate(0.75) brightness(0.78)', patina: 0.5 } },
+  { id: 'rp_46', src: '/dev/frames/rp_46.jpg', o: { filter: 'sepia(0.35) saturate(0.7) brightness(0.72)', patina: 0.5 } },
+  { id: 'rp_54', src: '/dev/frames/rp_54.jpg', o: { filter: 'saturate(0.8) brightness(0.95)', patina: 0.25 } },
+];
+
+const picked = new Set(JSON.parse(localStorage.getItem('framePicks') || '[]'));
+function refreshBar() {
+  $('#count').textContent = `${picked.size} selected`;
+  $('#submit').disabled = picked.size === 0;
+  localStorage.setItem('framePicks', JSON.stringify([...picked]));
+}
+function card(id, el, extra) {
+  const d = document.createElement('div');
+  d.className = 'card' + (picked.has(id) ? ' checked' : '');
+  d.dataset.id = id;
+  d.appendChild(el);
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  cap.innerHTML = (QA ? '' : `<input type="checkbox" ${picked.has(id) ? 'checked' : ''}> `) +
+    `<b>${id}</b>` + (extra ? ` <span class="chip">${extra}</span>` : '');
+  d.appendChild(cap);
+  if (!QA) d.onclick = () => {
+    if (picked.has(id)) picked.delete(id); else picked.add(id);
+    d.classList.toggle('checked', picked.has(id));
+    d.querySelector('input').checked = picked.has(id);
+    refreshBar();
+  };
+  return d;
+}
+// safety gate: catastrophic failures only — per-aspect quality was verified by
+// the QA harness across three aspects; tile compression is visually benign
+const gate = (m) => m.coverage >= 0.3 && m.outerStd <= 0.06;
+
+(async () => {
+  const keep = await (await fetch('/dev/frames/sweep/keep.json')).json();
+  const sweep = Object.entries(keep)
+    .map(([f, k]) => ({ id: f.replace('.jpg', ''), src: '/dev/frames/sweep/' + f, s: k.solidity,
+                        o: { filter: VINTAGE, patina: 0.4 } }))
+    .sort((a, b) => b.s - a.s);
+  const all = [...USER, ...EXISTING, ...sweep].filter(fr => !CULL.has(fr.id));
+  const CASES = QA ? [[330, 220], [260, 260], [216, 308]] : [[285, 222]];
+  window.__qa = [];
+  let done = 0;
+  for (const fr of all) {
+    let shown = false, metric = null;
+    for (const [w, h] of CASES) {
+      try {
+        const a = await window.photoAtlasOrnate({ src: fr.src, aspect: w / h, ...fr.o });
+        metric = a.metrics;
+        const ok = gate(a.metrics);
+        if (!QA && !ok) break; // hide gate-failures from the real form
+        const el = window.ornateFramed(ART, a, BORDER, w, h);
+        const c = card(fr.id, el, QA ? `d${a.metrics.tileDev} c${a.metrics.coverage} r${a.metrics.railDepth}${ok ? '' : ' ✗'}`
+                                     : (fr.s != null ? `s${fr.s.toFixed(2)}` : null));
+        c.dataset.aspect = (w / h).toFixed(2);
+        c.dataset.overhang = el.dataset.overhang;
+        c.dataset.border = BORDER;
+        c.dataset.ok = ok;
+        $('#grid').appendChild(c);
+        shown = true;
+      } catch (e) {
+        window.__qa.push({ id: fr.id, aspect: w / h, error: e.message });
+      }
+    }
+    if (metric) window.__qa.push({ id: fr.id, metrics: metric, shown });
+    done++;
+    $('#progress').textContent = done < all.length ? `building ${done}/${all.length}…` : 'ready.';
+    await new Promise(r => setTimeout(r, 0));
+  }
+  refreshBar();
+  window.__ready = true;
+})();
+
+$('#submit').onclick = async () => {
+  $('#status').textContent = 'submitting…';
+  try {
+    const res = await fetch('/api/dev-picks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'frame-picks', picks: [...picked] }),
+    });
+    const j = await res.json();
+    $('#status').textContent = '';
+    $('#result').textContent = `saved ✓ (${j.saved})`;
+  } catch (e) {
+    $('#status').textContent = 'server submit failed — copy this instead:';
+    let ta = $('#fallback');
+    if (!ta) {
+      ta = document.createElement('textarea');
+      ta.id = 'fallback';
+      $('#bar').appendChild(ta);
+    }
+    ta.value = JSON.stringify([...picked]);
+  }
+};
+refreshBar();
+</script>
+</body>
+</html>

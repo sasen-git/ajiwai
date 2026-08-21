@@ -1,0 +1,144 @@
+// Session = HMAC-signed token in an httpOnly cookie. Stateless: nothing to
+// store or leak server-side beyond the users row itself.
+
+const enc = new TextEncoder();
+
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function hmac(secret, data) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return crypto.subtle.sign('HMAC', key, enc.encode(data));
+}
+
+export async function makeSession(uid, secret) {
+  const payload = b64u(enc.encode(JSON.stringify(
+    { uid, exp: Date.now() + 30 * 86400 * 1000 })));
+  return `${payload}.${b64u(await hmac(secret, payload))}`;
+}
+
+export async function readSession(token, secret) {
+  if (!token) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  if (sig !== b64u(await hmac(secret, payload))) return null;
+  try {
+    const data = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return data.exp > Date.now() ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function sessionCookie(token, maxAgeSec) {
+  return `ajw_sess=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAgeSec}`;
+}
+
+export function getCookie(request, name) {
+  const raw = request.headers.get('cookie') || '';
+  for (const part of raw.split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return v.join('=');
+  }
+  return null;
+}
+
+const parse = (s, fallback) => { try { return JSON.parse(s || ''); } catch { return fallback; } };
+
+// Admin access is decided by the ADMIN_EMAILS allowlist and nothing else —
+// never by display name or any other field the user can edit about themselves.
+export function isAdmin(env, u) {
+  if (!u?.email) return false;
+  return String(env?.ADMIN_EMAILS || '').split(',')
+    .map((e) => e.trim().toLowerCase()).filter(Boolean)
+    .includes(u.email.toLowerCase());
+}
+
+// The signed-in user's own view: everything, private fields included. Pass env
+// so every endpoint that hands back a user carries isAdmin — a response that
+// omits it reads as "not an admin" on the client and hides the backstage tab.
+export function publicUser(u, env) {
+  if (!u) return null;
+  return {
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    isAdmin: isAdmin(env, u),
+    roles: u.roles ? u.roles.split(',') : [],
+    country: u.country,
+    avatar: u.avatar || '',
+    pronouns: u.pronouns || '',
+    fullName: u.full_name || '',
+    showFullName: !!u.show_full_name,
+    dob: u.dob || '',
+    showAge: u.show_age || 'private',
+    city: u.city || '',
+    showCity: u.show_city !== 0,
+    bio: u.bio || '',
+    links: u.links || '',
+    languages: u.languages || '',
+    artistDisplay: u.artist_display || '',
+    practice: parse(u.practice, {}),
+    identity: parse(u.identity, {}),
+    tags: parse(u.tags, []),
+    prefs: parse(u.prefs, {}),
+    publicProfile: u.public_profile !== 0,
+    pubSections: parse(u.pub_sections, {}),
+    // both default on, including on a database still on v14 where the columns
+    // read as undefined
+    notify: { sales: u.notify_sales !== 0, comments: u.notify_comments !== 0 },
+  };
+}
+
+const AGE_LABEL = (dob, mode) => {
+  const year = Number(String(dob).slice(0, 4));
+  if (!year || mode === 'private') return '';
+  if (mode === 'year') return `b. ${year}`;
+  const age = new Date().getFullYear() - year;
+  return age >= 10 ? `in their ${Math.floor(age / 10) * 10}s` : '';
+};
+
+// What everyone else sees: honours every visibility choice.
+export function artistCard(u, followerCount = 0) {
+  const identity = parse(u.identity, {});
+  const shownIdentity = [];
+  for (const key of ['ethnicity', 'gender', 'communities']) {
+    const f = identity[key];
+    if (f?.vis === 'show') {
+      shownIdentity.push(...(f.values ?? []).filter((v) => v !== 'Prefer not to say'));
+      if (f.custom) shownIdentity.push(f.custom);
+    }
+  }
+  const location = u.show_city !== 0 && u.city
+    ? [u.city, u.country].filter(Boolean).join(', ')
+    : u.country || '';
+  return {
+    id: u.id,
+    name: u.artist_display || u.name,
+    fullName: u.show_full_name ? u.full_name : '',
+    pronouns: u.pronouns === 'Prefer not to say' ? '' : u.pronouns,
+    age: AGE_LABEL(u.dob, u.show_age),
+    location,
+    bio: u.bio || '',
+    avatar: u.avatar || '',
+    tags: parse(u.tags, []),
+    identity: shownIdentity,
+    links: u.links || '',
+    languages: u.languages || '',
+    practice: parse(u.practice, {}),
+    followers: followerCount,
+  };
+}
+
+export async function currentUser({ request, env }) {
+  const session = await readSession(getCookie(request, 'ajw_sess'), env.SESSION_SECRET);
+  if (!session) return null;
+  return env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(session.uid).first();
+}
+
+export const json = (data, status = 200, extraHeaders = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json', ...extraHeaders },
+  });

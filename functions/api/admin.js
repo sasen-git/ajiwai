@@ -1,0 +1,153 @@
+import { currentUser, isAdmin, json } from '../lib/session.js';
+
+// Minimal moderation surface, gated by an email allowlist (ADMIN_EMAILS).
+
+// The feedback vocabulary. Sending a listing back is not a rejection: it names
+// the pieces that are still missing so the artist can fill them in and resubmit.
+// Keys are stored on the listing so the studio can render the same checklist.
+export const FEEDBACK_ITEMS = {
+  photos: 'a clearer photo of the work',
+  dims: 'the size (width × height)',
+  price: 'a price',
+  medium: 'the medium and materials',
+  year: 'the year it was made',
+  description: 'a short description',
+  shipping: 'where it ships from',
+  attestation: 'the originality attestation',
+  edition: 'edition details',
+};
+
+export async function onRequestGet(context) {
+  const user = await currentUser(context);
+  if (!isAdmin(context.env, user)) return json({ error: 'admins only' }, 403);
+  const { results } = await context.env.DB.prepare(
+    `SELECT a.*, u.artist_display AS artist_name, u.email AS artist_email,
+       (SELECT json_group_array(json_object('key', m.r2_key, 'sort', m.sort,
+          'role', m.role, 'orig', m.orig_key, 'thumb', m.thumb_key))
+        FROM artwork_media m WHERE m.artwork_id = a.id) AS media
+     FROM artworks a JOIN users u ON u.id = a.artist_id
+     WHERE a.status = 'submitted' ORDER BY a.updated_at ASC`).all();
+  return json({
+    feedbackItems: FEEDBACK_ITEMS,
+    pending: results.map((a) => {
+      let media = [];
+      try { media = JSON.parse(a.media || '[]'); } catch { /* none */ }
+      return {
+        id: a.id,
+        title: a.title,
+        // artists are grouped in the queue, so the id matters as much as the name
+        artistId: a.artist_id,
+        artist: a.artist_name,
+        artistEmail: a.artist_email,
+        priceCents: a.price_cents,
+        widthCm: a.width_cm,
+        heightCm: a.height_cm,
+        humanMade: !!a.ai_confirm_at,
+        aiConfirmVersion: a.ai_confirm_version,
+        // enough of the record to tell what a listing is still missing
+        description: a.description || '',
+        medium: a.medium || '',
+        materials: a.materials || '',
+        year: a.year || '',
+        workType: a.work_type || 'original',
+        editionInfo: a.edition_info || '',
+        shipFrom: a.ship_from || '',
+        updatedAt: a.updated_at,
+        // the rest of the record, for the expanded view
+        currency: a.currency || 'USD',
+        quantity: a.quantity,
+        framed: a.framed || '',
+        orientation: a.orientation || '',
+        styles: a.styles || '[]',
+        substrate: a.substrate || '',
+        depthCm: a.depth_cm,
+        signed: a.signed || '',
+        provenance: a.provenance || '',
+        shipNote: a.ship_note || '',
+        leadTime: a.lead_time || '',
+        createdAt: a.created_at,
+        // every photo, largest first by sort order, with its role and original
+        media: media
+          .sort((x, y) => (x.sort ?? 0) - (y.sort ?? 0))
+          .map((m) => ({
+            url: `/api/media/${m.key}`,
+            thumb: `/api/media/${m.thumb || m.key}`,
+            full: `/api/media/${m.orig || m.key}`,
+            role: m.role || '',
+          })),
+      };
+    }),
+  });
+}
+
+export async function onRequestPost(context) {
+  const user = await currentUser(context);
+  if (!isAdmin(context.env, user)) return json({ error: 'admins only' }, 403);
+  let body = {};
+  try { body = await context.request.json(); } catch { /* 400 below */ }
+  const db = context.env.DB;
+
+  // One listing or many: `id` stays for older callers, `ids` is the bulk form.
+  const ids = [...new Set(
+    (Array.isArray(body.ids) ? body.ids : [body.id])
+      .map((v) => String(v ?? '')).filter(Boolean))].slice(0, 200);
+  if (!ids.length) return json({ error: 'no listing given' }, 400);
+
+  const note = String(body.note ?? '').slice(0, 500);
+  const flags = (Array.isArray(body.feedback) ? body.feedback : [])
+    .filter((k) => Object.hasOwn(FEEDBACK_ITEMS, k));
+  // 'feedback' reads like what it is; 'changes' is what the old client sends.
+  const action = body.action === 'feedback' ? 'changes' : body.action;
+  if (action === 'changes' && !note && !flags.length) {
+    return json({ error: 'say what is missing' }, 400);
+  }
+
+  const done = [];
+  const failed = [];
+  for (const id of ids) {
+    const listing = await db.prepare('SELECT * FROM artworks WHERE id = ?').bind(id).first();
+    if (!listing) { failed.push({ id, error: 'no such listing' }); continue; }
+
+    let to = null;
+    if (action === 'approve' && listing.status === 'submitted') to = 'live';
+    else if (action === 'changes' && listing.status === 'submitted') to = 'changes_requested';
+    else if (action === 'pause' && listing.status === 'live') to = 'paused';
+    if (!to) { failed.push({ id, error: `can't ${body.action} from ${listing.status}` }); continue; }
+
+    // Publishing and selling are deliberately separate. Approved work appears in
+    // Explore straight away so artists can share a portfolio; /api/checkout is the
+    // authority on whether money can move, and refuses until the artist's payouts
+    // are active. Blocking publication on Stripe as well only stranded good work.
+    let payoutReady = true;
+    if (to === 'live') {
+      const ca = await db.prepare('SELECT transfers_status FROM connected_accounts WHERE user_id = ?')
+        .bind(listing.artist_id).first();
+      payoutReady = !!ca && ca.transfers_status === 'active';
+    }
+
+    const now = Date.now();
+    await db.prepare(
+      `UPDATE artworks SET status = ?, moderation_note = ?, updated_at = ?,
+         published_at = CASE WHEN ? = 'live' THEN ? ELSE published_at END WHERE id = ?`)
+      .bind(to, note, now, to, now, listing.id).run();
+    // Separate statement, and forgiving: a database that has not had v13 applied
+    // yet still gets the note and the status change.
+    try {
+      await db.prepare('UPDATE artworks SET feedback_flags = ? WHERE id = ?')
+        .bind(JSON.stringify(to === 'changes_requested' ? flags : []), listing.id).run();
+    } catch { /* pre-v13 schema: the note carries the feedback on its own */ }
+    await db.prepare(
+      `UPDATE moderation_cases SET status = 'resolved', note = ?, actor = ?, resolved_at = ?
+       WHERE kind = 'listing' AND subject_id = ? AND status = 'open'`)
+      .bind(note, user.email, now, listing.id).run();
+    done.push({ id: listing.id, status: to, payoutReady });
+  }
+
+  if (!done.length) return json({ error: failed[0]?.error ?? 'nothing to do', failed }, 400);
+  // Single-listing callers still get the flat shape they expect.
+  return json({
+    ok: true, done, failed,
+    status: done[0].status,
+    payoutReady: done.every((d) => d.payoutReady),
+  });
+}

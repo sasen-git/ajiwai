@@ -1,0 +1,19 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/418 [00:00<?, ?it/s]Loading weights:  33%|███▎      | 139/418 [00:00<00:00, 1388.14it/s]Loading weights:  67%|██████▋   | 278/418 [00:00<00:00, 1268.39it/s]Loading weights: 100%|██████████| 418/418 [00:00<00:00, 1654.46it/s]
+owlv2 25/400 5.2s/img eta 32m
+owlv2 50/400 5.1s/img eta 30m
+owlv2 75/400 5.1s/img eta 28m
+owlv2 100/400 5.1s/img eta 25m
+owlv2 125/400 5.1s/img eta 23m
+owlv2 150/400 5.1s/img eta 21m
+owlv2 175/400 5.1s/img eta 19m
+owlv2 200/400 5.1s/img eta 17m
+owlv2 225/400 5.1s/img eta 15m
+owlv2 250/400 5.1s/img eta 13m
+owlv2 275/400 5.1s/img eta 11m
+owlv2 300/400 5.1s/img eta 9m
+owlv2 325/400 5.1s/img eta 6m
+owlv2 350/400 5.1s/img eta 4m
+owlv2 375/400 5.1s/img eta 2m
+owlv2 400/400 5.1s/img eta 0m
+owlv2_base: 5902 raw proposals over 400 images

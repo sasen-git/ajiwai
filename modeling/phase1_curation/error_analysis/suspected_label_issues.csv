@@ -1,0 +1,9 @@
+key,current_label,suspected_correct_label,reviewer_note
+scrape|105.jpg,weak,strong,gallery wall + prominent art over bed; visually indistinguishable from strong class
+scrape|1021.jpg,weak,strong,dark green room with prominent gallery wall; plausible strong
+scrape|1038.jpg,weak,strong,dark blue room with visible art; plausible strong
+scrape|1039.jpg,weak,strong,blue room with large framed art over sofa; plausible strong
+scrape|666.jpg,weak,weak,label correct (Instagram UI screenshot) - MODEL missed UI cue; note for detector phase
+tdf|bedroom_165_the-breezy...,strong,uncertain,artwork mostly cropped out of frame; strong label came from same-home caption
+tdf|bedroom_168_the-breezy...,strong,uncertain,same home as above; art cropped
+scrape|186.jpg,strong,uncertain,wall art is a fan/textile not painting; borderline vs curation rubric

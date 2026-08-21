@@ -1,0 +1,95 @@
+import { currentUser, json } from '../lib/session.js';
+
+// Public artwork feed + detail. Only LIVE (or sold, for provenance) listings
+// are visible to anyone but their owner.
+function shapePublic(a) {
+  let media = [];
+  try { media = JSON.parse(a.media || '[]').sort((x, y) => x.sort - y.sort); } catch { /* none */ }
+  let styles = [];
+  try { styles = JSON.parse(a.styles || '[]'); } catch { /* none */ }
+  let tags = [];
+  try { tags = JSON.parse(a.tags || '[]'); } catch { /* none */ }
+  return {
+    id: a.id,
+    title: a.title,
+    description: a.description,
+    year: a.year,
+    workType: a.work_type,
+    editionInfo: a.edition_info,
+    medium: a.medium,
+    materials: a.materials,
+    styles,
+    tags,
+    widthCm: a.width_cm,
+    heightCm: a.height_cm,
+    depthCm: a.depth_cm,
+    unitPref: a.unit_pref || 'in',
+    substrate: a.substrate || '',
+    signed: a.signed || '',
+    orientation: a.orientation,
+    framed: a.framed,
+    priceCents: a.price_cents,
+    currency: a.currency,
+    quantity: a.quantity,
+    status: a.status,
+    shipFrom: a.ship_from,
+    leadTime: a.lead_time,
+    publishedAt: a.published_at,
+    humanMade: !!a.ai_confirm_at,
+    // where the image came from: 'artist' for real uploads, otherwise seeded
+    // content that carries a badge on Explore and can be pulled cleanly later
+    provenance: a.provenance || 'artist',
+    media: media.map((m) => `/api/media/${m.key}`),
+    photos: media.map((m) => ({
+      url: `/api/media/${m.key}`,
+      thumbUrl: `/api/media/${m.thumb || m.key}`,
+      role: m.role || 'front',
+      pxW: m.pxW || null,
+      pxH: m.pxH || null,
+    })),
+    // the shape of the lead photo, for reserving its tile without cropping it
+    pxW: media[0]?.pxW || null,
+    pxH: media[0]?.pxH || null,
+    artist: { id: a.artist_id, name: a.artist_name || a.user_name || '' },
+  };
+}
+
+export async function onRequestGet(context) {
+  const url = new URL(context.request.url);
+  const id = url.searchParams.get('id');
+  const artistId = url.searchParams.get('artist');
+  const db = context.env.DB;
+
+  // px_w/px_h come from media_uploads, which has recorded them for every
+  // upload since v3. artwork_media has the columns too but nothing ever fills
+  // them, so the join is what makes the real photo size available. The grid
+  // needs it: without it the tile falls back to the artwork's physical size,
+  // which is not the photograph's shape.
+  const base = `SELECT a.*, u.artist_display AS artist_name, u.name AS user_name,
+      (SELECT json_group_array(json_object(
+          'key', m.r2_key, 'sort', m.sort, 'role', m.role, 'thumb', m.thumb_key,
+          'pxW', COALESCE(m.px_w, mu.px_w), 'pxH', COALESCE(m.px_h, mu.px_h)))
+       FROM artwork_media m
+       LEFT JOIN media_uploads mu ON mu.r2_key = m.r2_key
+      WHERE m.artwork_id = a.id) AS media
+    FROM artworks a JOIN users u ON u.id = a.artist_id`;
+
+  if (id) {
+    const a = await db.prepare(`${base} WHERE a.id = ?`).bind(id).first();
+    if (!a) return json({ error: 'not found' }, 404);
+    if (!['live', 'sold', 'reserved'].includes(a.status)) {
+      const user = await currentUser(context);
+      if (!user || user.id !== a.artist_id) return json({ error: 'not found' }, 404);
+    }
+    return json({ artwork: shapePublic(a) });
+  }
+
+  const where = artistId
+    ? "a.status IN ('live','sold') AND a.artist_id = ?"
+    : "a.status = 'live'";
+  const stmt = artistId
+    ? db.prepare(`${base} WHERE ${where} ORDER BY a.published_at DESC LIMIT 60`).bind(artistId)
+    : db.prepare(`${base} WHERE ${where} ORDER BY a.published_at DESC LIMIT 60`);
+  const { results } = await stmt.all();
+  return json({ artworks: results.map(shapePublic) });
+}

@@ -1,0 +1,329 @@
+{
+  "note": "Diagnostics only; no model selection or extraction tuning uses these results.",
+  "stored_n": 3606,
+  "downscale_guard": {
+    "cap_mp": 4.0,
+    "overall": {
+      "resized": 47,
+      "n": 3606,
+      "pct": 1.3
+    },
+    "by_label": {
+      "reject": {
+        "resized": 19,
+        "n": 1638,
+        "pct": 1.16
+      },
+      "strong": {
+        "resized": 28,
+        "n": 1968,
+        "pct": 1.42
+      }
+    },
+    "by_source": {
+      "ad": {
+        "resized": 0,
+        "n": 1341,
+        "pct": 0.0
+      },
+      "scrape": {
+        "resized": 47,
+        "n": 1014,
+        "pct": 4.64
+      },
+      "tdf": {
+        "resized": 0,
+        "n": 877,
+        "pct": 0.0
+      },
+      "woi": {
+        "resized": 0,
+        "n": 374,
+        "pct": 0.0
+      }
+    },
+    "by_split": {
+      "test": {
+        "resized": 5,
+        "n": 540,
+        "pct": 0.93
+      },
+      "train": {
+        "resized": 35,
+        "n": 2525,
+        "pct": 1.39
+      },
+      "val": {
+        "resized": 7,
+        "n": 541,
+        "pct": 1.29
+      }
+    }
+  },
+  "bf16_vs_fp32_sample": {
+    "n": 64,
+    "strata_cells_covered": 32,
+    "median_mp_cut": 1.92,
+    "median_p_cut": 0.572
+  },
+  "cap_sensitivity_setup": {
+    "n_gt4mp": 47,
+    "n_4to8mp": 25,
+    "n_gt8mp": 22,
+    "native_sample_n": 16,
+    "note": ">8 MP cannot run natively on this 11 GB box (attention memory); 2 MP vs 4 MP bounds the cap effect for those instead."
+  },
+  "bf16_vs_fp32": {
+    "koniq": {
+      "n": 64,
+      "mean_abs_diff": 0.1227,
+      "median_abs_diff": 0.1044,
+      "max_abs_diff": 0.3764,
+      "pearson": 0.999721,
+      "spearman": 0.999004
+    },
+    "ava": {
+      "n": 64,
+      "mean_abs_diff": 0.0084,
+      "median_abs_diff": 0.0075,
+      "max_abs_diff": 0.0252,
+      "pearson": 0.999564,
+      "spearman": 0.998362
+    },
+    "direction": "stored bf16 vs fresh fp32 (same 4 MP guard) \u2014 isolates dtype"
+  },
+  "bf16_reproducibility": {
+    "koniq": {
+      "n": 8,
+      "mean_abs_diff": 0.0,
+      "median_abs_diff": 0.0,
+      "max_abs_diff": 0.0,
+      "pearson": 1.0,
+      "spearman": 1.0
+    },
+    "ava": {
+      "n": 8,
+      "mean_abs_diff": 0.0,
+      "median_abs_diff": 0.0,
+      "max_abs_diff": 0.0,
+      "pearson": 1.0,
+      "spearman": 1.0
+    }
+  },
+  "cap_native_vs_4mp": {
+    "koniq": {
+      "n": 16,
+      "mean_abs_diff": 4.6875,
+      "median_abs_diff": 4.625,
+      "max_abs_diff": 15.5,
+      "pearson": 0.917652,
+      "spearman": 0.902799
+    },
+    "ava": {
+      "n": 16,
+      "mean_abs_diff": 0.0801,
+      "median_abs_diff": 0.0625,
+      "max_abs_diff": 0.25,
+      "pearson": 0.980496,
+      "spearman": 0.979336
+    },
+    "direction": "stored 4 MP bf16 vs native-res bf16 (4-8 MP images)"
+  },
+  "cap_2mp_vs_4mp": {
+    "koniq": {
+      "n": 22,
+      "mean_abs_diff": 8.1818,
+      "median_abs_diff": 7.625,
+      "max_abs_diff": 14.5,
+      "pearson": 0.950328,
+      "spearman": 0.89722
+    },
+    "ava": {
+      "n": 22,
+      "mean_abs_diff": 0.3097,
+      "median_abs_diff": 0.2812,
+      "max_abs_diff": 0.625,
+      "pearson": 0.900226,
+      "spearman": 0.881587
+    },
+    "direction": "stored 4 MP bf16 vs 2 MP bf16 (>8 MP images)",
+    "per_image": [
+      {
+        "key": "scrape|1015.jpg",
+        "mp": 10.9,
+        "koniq_4mp": 70.5,
+        "koniq_2mp": 77.0,
+        "ava_4mp": 4.78125,
+        "ava_2mp": 5.21875
+      },
+      {
+        "key": "scrape|106.jpg",
+        "mp": 12.5,
+        "koniq_4mp": 64.5,
+        "koniq_2mp": 73.5,
+        "ava_4mp": 5.0,
+        "ava_2mp": 5.5
+      },
+      {
+        "key": "scrape|14.jpg",
+        "mp": 9.8,
+        "koniq_4mp": 74.5,
+        "koniq_2mp": 77.0,
+        "ava_4mp": 5.09375,
+        "ava_2mp": 5.375
+      },
+      {
+        "key": "scrape|150.jpg",
+        "mp": 20.8,
+        "koniq_4mp": 64.0,
+        "koniq_2mp": 69.0,
+        "ava_4mp": 5.3125,
+        "ava_2mp": 5.40625
+      },
+      {
+        "key": "scrape|18.jpg",
+        "mp": 13.4,
+        "koniq_4mp": 59.25,
+        "koniq_2mp": 71.5,
+        "ava_4mp": 4.5,
+        "ava_2mp": 4.6875
+      },
+      {
+        "key": "scrape|188.jpg",
+        "mp": 24.5,
+        "koniq_4mp": 64.0,
+        "koniq_2mp": 71.5,
+        "ava_4mp": 5.125,
+        "ava_2mp": 5.3125
+      },
+      {
+        "key": "scrape|221.jpg",
+        "mp": 20.8,
+        "koniq_4mp": 64.5,
+        "koniq_2mp": 71.5,
+        "ava_4mp": 5.25,
+        "ava_2mp": 5.53125
+      },
+      {
+        "key": "scrape|238.jpg",
+        "mp": 20.8,
+        "koniq_4mp": 62.25,
+        "koniq_2mp": 70.0,
+        "ava_4mp": 4.96875,
+        "ava_2mp": 5.375
+      },
+      {
+        "key": "scrape|244.jpg",
+        "mp": 12.2,
+        "koniq_4mp": 51.0,
+        "koniq_2mp": 65.5,
+        "ava_4mp": 4.1875,
+        "ava_2mp": 4.28125
+      },
+      {
+        "key": "scrape|250.jpg",
+        "mp": 12.8,
+        "koniq_4mp": 55.5,
+        "koniq_2mp": 65.0,
+        "ava_4mp": 4.71875,
+        "ava_2mp": 5.15625
+      },
+      {
+        "key": "scrape|3.jpg",
+        "mp": 20.8,
+        "koniq_4mp": 58.5,
+        "koniq_2mp": 65.5,
+        "ava_4mp": 5.0,
+        "ava_2mp": 5.21875
+      },
+      {
+        "key": "scrape|338.jpg",
+        "mp": 12.2,
+        "koniq_4mp": 69.0,
+        "koniq_2mp": 74.0,
+        "ava_4mp": 4.6875,
+        "ava_2mp": 4.96875
+      },
+      {
+        "key": "scrape|380.jpg",
+        "mp": 19.5,
+        "koniq_4mp": 59.5,
+        "koniq_2mp": 63.75,
+        "ava_4mp": 4.84375,
+        "ava_2mp": 5.15625
+      },
+      {
+        "key": "scrape|425.jpg",
+        "mp": 8.7,
+        "koniq_4mp": 56.5,
+        "koniq_2mp": 69.0,
+        "ava_4mp": 4.5,
+        "ava_2mp": 4.9375
+      },
+      {
+        "key": "scrape|429.jpg",
+        "mp": 12.2,
+        "koniq_4mp": 48.5,
+        "koniq_2mp": 61.0,
+        "ava_4mp": 4.78125,
+        "ava_2mp": 4.875
+      },
+      {
+        "key": "scrape|435.jpg",
+        "mp": 25.5,
+        "koniq_4mp": 61.75,
+        "koniq_2mp": 71.5,
+        "ava_4mp": 4.96875,
+        "ava_2mp": 5.34375
+      },
+      {
+        "key": "scrape|584.jpg",
+        "mp": 12.2,
+        "koniq_4mp": 70.5,
+        "koniq_2mp": 73.5,
+        "ava_4mp": 4.90625,
+        "ava_2mp": 5.28125
+      },
+      {
+        "key": "scrape|621.jpg",
+        "mp": 9.6,
+        "koniq_4mp": 21.625,
+        "koniq_2mp": 27.625,
+        "ava_4mp": 4.4375,
+        "ava_2mp": 4.71875
+      },
+      {
+        "key": "scrape|668.jpg",
+        "mp": 8.2,
+        "koniq_4mp": 64.0,
+        "koniq_2mp": 72.0,
+        "ava_4mp": 4.75,
+        "ava_2mp": 5.03125
+      },
+      {
+        "key": "scrape|679.jpg",
+        "mp": 35.0,
+        "koniq_4mp": 57.5,
+        "koniq_2mp": 69.5,
+        "ava_4mp": 4.8125,
+        "ava_2mp": 5.03125
+      },
+      {
+        "key": "scrape|873.jpg",
+        "mp": 13.4,
+        "koniq_4mp": 59.0,
+        "koniq_2mp": 71.0,
+        "ava_4mp": 4.96875,
+        "ava_2mp": 5.59375
+      },
+      {
+        "key": "scrape|955.jpg",
+        "mp": 9.8,
+        "koniq_4mp": 70.0,
+        "koniq_2mp": 76.5,
+        "ava_4mp": 4.9375,
+        "ava_2mp": 5.34375
+      }
+    ]
+  }
+}

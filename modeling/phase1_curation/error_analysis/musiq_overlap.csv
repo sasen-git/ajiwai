@@ -1,0 +1,4 @@
+category,key,source,room,y_true,p_siglip,p_combined,musiq_koniq,musiq_ava,width,height,low_res,extreme_aspect,image_path
+fn_corrected,scrape|677.jpg,scrape,living_room,strong,0.499,0.5039,69.0,5.31,1920,2400,False,False,/home/sasenefrem/Art_Deco/Scrape_Images/strong/677.jpg
+fn_corrected,scrape|929.jpg,scrape,living_room,strong,0.4767,0.5059,72.5,5.78,568,888,True,False,/home/sasenefrem/Art_Deco/Scrape_Images/strong/929.jpg
+new_fn,tdf|living_267_comedian-aurelia-st-clairs-eclectic-melbourn_aureli.jpg,tdf,living_room,strong,0.5025,0.4991,70.5,5.06,1240,1600,False,False,/home/sasenefrem/tdf_art_rooms/images/living_267_comedian-aurelia-st-clairs-eclectic-melbourn_aureli.jpg

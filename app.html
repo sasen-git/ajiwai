@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ajiwai · art that fits your space</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css?v=46">
+  <link rel="stylesheet" href="css/header.css?v=2">
+  <style>
+    /* Shared quiet sub-tab bar (Artist Studio, Tastemaker) */
+    .studio-tabs, .sub-tabs { display: flex; gap: 1.6rem; border-bottom: 1px solid var(--line);
+      margin: 1.6rem 0 1.2rem; }
+    .sub-tabs { justify-content: center; gap: 2.4rem; } /* Tastemaker tabs centered */
+    .stab { background: none; border: 0; padding: .55rem 0; margin-bottom: -1px;
+      font: inherit; font-size: .95rem; color: var(--muted); cursor: pointer;
+      border-bottom: 2px solid transparent; transition: color .15s; }
+    .stab:hover { color: var(--ink, #222); }
+    .stab.active { color: var(--logo-blue, #0000f6); border-bottom-color: var(--logo-blue, #0000f6); }
+    .stab .stab-count { color: var(--logo-blue, #0000f6); font-size: .8em; margin-left: .3rem; }
+    .studio-subhead { display: flex; justify-content: space-between; align-items: center;
+      gap: 1rem; margin-bottom: 1rem; }
+
+    /* Tune a Room — same room, two placements, side by side */
+    #room-pair { display: flex; gap: 1rem; margin: 1.2rem 0; }
+    .room-side { flex: 1; min-width: 0; padding: 0; border: 0; background: none;
+      cursor: pointer; border-radius: 8px; }
+    .room-side .room-shot { position: relative; display: block; width: 100%;
+      border-radius: 8px; overflow: hidden;
+      transition: box-shadow .15s, opacity .3s ease, height .35s ease; }
+    .room-side:hover .room-shot { box-shadow: 0 0 0 2px var(--logo-blue, #0000f6); }
+    .room-shot .room-bg { display: block; width: 100%; height: auto; }
+    .room-shot .room-art { position: absolute; background: #fff;
+      border: 3px solid #f6f4ef; box-shadow: 0 5px 16px rgba(0,0,0,.35); transition: opacity .25s; }
+    .room-q { text-align: center; }
+    #room-actions { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; margin-top: .4rem; }
+    .room-note { text-align: center; color: var(--muted); font-size: .82rem; margin-top: 1.2rem; }
+    .room-note a { color: var(--logo-blue, #0000f6); }
+
+    /* Logged-out nudge toward the demo sign-in — grey curved arrow, text sparkles */
+    #signin-hint { position: fixed; top: 60px; right: 38px; z-index: 60;
+      display: flex; align-items: flex-end; gap: .5rem; pointer-events: none;
+      opacity: 0; transform: translateY(7px); transition: opacity .8s ease, transform .8s ease; }
+    #signin-hint.show { opacity: 1; transform: translateY(0); }
+    #signin-hint .sh-textwrap { position: relative; display: inline-block; margin-bottom: 6px; }
+    #signin-hint .sh-text { font-size: .9rem; font-style: italic; white-space: nowrap; color: #3a3a3a; }
+    #signin-hint .sh-arrow { width: 108px; height: 58px; overflow: visible; }
+    #signin-hint .sh-arrow path { fill: none; stroke: #bcbcbc;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    #signin-hint .sparkle { position: absolute; color: #bcbcbc; line-height: 1;
+      opacity: 0; animation: sh-twinkle 2.3s ease-in-out infinite; }
+    #signin-hint .s1 { top: -10px; left: 2px; font-size: .62rem; animation-delay: .2s; }
+    #signin-hint .s2 { top: -8px; right: 4px; font-size: .8rem; animation-delay: 1s; }
+    #signin-hint .s3 { bottom: -11px; left: 38%; font-size: .56rem; animation-delay: 1.6s; }
+    @keyframes sh-twinkle { 0%, 100% { opacity: 0; transform: scale(.5); }
+      50% { opacity: .9; transform: scale(1); } }
+    @media (max-width: 640px) { #signin-hint { display: none; } }
+
+    /* --- admin analytics --- */
+    .admin-subnav { display: flex; gap: 1.4rem; border-bottom: 1px solid var(--line); margin-bottom: 1.2rem; }
+    .asub { background: none; border: none; padding: .5rem 0; margin-bottom: -1px; font: inherit;
+      font-size: .95rem; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+    .asub.on { color: var(--ink, #222); border-bottom-color: var(--ink, #222); }
+    .an-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
+    .an-windows { display: flex; gap: .3rem; }
+    .an-windows button { background: none; border: 1px solid var(--line); border-radius: 999px;
+      padding: .22rem .7rem; font: inherit; font-size: .82rem; color: var(--muted); cursor: pointer; }
+    .an-windows button.on { background: var(--ink, #222); color: #fff; border-color: var(--ink, #222); }
+    .an-note { color: var(--muted); font-size: .78rem; margin: .1rem 0 .5rem; }
+    .an-optout { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem;
+      color: var(--muted); margin: 0 0 .5rem; cursor: pointer; }
+    .an-bots { display: flex; align-items: center; gap: .8rem; font-size: .8rem;
+      color: var(--muted); margin: 0 0 1.2rem; flex-wrap: wrap; }
+    .an-bots label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
+    .an-botcount { color: var(--muted); }
+    /* per-visitor hide control: appears on row hover, minimalism intact */
+    .an-hide { opacity: 0; flex: none; font-size: .78rem; transition: opacity .15s; }
+    .an-vrow:hover .an-hide, .an-hide:focus-visible { opacity: 1; }
+    .an-agent { display: flex; flex-direction: column; gap: .15rem; font-size: .74rem; color: var(--muted);
+      margin: 0 0 .6rem; padding-bottom: .5rem; border-bottom: 1px dashed var(--line); }
+    .an-agent .ua { word-break: break-all; opacity: .8; }
+    .an-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .8rem; margin-bottom: 1.4rem; }
+    .an-card { border: 1px solid var(--line); border-radius: 10px; padding: .8rem .9rem; }
+    .an-card b { font-size: 1.5rem; font-weight: 600; display: block; line-height: 1.1; }
+    .an-card span { font-size: .74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+    .an-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.6rem; }
+    .an-panel { border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; }
+    .an-panel h3 { font-size: .82rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted);
+      margin: 0 0 .6rem; font-weight: 600;
+      display: flex; align-items: center; gap: .5rem; cursor: pointer; user-select: none; }
+    /* folded by default on a phone: these four panels are a wall of scrolling
+       between the header and the visitor timelines underneath them */
+    .an-panel h3::after { content: '\25be'; margin-left: auto; font-size: .7rem; opacity: .55; }
+    .an-panel.folded h3 { margin-bottom: 0; }
+    .an-panel.folded h3::after { content: '\25b8'; }
+    .an-panel.folded .an-rows { display: none; }
+    .an-rows { display: flex; flex-direction: column; gap: .3rem; }
+    .an-row { display: flex; justify-content: space-between; gap: .8rem; font-size: .86rem; align-items: baseline; }
+    .an-row .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .an-row .val { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+    .an-empty { color: var(--muted); font-size: .82rem; }
+    .an-vh { font-size: .95rem; margin: 0 0 .8rem; }
+    .an-visitor { border: 1px solid var(--line); border-radius: 10px; margin-bottom: .6rem; overflow: hidden; }
+    .an-vrow { display: grid; grid-template-columns: 1fr auto auto; gap: .4rem 1rem; padding: .7rem .9rem;
+      cursor: pointer; align-items: center; }
+    .an-vrow:hover { background: rgba(0,0,0,.02); }
+    .an-vmeta { display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: baseline; }
+    .an-vmeta .who { font-weight: 600; font-size: .9rem; }
+    .an-vmeta .tag { font-size: .72rem; color: #fff; background: var(--logo-blue, #0000f6);
+      border-radius: 999px; padding: .05rem .5rem; }
+    .an-vmeta .tag.ret { background: #888; }
+    .an-vmeta .sub { font-size: .78rem; color: var(--muted); }
+    .an-vstats { font-size: .78rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .an-vbody { border-top: 1px solid var(--line); padding: .6rem .9rem; background: rgba(0,0,0,.015); display: none; }
+    .an-visitor.open .an-vbody { display: block; }
+    .an-visit { margin: .3rem 0 .8rem; }
+    .an-visit .vhd { font-size: .76rem; color: var(--muted); margin-bottom: .3rem; }
+    .an-steps { display: flex; flex-wrap: wrap; gap: .28rem; align-items: center; }
+    .an-step { font-size: .76rem; border: 1px solid var(--line); border-radius: 6px; padding: .12rem .45rem; background: #fff; }
+    .an-step.click { border-style: dashed; color: var(--muted); }
+    .an-sep { color: var(--muted); font-size: .7rem; }
+
+    /* wall-fitting: icons yield to the cursor (see updateActionPeek) */
+    #work-wrap #workspace-actions.peek { opacity: .08; pointer-events: none; }
+
+    /* tuck-behind sub-tools hang centered under their parent icon */
+    #mask-sub { left: 50%; right: auto; transform: translateX(-50%); }
+    #mask-size, #wand-tol { left: 50%; right: auto; transform: translateX(-50%); }
+
+    /* eye handoff: keep the toolbar visible + a small note under the eye */
+    #work-wrap #workspace-actions.attn { opacity: 1; }
+    .eye-tip { position: absolute; z-index: 40; max-width: 240px; text-align: right;
+      background: rgba(19,19,19,.88); color: #eaeaea; font-size: .8rem; font-style: italic;
+      padding: .45rem .7rem; border-radius: 9px; pointer-events: none;
+      opacity: 0; transform: translateY(-4px); transition: opacity .4s ease, transform .4s ease; }
+    .eye-tip.show { opacity: 1; transform: none; }
+
+    /* piece bar: original open/close feel, quiet rounded card */
+    #piece-bar { background: #fff; border: 1px solid transparent; border-radius: 14px;
+      transition: max-height .25s ease, opacity .25s ease, padding .25s ease,
+        border-color .25s ease, box-shadow .25s ease; }
+    #piece-bar.open { border-color: var(--line); box-shadow: 0 10px 24px rgba(0,0,0,.07);
+      padding: .85rem 1.1rem .5rem; }
+    #piece-done { display: none; } /* Done lives top-left as the green ✓ */
+
+    /* --- mobile gate: desktop-only for now --- */
+    #mobile-gate { display: none; position: fixed; inset: 0; z-index: 9999; background: #fff;
+      flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      padding: 2rem; box-sizing: border-box; }
+    #mobile-gate .mg-logo { font-family: 'Romla', Georgia, serif; font-size: 2.9rem; color: var(--logo-blue, #0000f6);
+      letter-spacing: .02em; }
+    #mobile-gate .mg-text { margin-top: 1.1rem; color: #4a4a4a; font-size: 1.02rem; line-height: 1.6;
+      max-width: 19rem; }
+    #mobile-gate .mg-text b { color: #222; }
+    #mobile-gate .mg-soon { margin-top: 1.6rem; font-size: .72rem; letter-spacing: .14em;
+      text-transform: uppercase; color: #b3b3b3; }
+    /* No blanket mobile block any more — switchTab() gates the few views that
+       genuinely need a pointer and a wide canvas. See DESKTOP_ONLY in app.js. */
+    /* frame swatch controls (piece bar: wood + ornate) + Tastemaker alternatives */
+    #ornate-frames, #wood-types { display: flex; gap: 6px; flex-wrap: wrap; }
+    #ornate-frames button, #wood-types button, #frame-alt button {
+      width: 46px; height: 36px; border: 2px solid #ccc7ba; border-radius: 6px;
+      background-size: cover; background-position: center; cursor: pointer; padding: 0;
+    }
+    /* a swatch still building: a quiet placeholder, never the un-keyed photo */
+    #ornate-frames button.pending {
+      background: linear-gradient(135deg, #e6e1d5, #d3ccbc 55%, #e6e1d5);
+    }
+    #ornate-frames button.active, #wood-types button.active,
+    #frame-alt button.active { border-color: var(--logo-blue, #0000f6); }
+    #ornate-tones, #wood-tones { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+    #ornate-tones button, #wood-tones button {
+      font-size: 11px; padding: 1px 8px; border-radius: 9px; border: 1px solid #c5c0b2;
+      background: #efece4; cursor: pointer; color: #555;
+    }
+    #ornate-tones button.active, #wood-tones button.active {
+      background: var(--logo-blue, #0000f6); color: #fff; border-color: var(--logo-blue, #0000f6); }
+    #ornate-adv { flex-basis: 100%; }
+    #ornate-adv summary { font-size: 11.5px; color: #777; cursor: pointer; }
+    #ornate-adv .osl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px;
+      font-size: 11px; color: #666; max-width: 340px; margin-top: 4px; align-items: center; }
+    #frame-alt { margin: 0 0 .6rem; }
+    #frame-alt-thumbs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    #frame-alt-width { display: flex; align-items: center; gap: .5rem; justify-content: center;
+      margin-top: .5rem; font-size: .8rem; color: var(--muted); }
+    #frame-alt-width input { width: 180px; }
+    #frame-width-val { min-width: 1.6rem; text-align: left; }
+  </style>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <h1 id="site-logo" style="cursor:pointer" title="Home">ajiwai</h1>
+    <div class="header-right">
+      <nav class="tabs">
+        <button class="tab" data-tab="gallery" type="button">Explore</button>
+        <button class="tab active" data-tab="match" type="button">Match My Room</button>
+        <button class="tab" data-tab="taste" type="button">Tastemaker</button>
+        <a class="tab" href="/about" style="text-decoration: none;">About</a>
+      </nav>
+      <div id="account">
+        <button id="saved-btn" class="ghost-btn" type="button" title="Saved">♥ saved</button>
+        <button id="orders-btn" class="ghost-btn" type="button" hidden>orders</button>
+        <button id="studio-btn" class="ghost-btn" type="button" hidden>studio</button>
+        <button id="admin-btn" class="ghost-btn" type="button" title="Analytics &amp; moderation" hidden>backstage</button>
+        <button id="signin-btn" class="ghost-btn" type="button">sign in</button>
+        <span id="account-name" hidden></span>
+        <button id="notif-btn" class="ghost-btn" type="button" title="Notifications"
+          aria-label="Notifications" aria-haspopup="true" aria-expanded="false" hidden>
+          <svg class="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3.6c-3.2 0-5.5 2.4-5.5 5.5 0 3.8-.9 5.5-1.8 6.5-.4.5-.1 1.2.6 1.2h13.4c.7 0 1-.7.6-1.2-.9-1-1.8-2.7-1.8-6.5 0-3.1-2.3-5.5-5.5-5.5Z"/>
+            <path d="M12 3.6V2.3"/>
+            <path d="M10.3 19.4a1.9 1.9 0 0 0 3.4 0"/>
+          </svg>
+          <span class="bell-dot" aria-hidden="true"></span>
+        </button>
+        <button id="settings-btn" class="ghost-btn" type="button" title="Settings" hidden>⚙</button>
+        <button id="signout-btn" class="ghost-btn" type="button" hidden>sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="signin-hint" aria-hidden="true">
+    <span class="sh-textwrap">
+      <span class="sh-text">Try a demo sign-in!</span>
+      <span class="sparkle s1">✦</span>
+      <span class="sparkle s2">✦</span>
+      <span class="sparkle s3">✦</span>
+    </span>
+    <svg class="sh-arrow" viewBox="0 0 108 58">
+      <path d="M7 45 C 40 43, 72 37, 100 10"/>
+      <path d="M89 11 C 93 10.5, 97 10, 100 10 C 99.6 13.5, 99 17, 98 20.5"/>
+    </svg>
+  </div>
+
+  <main>
+    <section id="match-view">
+      <p id="catalog-status">Loading catalogue…</p>
+
+      <div id="dropzone" role="button" tabindex="0" aria-label="Upload a photo of your room">
+        <input type="file" id="room-file" accept="image/*" hidden>
+        <p id="dropzone-hint">Drop a photo of your room<br><span>or click to browse</span></p>
+      </div>
+
+      <div id="demo-hint">
+        <svg viewBox="0 0 44 52" aria-hidden="true">
+          <path d="M37 50 C26 47.5 17.5 39 14.6 27.5 C13.2 21.5 13 14.5 14.2 7.5"/>
+          <path d="M8.6 14.8 C10.4 12 12.2 9.6 14.2 7.5 C16 9.8 17.6 12.4 18.7 15.2"/>
+        </svg>
+        <button id="demo-photo" type="button">try demo photo</button>
+      </div>
+      <p id="rooms-link-wrap" hidden>
+        <button id="my-rooms-link" type="button">your saved rooms →</button>
+      </p>
+
+      <div id="workspace" hidden>
+        <p id="step-hint"></p>
+        <div id="workspace-tools">
+          <div class="segmented" id="units-toggle">
+            <button type="button" data-units="metric" class="active">cm · m</button>
+            <button type="button" data-units="imperial">in · ft</button>
+          </div>
+        </div>
+
+        <div id="work-wrap">
+          <canvas id="work-canvas"></canvas>
+
+          <div id="workspace-actions" hidden>
+            <button id="undo-btn" class="tool-btn" type="button" title="Undo" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 14 4 9l5-5"/>
+                <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+              </svg>
+            </button>
+            <button id="add-piece" class="tool-btn" type="button" title="Draw a new spot" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+            </button>
+            <button id="mark-wall" class="tool-btn" type="button" title="Mark the wall for perspective" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M3 6l18 4"/>
+                <path d="M3 20l18-5"/>
+              </svg>
+            </button>
+            <button id="add-wall" class="tool-btn" type="button" title="Add another wall" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M3 8l12 3"/>
+                <path d="M3 20l12-3"/>
+                <path d="M19 9v6M16 12h6"/>
+              </svg>
+            </button>
+            <div id="mask-wrap">
+              <button id="mask-btn" class="tool-btn" type="button" title="Tuck art behind objects" hidden>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                  <path d="M4 20 16 8"/>
+                  <path d="M17 3v6M14 6h6"/>
+                </svg>
+              </button>
+              <div id="mask-sub">
+                <button id="mask-brush" class="tool-btn" type="button" title="Brush — paint the wall shade back">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 13 8.5-8.5a2.1 2.1 0 0 1 3 3L12 16"/>
+                    <path d="M8.5 13.5c-2.5.5-4 2.7-4 6 3.3 0 5.5-1.5 6-4z"/>
+                  </svg>
+                </button>
+                <button id="mask-erase" class="tool-btn" type="button" title="Eraser — lift the shade off objects in front">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 20-3.5-3.5a1.5 1.5 0 0 1 0-2.1l9.9-9.9a1.5 1.5 0 0 1 2.1 0l5 5a1.5 1.5 0 0 1 0 2.1L13 18"/>
+                    <path d="M20 20H7"/>
+                  </svg>
+                </button>
+                <button id="mask-clear" class="tool-btn" type="button" title="Clear selection">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                       stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>
+                  </svg>
+                </button>
+                <button id="mask-ok" class="tool-btn" type="button" title="Done">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m5 13 4 4L19 7"/>
+                  </svg>
+                </button>
+              </div>
+              <input type="range" id="mask-size" min="8" max="64" step="2" value="26" title="Brush size">
+              <input type="range" id="wand-tol" min="8" max="80" step="2" value="32"
+                     title="Wand sensitivity — higher grabs more">
+            </div>
+            <div id="dl-wrap">
+              <button id="download-btn" class="tool-btn" type="button" title="Download mockup" hidden>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/>
+                  <path d="M4 19h16"/>
+                </svg>
+              </button>
+              <div id="dl-sub">
+                <button id="dl-png" class="dl-choice" type="button" title="PNG image with piece details">PNG</button>
+                <button id="dl-pdf" class="dl-choice" type="button" title="PDF sheet with piece details">PDF</button>
+              </div>
+            </div>
+            <button id="save-btn" class="tool-btn" type="button" title="Save to your library" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/>
+                <path d="M8 3v5h7V3M8 21v-7h8v7"/>
+              </svg>
+            </button>
+            <button id="submit-demo-room" class="tool-btn" type="button"
+                    title="Submit this arrangement as the demo saved room (localhost only)" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19V5M5 12l7-7 7 7"/>
+              </svg>
+            </button>
+            <button id="show-markings" class="tool-btn" type="button" title="Show markings">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/>
+                <circle cx="12" cy="12" r="2.6"/>
+              </svg>
+            </button>
+            <button id="change-photo" class="tool-btn" type="button" title="New photo">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <path d="m21 15-5-5L5 21"/>
+              </svg>
+            </button>
+          </div>
+
+          <button id="remeasure-btn" class="btn small solid overlay-btn" type="button" hidden>
+            remeasure
+          </button>
+
+          <button id="wand-nudge" type="button" hidden>objects in front of the wall? mark them ✦</button>
+
+          <span id="save-toast" hidden>saved to your library ✓</span>
+
+          <div id="line-edit" hidden>
+            <input type="number" id="line-edit-input" min="0.2" max="20" step="0.05" value="1.8">
+            <span id="line-edit-unit">m</span>
+            <button id="line-edit-ok" type="button" title="Set length">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                   stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m5 13 4 4L19 7"/>
+              </svg>
+            </button>
+          </div>
+
+          <div id="find-cta" hidden>
+            <span id="find-size"></span>
+            <button id="find-go" type="button">find pieces ✦</button>
+            <button id="find-redraw" type="button" title="Redraw the rectangle">redraw</button>
+          </div>
+
+          <div id="wall-done" hidden>
+            <button id="wall-done-btn" type="button">skip for now</button>
+          </div>
+
+        </div>
+
+        <div id="wall-pop" class="inline-pop" hidden>
+          <span id="wall-pop-text">Is this wall straight-on in the photo?</span>
+          <button id="wall-straight" class="btn small solid" type="button">straight-on</button>
+          <button id="wall-angled" class="btn small" type="button">it’s at an angle</button>
+        </div>
+
+        <div id="demo-height" class="inline-pop" hidden>
+          <span>wall auto-detected — fit the nodes; heights are pre-filled at 8 ft (click one to change), then the ✓ above</span>
+          <button id="demo-copy-wall" class="ghost-btn" type="button" hidden>copy wall</button>
+        </div>
+
+        <div id="demo-approve" class="inline-pop" hidden>
+          <span>objects detected on the wall — art will hang behind them. ✓ to continue</span>
+        </div>
+
+        <div id="piece-bar">
+          <p class="preview-head"><span id="piece-title"></span><span id="piece-meta"></span></p>
+          <div class="preview-controls">
+            <span class="control-label">Frame</span>
+            <div class="segmented" id="frame-family">
+              <button type="button" data-family="all" class="active">all</button>
+              <button type="button" data-family="wood">wood</button>
+              <button type="button" data-family="black">black</button>
+              <button type="button" data-family="artistic">artistic</button>
+              <button type="button" data-family="gold">gold</button>
+              <button type="button" data-family="ornate">ornate ✦</button>
+            </div>
+            <input type="range" id="frame-slider" min="0" max="100" step="1" value="0">
+            <input type="number" id="frame-num" min="0" max="100" step="1" value="0">
+            <button id="frame-none" class="btn small" type="button">no frame</button>
+            <span id="frame-name">no frame</span>
+          </div>
+          <div class="preview-controls" id="wood-row" hidden>
+            <span class="control-label">Wood</span>
+            <div id="wood-types"></div>
+            <div id="wood-tones"></div>
+          </div>
+          <div class="preview-controls" id="ornate-row" hidden>
+            <span class="control-label">Ornate</span>
+            <div id="ornate-frames"></div>
+            <div id="ornate-tones"></div>
+            <details id="ornate-adv">
+              <summary>advanced tone</summary>
+              <div class="osl">
+                <span>age</span><input type="range" id="ot-sepia" min="0" max="0.7" step="0.01">
+                <span>warmth</span><input type="range" id="ot-hue" min="-40" max="190" step="1">
+                <span>colour</span><input type="range" id="ot-sat" min="0.05" max="1.6" step="0.01">
+                <span>depth</span><input type="range" id="ot-bright" min="0.3" max="1.45" step="0.01">
+              </div>
+            </details>
+          </div>
+          <div class="preview-controls" id="mat-row" hidden>
+            <span class="control-label">Mat</span>
+            <div class="segmented" id="mat-style">
+              <button type="button" data-mat="none" class="active">none</button>
+              <button type="button" data-mat="white">white</button>
+              <button type="button" data-mat="glass">glass</button>
+            </div>
+            <input type="range" id="mat-width" min="1" max="15" step="0.5" value="5">
+            <span id="mat-width-label"></span>
+          </div>
+          <p id="piece-caption"></p>
+          <div class="preview-footer">
+            <button id="piece-rotate" class="btn small" type="button">⟳ Rotate 90°</button>
+            <button id="piece-flat" class="btn small" type="button" hidden>flat</button>
+            <span class="footer-spacer"></span>
+            <button id="piece-remove" class="btn small" type="button">Remove</button>
+            <button id="piece-done" class="btn small solid" type="button">Done</button>
+          </div>
+        </div>
+
+        <div id="room-analysis" hidden>
+          <span id="room-swatches"></span>
+          <span id="room-character"></span>
+        </div>
+      </div>
+
+      <section id="results-section" hidden>
+        <div class="results-header">
+          <h2 id="match-heading"></h2>
+          <button id="refine-toggle" class="ghost-btn" type="button">refine</button>
+        </div>
+        <div id="results-controls" hidden>
+          <div class="control">
+            <label>Direction</label>
+            <div class="segmented" id="vibe-control">
+              <button type="button" data-vibe="auto" class="active">Auto</button>
+              <button type="button" data-vibe="cohesive">Cohesive</button>
+              <button type="button" data-vibe="statement">Statement</button>
+            </div>
+          </div>
+          <div class="control">
+            <label for="room-style">Room style</label>
+            <select id="room-style">
+              <option value="any">Any</option>
+              <option value="traditional">Traditional</option>
+              <option value="minimalist">Minimalist</option>
+              <option value="japandi">Japandi</option>
+              <option value="coastal">Coastal</option>
+              <option value="mid-century">Mid-century</option>
+              <option value="art deco">Art deco</option>
+              <option value="industrial">Industrial</option>
+              <option value="boho">Boho</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="tolerance">Size window <span id="tolerance-label">±25%</span></label>
+            <input type="range" id="tolerance" min="10" max="50" step="5" value="25">
+          </div>
+          <div class="control">
+            <label for="budget">Budget <span id="budget-label">$1,500</span></label>
+            <input type="range" id="budget" min="100" max="3000" step="50" value="1500">
+          </div>
+          <p id="tolerance-note"></p>
+        </div>
+        <div id="match-grid"></div>
+      </section>
+    </section>
+
+    <section id="gallery-view" hidden>
+      <div id="explore-bar">
+        <div class="segmented" id="explore-tabs">
+          <button type="button" data-feed="foryou">For You</button>
+          <button type="button" data-feed="new" class="active">New</button>
+          <button type="button" data-feed="all">All</button>
+        </div>
+        <select id="explore-medium">
+          <option value="">any medium</option>
+        </select>
+        <button type="button" id="explore-tagchip" class="tag-chip-live" hidden>
+          <span></span><i aria-hidden="true">✕</i></button>
+        <select id="explore-price">
+          <option value="">any price</option>
+          <option value="0-100">under $100</option>
+          <option value="100-500">$100–500</option>
+          <option value="500-2000">$500–2,000</option>
+          <option value="2000-999999">$2,000+</option>
+        </select>
+      </div>
+      <p class="gallery-note">Original works from independent artists, alongside
+        open-access classics from the Met. Anything not by an independent artist
+        carries a small tag; museum prices are placeholders and are not for sale.</p>
+      <div id="explore-artists" class="pf-cards"></div>
+      <div id="gallery-grid"></div>
+    </section>
+
+    <section id="saved-view" hidden>
+      <h2 class="view-title">Saved</h2>
+      <div class="pf-section"><h3 style="border-bottom:1px solid var(--line);padding-bottom:.4rem">artwork</h3><div id="sv-art" class="pf-likes-grid"></div></div>
+      <div class="pf-section">
+        <h3>your rooms <span class="pf-note">art in place — saved on this device</span></h3>
+        <div id="sv-rooms"></div>
+      </div>
+      <div class="pf-section"><h3>artists you follow</h3><div id="sv-artists" class="pf-cards"></div></div>
+    </section>
+
+    <section id="orders-view" hidden>
+      <h2 class="view-title">Your orders</h2>
+      <p class="gallery-note">Pieces you've bought, and where each one is on its way to you.</p>
+      <div id="orders-list"></div>
+    </section>
+
+    <section id="settings-view" hidden>
+      <h2 class="view-title">Settings</h2>
+      <div class="pf-section">
+        <h3>Privacy</h3>
+        <p class="gallery-note">Choose what appears on your public profile.</p>
+        <div id="settings-privacy"></div>
+      </div>
+      <div class="pf-section">
+        <h3>Email</h3>
+        <p class="gallery-note">When we should write to you. Order receipts always arrive.</p>
+        <div id="settings-notify"></div>
+      </div>
+    </section>
+
+    <section id="rooms-view" hidden>
+      <h2 class="view-title">Rooms</h2>
+      <p class="gallery-note">Every room photo you've saved with — tap one to start
+        fresh with it, or remove it. Stored on this device only.</p>
+      <div id="rooms-grid"></div>
+    </section>
+
+    <section id="taste-view" hidden>
+      <p style="text-align:center;color:#0000f6;font-size:.9rem;line-height:1.5;margin:.4rem auto .2rem;max-width:640px">
+        Tastemaker is still being built — this is an early preview for demonstration only, not yet ready.</p>
+      <p class="gallery-note" style="text-align:center">Teach Ajiwai what you love — and what belongs on a wall.</p>
+      <nav id="taste-tabs" class="sub-tabs">
+        <button type="button" class="stab active" data-ttab="taste">Match my Taste</button>
+        <button type="button" class="stab" data-ttab="room">Tune a Room</button>
+      </nav>
+
+      <div id="ttab-taste" class="stab-panel">
+        <p class="taste-q">Which would you rather live with?</p>
+        <div id="taste-pair">
+          <button type="button" class="taste-side" id="taste-left"><img alt="left artwork"></button>
+          <button type="button" class="taste-side" id="taste-right"><img alt="right artwork"></button>
+        </div>
+        <div id="taste-actions">
+          <button type="button" class="btn small" data-choice="both">both</button>
+          <button type="button" class="btn small" data-choice="neither">neither</button>
+          <button type="button" class="btn small" data-choice="skip">skip</button>
+          <button type="button" class="ghost-btn" id="taste-undo">undo</button>
+        </div>
+        <div id="taste-reasons" hidden>
+          <p>what drew you in? <span class="opt">(optional)</span></p>
+          <div class="chips" id="taste-reason-chips"></div>
+          <button type="button" class="ghost-btn" id="taste-reason-done">continue</button>
+        </div>
+        <p id="taste-count"></p>
+        <div id="taste-summary" hidden></div>
+      </div>
+
+      <div id="ttab-room" class="stab-panel" hidden>
+        <p class="taste-q room-q">What piece looks better in the room?</p>
+        <div id="room-pair">
+          <button type="button" class="room-side" id="room-left">
+            <span class="room-shot"><img class="room-bg" alt="room"><img class="room-art" alt="left artwork"></span>
+          </button>
+          <button type="button" class="room-side" id="room-right">
+            <span class="room-shot"><img class="room-bg" alt="room"><img class="room-art" alt="right artwork"></span>
+          </button>
+        </div>
+        <label id="room-frame-dislike" style="display:flex;align-items:center;gap:.4rem;justify-content:center;font-size:.85rem;color:var(--muted);margin:.2rem 0 .6rem">
+          <input type="checkbox" id="room-frame-cb"> I don't like the frame
+        </label>
+        <div id="frame-alt" hidden>
+          <div id="frame-alt-thumbs"></div>
+          <label id="frame-alt-width">thickness
+            <input type="range" id="frame-width" min="3" max="26" step="1" value="6">
+            <span id="frame-width-val">6</span>
+          </label>
+        </div>
+        <div id="room-actions">
+          <button type="button" class="btn small" data-rchoice="both">both work</button>
+          <button type="button" class="btn small" data-rchoice="neither">neither</button>
+          <button type="button" class="btn small" data-rchoice="skip">skip</button>
+          <button type="button" class="ghost-btn" id="room-undo">undo</button>
+        </div>
+        <div id="room-reasons" hidden>
+          <p>what tipped it? <span class="opt">(optional)</span></p>
+          <div class="chips" id="room-reason-chips"></div>
+          <button type="button" class="ghost-btn" id="room-reason-done">continue</button>
+        </div>
+        <p id="room-count"></p>
+      </div>
+    </section>
+
+    <section id="studio-view" hidden>
+      <div class="studio-head">
+        <h2 class="view-title">Artist Studio</h2>
+      </div>
+      <div id="storefront"></div>
+      <div id="studio-payout" hidden></div>
+      <nav id="studio-tabs" class="studio-tabs">
+        <button type="button" class="stab active" data-stab="listings">Listings</button>
+        <button type="button" class="stab" data-stab="sales">Sales</button>
+      </nav>
+      <div id="stab-listings" class="stab-panel">
+        <div class="studio-subhead">
+          <p id="studio-stats" class="gallery-note"></p>
+          <div class="studio-actions">
+            <button id="bulk-listing" class="btn small" type="button">add several</button>
+            <button id="new-listing" class="btn small solid" type="button">+ new listing</button>
+          </div>
+        </div>
+        <div id="studio-list"></div>
+      </div>
+      <div id="stab-sales" class="stab-panel" hidden>
+        <div id="studio-orders"></div>
+      </div>
+    </section>
+
+    <section id="artist-view" hidden></section>
+
+    <section id="admin-view" hidden>
+      <div class="admin-subnav">
+        <button type="button" class="asub on" data-asub="analytics">Analytics</button>
+        <button type="button" class="asub" data-asub="moderation">Moderation</button>
+        <button type="button" class="asub" data-asub="invites">Invites</button>
+      </div>
+
+      <div id="admin-analytics">
+        <div class="an-head">
+          <h2 class="view-title">Analytics</h2>
+          <div class="an-windows" id="an-windows">
+            <button type="button" data-win="24h">24h</button>
+            <button type="button" data-win="7d">7d</button>
+            <button type="button" data-win="30d">30d</button>
+            <button type="button" data-win="all" class="on">all time</button>
+          </div>
+        </div>
+        <p class="an-note">First-party &amp; anonymous — a random per-browser id (stable across revisits), coarse city from Cloudflare's edge, no IP addresses stored.</p>
+        <label class="an-optout"><input type="checkbox" id="an-notrack"> Don't count my visits from this browser</label>
+        <div class="an-bots">
+          <label><input type="checkbox" id="an-hidebots" checked> Hide bots</label>
+          <span id="an-botcount" class="an-botcount"></span>
+          <button type="button" id="an-purgebots" class="ghost-btn" hidden>Remove bot hits</button>
+          <button type="button" id="an-purgemine" class="ghost-btn">Remove my own hits</button>
+        </div>
+        <div id="an-summary" class="an-cards"></div>
+        <div class="an-grid">
+          <div class="an-panel"><h3>Top cities</h3><div id="an-cities" class="an-rows"></div></div>
+          <div class="an-panel"><h3>Pages viewed</h3><div id="an-pages" class="an-rows"></div></div>
+          <div class="an-panel"><h3>Clicks</h3><div id="an-clicks" class="an-rows"></div></div>
+          <div class="an-panel"><h3>Navigation (from → to)</h3><div id="an-trans" class="an-rows"></div></div>
+        </div>
+        <h3 class="an-vh">Every visitor <span id="an-vcount" class="opt"></span></h3>
+        <div id="an-visitors"></div>
+      </div>
+
+      <div id="admin-moderation" hidden>
+        <h2 class="view-title">Moderation</h2>
+        <div id="mod-bar" hidden>
+          <label class="mod-selall"><input type="checkbox" id="mod-all"> select all</label>
+          <span id="mod-count">none selected</span>
+          <button id="mod-approve" class="btn small solid" type="button" disabled>approve</button>
+          <button id="mod-send" class="ghost-btn" type="button" disabled>send feedback</button>
+        </div>
+        <div id="admin-list"></div>
+      </div>
+
+      <div id="mod-fb" hidden>
+        <div class="mfb-card">
+          <button id="mfb-close" type="button" title="Close">✕</button>
+          <p class="auth-title">What is still needed?</p>
+          <p class="auth-note" id="mfb-scope"></p>
+          <div id="mfb-items"></div>
+          <textarea id="mfb-note" rows="3"
+            placeholder="anything else worth saying (optional)"></textarea>
+          <p class="auth-note mfb-reassure">This is not a rejection. The listing goes back to
+            the artist as an editable draft with this checklist attached, ready to resubmit.</p>
+          <button id="mfb-send" class="btn small solid" type="button">send feedback</button>
+        </div>
+      </div>
+
+      <div id="admin-invites" hidden>
+        <h2 class="view-title">Invites</h2>
+        <p class="inv-lede">Add the people you're inviting. Each one gets their own
+          single-use code, so you can see exactly who signed up and chase who didn't.</p>
+        <table class="inv-new" id="inv-new">
+          <thead><tr><th>name</th><th>email</th><th></th></tr></thead>
+          <tbody id="inv-new-rows"></tbody>
+        </table>
+        <div class="inv-rowtools">
+          <button id="inv-add-row" class="ghost-btn" type="button">+ add another</button>
+          <button id="inv-paste" class="ghost-btn" type="button">paste a list</button>
+        </div>
+        <div class="inv-make">
+          <label><span>batch label</span>
+            <input id="inv-label" type="text" placeholder="artist drive, batch 1" maxlength="120"></label>
+          <label><span>expires in (days)</span>
+            <input id="inv-days" type="number" min="0" value="60"></label>
+          <button id="inv-make" class="btn small solid" type="button">generate codes</button>
+        </div>
+        <div class="inv-listhead">
+          <p class="inv-summary" id="inv-summary"></p>
+          <div>
+            <button id="inv-copy" class="ghost-btn" type="button">copy unused</button>
+            <button id="inv-export" class="ghost-btn" type="button">download CSV</button>
+          </div>
+        </div>
+        <div id="inv-list"></div>
+      </div>
+    </section>
+
+    <section id="profile-view" hidden>
+      <div id="profile-head">
+        <img id="pf-avatar" alt="profile photo">
+        <div id="pf-id">
+          <h2 id="pf-name"></h2>
+          <p id="pf-line"></p>
+          <p id="pf-tags"></p>
+          <p id="pf-bio"></p>
+          <div id="pf-edits"></div>
+        </div>
+      </div>
+      <div class="pf-section">
+        <h3>liked pieces</h3>
+        <div id="pf-likes" class="pf-likes-grid"></div>
+      </div>
+      <div class="pf-section">
+        <h3>your rooms <span class="pf-note">saved on this device</span></h3>
+        <div id="pf-rooms"></div>
+      </div>
+      <div class="pf-section">
+        <h3>following</h3>
+        <div id="pf-following" class="pf-cards"></div>
+      </div>
+      <div class="pf-section">
+        <h3>discover artists</h3>
+        <div id="pf-explore" class="pf-cards"></div>
+      </div>
+    </section>
+    <!-- shown in place of a desktop-only view on narrow screens -->
+    <div id="mobile-gate" aria-hidden="true">
+    <div class="mg-logo">ajiwai</div>
+    <p class="mg-text" id="mg-text">Not mobile-friendly just yet, but <b>coming soon</b>.<br>
+    For now, ajiwai is best experienced on desktop.</p>
+    <div class="mg-soon">see you on a bigger screen</div>
+    </div>
+  </main>
+
+  <div id="notif-pop" hidden>
+    <div class="np-card" role="dialog" aria-label="Notifications">
+      <p class="np-head">
+        <span>Notifications</span>
+        <button id="notif-read-all" type="button">mark all read</button>
+      </p>
+      <ul id="notif-list" class="np-list"></ul>
+    </div>
+  </div>
+
+  <div id="art-pop" hidden>
+    <div class="art-card">
+      <button id="art-close" type="button" title="Close">✕</button>
+      <div id="art-pop-body"></div>
+    </div>
+  </div>
+
+  <div id="photo-view" hidden>
+    <button id="pv-close" type="button" title="Close">✕</button>
+    <button id="pv-prev" type="button" title="Previous photo">‹</button>
+    <img id="pv-img" alt="">
+    <button id="pv-next" type="button" title="Next photo">›</button>
+    <p id="pv-cap"></p>
+  </div>
+
+  <div id="work-pop" hidden>
+    <div class="work-card">
+      <button id="work-close" type="button" title="Close">✕</button>
+      <div id="work-body"></div>
+    </div>
+  </div>
+
+  <div id="auth-pop" hidden>
+    <div class="auth-card">
+      <button id="auth-close" type="button" title="Close">✕</button>
+      <div id="auth-signin">
+        <p class="auth-title">sign in to ajiwai</p>
+        <div id="invite-gate">
+          <p class="auth-sec auth-sec-line">New Here?</p>
+          <p class="auth-note">Ajiwai is invite-only while we get ready. Enter your
+            code, then sign in below.</p>
+          <input id="invite-input" type="text" placeholder="invite code" maxlength="40">
+          <button id="invite-go" class="btn small solid" type="button">get st<em>ART</em>ed</button>
+          <p class="auth-note quiet" id="invite-ok" hidden></p>
+          <p class="wz-error" id="invite-error"></p>
+        </div>
+        <p class="auth-sec auth-sec-line">Returning Users</p>
+        <div id="gsi-button"></div>
+        <div id="email-alt" hidden>
+          <p class="auth-or"><span>or</span></p>
+          <div id="email-step-send">
+            <input id="email-input" type="email" placeholder="your email" autocomplete="email">
+            <button id="email-go" class="btn small" type="button">email me a code</button>
+          </div>
+          <div id="email-step-verify" hidden>
+            <p class="auth-note" id="email-sent-note"></p>
+            <input id="email-code" type="text" inputmode="numeric" placeholder="6-digit code"
+                   maxlength="6" autocomplete="one-time-code">
+            <button id="email-verify" class="btn small solid" type="button">sign in</button>
+            <button id="email-restart" class="ghost-btn" type="button">use a different email</button>
+          </div>
+          <p class="wz-error" id="email-error"></p>
+        </div>
+        <p class="auth-sec auth-sec-line">Just Looking?</p>
+        <button id="demo-view-btn" class="demo-cta" type="button">
+          <span class="dc-star" aria-hidden="true">✦</span>
+          <span class="dc-label">see the demo view</span>
+          <span class="dc-star" aria-hidden="true">✦</span>
+        </button>
+      </div>
+      <div id="wizard" hidden></div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <span>photos are analyzed in your browser · shared only if you choose</span> ·
+    <a href="/about">about</a> ·
+    <a href="/faq">faq</a> ·
+    <a href="/privacy">privacy</a>
+  </footer>
+
+  <script type="module" src="js/app.js?v=105"></script>
+</body>
+</html>

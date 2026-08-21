@@ -1,0 +1,162 @@
+cohort 3606, already done 0
+Loading pretrained model MUSIQ from /home/sasenefrem/.cache/torch/hub/pyiqa/musiq_koniq_ckpt-e95806b9.pth
+Loading pretrained model MUSIQ from /home/sasenefrem/.cache/torch/hub/pyiqa/musiq_ava_ckpt-e8d3f067.pth
+[shard 0] 902/902 to do
+Loading pretrained model MUSIQ from /home/sasenefrem/.cache/torch/hub/pyiqa/musiq_koniq_ckpt-e95806b9.pth
+Loading pretrained model MUSIQ from /home/sasenefrem/.cache/torch/hub/pyiqa/musiq_ava_ckpt-e8d3f067.pth
+[shard 3] 901/901 to do
+Loading pretrained model MUSIQ from /home/sasenefrem/.cache/torch/hub/pyiqa/musiq_koniq_ckpt-e95806b9.pth
+Loading pretrained model MUSIQ from /home/sasenefrem/.cache/torch/hub/pyiqa/musiq_ava_ckpt-e8d3f067.pth
+[shard 2] 901/901 to do
+Loading pretrained model MUSIQ from /home/sasenefrem/.cache/torch/hub/pyiqa/musiq_koniq_ckpt-e95806b9.pth
+Loading pretrained model MUSIQ from /home/sasenefrem/.cache/torch/hub/pyiqa/musiq_ava_ckpt-e8d3f067.pth
+[shard 1] 902/902 to do
+[shard 2] 25/901  0.005 img/s  eta 2786 min
+[shard 3] 25/901  0.005 img/s  eta 2801 min
+[shard 0] 25/902  0.005 img/s  eta 2814 min
+[shard 1] 25/902  0.005 img/s  eta 2871 min
+[shard 3] 50/901  0.009 img/s  eta 1495 min
+[shard 2] 50/901  0.009 img/s  eta 1511 min
+[shard 0] 50/902  0.009 img/s  eta 1522 min
+[shard 1] 50/902  0.009 img/s  eta 1575 min
+[shard 2] 75/901  0.013 img/s  eta 1074 min
+[shard 3] 75/901  0.013 img/s  eta 1079 min
+[shard 0] 75/902  0.013 img/s  eta 1087 min
+[shard 1] 75/902  0.012 img/s  eta 1122 min
+[shard 3] 100/901  0.016 img/s  eta 847 min
+[shard 0] 100/902  0.016 img/s  eta 860 min
+[shard 2] 100/901  0.016 img/s  eta 859 min
+[shard 1] 100/902  0.015 img/s  eta 884 min
+[shard 0] 125/902  0.018 img/s  eta 717 min
+[shard 3] 125/901  0.018 img/s  eta 717 min
+[shard 2] 125/901  0.018 img/s  eta 724 min
+[shard 1] 125/902  0.018 img/s  eta 739 min
+[shard 0] 150/902  0.020 img/s  eta 612 min
+[shard 3] 150/901  0.020 img/s  eta 616 min
+[shard 2] 150/901  0.020 img/s  eta 622 min
+[shard 1] 150/902  0.020 img/s  eta 630 min
+[shard 0] 175/902  0.023 img/s  eta 533 min
+[shard 3] 175/901  0.022 img/s  eta 538 min
+[shard 2] 175/901  0.022 img/s  eta 545 min
+[shard 1] 175/902  0.022 img/s  eta 549 min
+[shard 0] 200/902  0.024 img/s  eta 478 min
+[shard 3] 200/901  0.024 img/s  eta 485 min
+[shard 2] 200/901  0.024 img/s  eta 487 min
+[shard 1] 200/902  0.024 img/s  eta 495 min
+[shard 0] 225/902  0.026 img/s  eta 433 min
+[shard 3] 225/901  0.026 img/s  eta 436 min
+[shard 2] 225/901  0.025 img/s  eta 444 min
+[shard 1] 225/902  0.025 img/s  eta 450 min
+[shard 0] 250/902  0.027 img/s  eta 398 min
+[shard 3] 250/901  0.027 img/s  eta 402 min
+[shard 2] 250/901  0.027 img/s  eta 405 min
+[shard 1] 250/902  0.026 img/s  eta 414 min
+[shard 0] 275/902  0.028 img/s  eta 369 min
+[shard 2] 275/901  0.028 img/s  eta 371 min
+[shard 3] 275/901  0.028 img/s  eta 373 min
+[shard 1] 275/902  0.027 img/s  eta 382 min
+[shard 0] 300/902  0.030 img/s  eta 340 min
+[shard 3] 300/901  0.029 img/s  eta 342 min
+[shard 2] 300/901  0.029 img/s  eta 344 min
+[shard 1] 300/902  0.028 img/s  eta 353 min
+[shard 2] 325/901  0.030 img/s  eta 316 min
+[shard 0] 325/902  0.030 img/s  eta 318 min
+[shard 3] 325/901  0.030 img/s  eta 319 min
+[shard 2] 350/901  0.032 img/s  eta 288 min
+[shard 1] 325/902  0.030 img/s  eta 325 min
+[shard 0] 350/902  0.032 img/s  eta 290 min
+[shard 3] 350/901  0.032 img/s  eta 290 min
+[shard 1] 350/902  0.031 img/s  eta 294 min
+[shard 0] 375/902  0.033 img/s  eta 264 min
+[shard 2] 375/901  0.033 img/s  eta 264 min
+[shard 3] 375/901  0.033 img/s  eta 264 min
+[shard 0] 400/902  0.035 img/s  eta 241 min
+[shard 1] 375/902  0.033 img/s  eta 270 min
+[shard 2] 400/901  0.035 img/s  eta 241 min
+[shard 3] 400/901  0.034 img/s  eta 243 min
+[shard 0] 425/902  0.036 img/s  eta 218 min
+[shard 1] 400/902  0.034 img/s  eta 245 min
+[shard 2] 425/901  0.036 img/s  eta 219 min
+[shard 0] 450/902  0.038 img/s  eta 198 min
+[shard 1] 425/902  0.036 img/s  eta 222 min
+[shard 2] 450/901  0.038 img/s  eta 198 min
+[shard 3] 425/901  0.036 img/s  eta 222 min
+[shard 3] 450/901  0.038 img/s  eta 200 min
+[shard 0] 475/902  0.040 img/s  eta 180 min
+[shard 1] 450/902  0.037 img/s  eta 201 min
+[shard 2] 475/901  0.039 img/s  eta 180 min
+[shard 1] 475/902  0.039 img/s  eta 182 min
+[shard 3] 475/901  0.039 img/s  eta 182 min
+[shard 2] 500/901  0.041 img/s  eta 164 min
+[shard 3] 500/901  0.041 img/s  eta 164 min
+[shard 0] 500/902  0.041 img/s  eta 165 min
+[shard 1] 500/902  0.041 img/s  eta 165 min
+[shard 3] 525/901  0.042 img/s  eta 149 min
+[shard 2] 525/901  0.042 img/s  eta 149 min
+[shard 1] 525/902  0.042 img/s  eta 150 min
+[shard 0] 525/902  0.042 img/s  eta 150 min
+[shard 3] 550/901  0.044 img/s  eta 134 min
+[shard 2] 550/901  0.044 img/s  eta 134 min
+[shard 1] 550/902  0.043 img/s  eta 135 min
+[shard 3] 575/901  0.045 img/s  eta 120 min
+[shard 2] 575/901  0.045 img/s  eta 121 min
+[shard 0] 550/902  0.043 img/s  eta 136 min
+[shard 1] 575/902  0.045 img/s  eta 122 min
+[shard 0] 575/902  0.045 img/s  eta 122 min
+[shard 3] 600/901  0.046 img/s  eta 108 min
+[shard 2] 600/901  0.046 img/s  eta 108 min
+[shard 1] 600/902  0.046 img/s  eta 109 min
+[shard 2] 625/901  0.047 img/s  eta 97 min
+[shard 0] 600/902  0.046 img/s  eta 111 min
+[shard 3] 625/901  0.047 img/s  eta 97 min
+[shard 1] 625/902  0.047 img/s  eta 98 min
+[shard 2] 650/901  0.049 img/s  eta 86 min
+[shard 0] 625/902  0.046 img/s  eta 99 min
+[shard 1] 650/902  0.048 img/s  eta 87 min
+[shard 3] 650/901  0.048 img/s  eta 87 min
+[shard 2] 675/901  0.050 img/s  eta 76 min
+[shard 0] 650/902  0.047 img/s  eta 89 min
+[shard 1] 675/902  0.049 img/s  eta 77 min
+[shard 3] 675/901  0.049 img/s  eta 77 min
+[shard 2] 700/901  0.051 img/s  eta 66 min
+[shard 1] 700/902  0.050 img/s  eta 67 min
+[shard 0] 675/902  0.048 img/s  eta 78 min
+[shard 2] 725/901  0.052 img/s  eta 57 min
+[shard 3] 700/901  0.050 img/s  eta 67 min
+[shard 1] 725/902  0.051 img/s  eta 57 min
+[shard 0] 700/902  0.049 img/s  eta 69 min
+[shard 2] 750/901  0.053 img/s  eta 48 min
+[shard 1] 750/902  0.052 img/s  eta 48 min
+[shard 3] 725/901  0.051 img/s  eta 58 min
+[shard 2] 775/901  0.054 img/s  eta 39 min
+[shard 0] 725/902  0.050 img/s  eta 59 min
+[shard 1] 775/902  0.053 img/s  eta 40 min
+[shard 3] 750/901  0.051 img/s  eta 49 min
+[shard 2] 800/901  0.054 img/s  eta 31 min
+[shard 1] 800/902  0.054 img/s  eta 31 min
+[shard 0] 750/902  0.051 img/s  eta 50 min
+[shard 3] 775/901  0.052 img/s  eta 40 min
+[shard 0] 775/902  0.052 img/s  eta 41 min
+[shard 2] 825/901  0.055 img/s  eta 23 min
+[shard 3] 800/901  0.053 img/s  eta 32 min
+[shard 0] 800/902  0.052 img/s  eta 33 min
+[shard 1] 825/902  0.054 img/s  eta 24 min
+[shard 2] 850/901  0.054 img/s  eta 16 min
+[shard 3] 825/901  0.053 img/s  eta 24 min
+[shard 0] 825/902  0.052 img/s  eta 25 min
+[shard 1] 850/902  0.054 img/s  eta 16 min
+[shard 2] 875/901  0.054 img/s  eta 8 min
+[shard 3] 850/901  0.052 img/s  eta 16 min
+[shard 1] 875/902  0.054 img/s  eta 8 min
+[shard 0] 850/902  0.052 img/s  eta 17 min
+[shard 2] 900/901  0.054 img/s  eta 0 min
+[shard 2] done (901 scored)
+[shard 1] 900/902  0.054 img/s  eta 1 min
+[shard 3] 875/901  0.052 img/s  eta 8 min
+[shard 1] done (902 scored)
+[shard 0] 875/902  0.052 img/s  eta 9 min
+[shard 3] 900/901  0.052 img/s  eta 0 min
+[shard 3] done (901 scored)
+[shard 0] 900/902  0.052 img/s  eta 1 min
+[shard 0] done (902 scored)
+merged musiq (3606, 2), resized=47, failures=0

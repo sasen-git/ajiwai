@@ -1,0 +1,94 @@
+[
+  {"idx": 88, "instances": [
+    {"id": "a1", "loc": "grid above sofa, top row far left", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "grid above sofa, top row 2nd from left", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a3", "loc": "grid above sofa, top row center", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a4", "loc": "grid above sofa, top row 4th from left", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a5", "loc": "grid above sofa, top row far right", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a6", "loc": "grid above sofa, bottom row far left", "size": "tiny", "kind": "framed", "flags": ["occluded"]},
+    {"id": "a7", "loc": "grid above sofa, bottom row 2nd from left", "size": "tiny", "kind": "framed", "flags": ["occluded"]},
+    {"id": "a8", "loc": "grid above sofa, bottom row center", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a9", "loc": "grid above sofa, bottom row 4th from left", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a10", "loc": "grid above sofa, bottom row far right", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a11", "loc": "right edge above console table", "size": "small", "kind": "framed", "flags": ["truncated"]}
+  ], "gallery_wall": true, "mural": false, "note": "2x5 grid of matching framed works"},
+  {"idx": 94, "instances": [
+    {"id": "a1", "loc": "left wall past opening, blue-orange abstract piece", "size": "small", "kind": "other", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "shelf objects and sconce excluded"},
+  {"idx": 95, "instances": [
+    {"id": "a1", "loc": "right wall above leather sofa, horse mane photo", "size": "medium", "kind": "photo", "flags": ["truncated"]}
+  ], "gallery_wall": false, "mural": false, "note": "shelf-standing family photos excluded"},
+  {"idx": 62, "instances": [
+    {"id": "a1", "loc": "back wall, four-panel glazed screen of Chinese paintings", "size": "large", "kind": "other", "flags": ["occluded"]}
+  ], "gallery_wall": false, "mural": false, "note": "paintings inside standing screen, not hung"},
+  {"idx": 83, "instances": [
+    {"id": "a1", "loc": "back wall panel right of doorway, small girl drawing", "size": "tiny", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "faux-marble painted paneling, not mural"},
+  {"idx": 103, "instances": [
+    {"id": "a1", "loc": "back wall above slipper chair, dark portrait", "size": "medium", "kind": "framed", "flags": ["occluded"]}
+  ], "gallery_wall": false, "mural": false, "note": "plant overlaps right edge"},
+  {"idx": 112, "instances": [
+    {"id": "a1", "loc": "above sofa far left, large ballet poster", "size": "medium", "kind": "poster", "flags": ["truncated"]},
+    {"id": "a2", "loc": "above sofa top center, b/w portrait photo", "size": "small", "kind": "photo", "flags": ["truncated"]},
+    {"id": "a3", "loc": "above sofa top right, ornate gold frame with skull image", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a4", "loc": "above sofa center, Le Yaouanc exhibition poster", "size": "medium", "kind": "poster", "flags": []},
+    {"id": "a5", "loc": "above sofa lower right, b/w photo of woman", "size": "small", "kind": "photo", "flags": []}
+  ], "gallery_wall": true, "mural": false, "note": "five-piece salon cluster above sofa"},
+  {"idx": 113, "instances": [
+    {"id": "a1", "loc": "back right wall behind console, cellist painting", "size": "small", "kind": "leaning", "flags": ["occluded"]}
+  ], "gallery_wall": false, "mural": false, "note": "dark painting rests on floor"},
+  {"idx": 115, "instances": [
+    {"id": "a1", "loc": "above sofa, left panel of industrial photo diptych", "size": "medium", "kind": "photo", "flags": []},
+    {"id": "a2", "loc": "above sofa, right panel of industrial photo diptych", "size": "medium", "kind": "photo", "flags": []},
+    {"id": "a3", "loc": "left wall upper, small framed b/w photo", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a4", "loc": "left wall lower, framed print above credenza", "size": "small", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "diptych counted as two frames"},
+  {"idx": 117, "instances": [
+    {"id": "a1", "loc": "back wall left of sideboard, framed sketch", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "back wall above sideboard, colorful abstract", "size": "small", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "dark panel on right wall is TV"},
+  {"idx": 120, "instances": [
+    {"id": "a1", "loc": "back wall left pair, dark portrait print", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "back wall left pair, pink portrait print", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a3", "loc": "above sideboard center, botanical still life", "size": "medium", "kind": "framed", "flags": []},
+    {"id": "a4", "loc": "back wall right of center, white-orange abstract", "size": "medium", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "loose row, not a salon cluster"},
+  {"idx": 126, "instances": [
+    {"id": "a1", "loc": "back wall centered above bench, beige minimal work", "size": "medium", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "single tonal piece"},
+  {"idx": 130, "instances": [
+    {"id": "a1", "loc": "above low bookcase, tall dark abstract", "size": "medium", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "upper right, small print with dark blob", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a3", "loc": "right of tall piece, black-blue-beige abstract canvas", "size": "medium", "kind": "unframed_canvas", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "three-piece asymmetric arrangement"},
+  {"idx": 131, "instances": [
+    {"id": "a1", "loc": "above sofa far left, child portrait photo", "size": "small", "kind": "photo", "flags": ["truncated"]},
+    {"id": "a2", "loc": "above sofa center, child portrait photo", "size": "medium", "kind": "photo", "flags": []},
+    {"id": "a3", "loc": "above sofa right, child portrait photo", "size": "small", "kind": "photo", "flags": []},
+    {"id": "a4", "loc": "far room back wall past opening, dark framed piece", "size": "tiny", "kind": "framed", "flags": ["distant", "through_doorway"]}
+  ], "gallery_wall": false, "mural": false, "note": "distant dark piece could be screen"},
+  {"idx": 139, "instances": [
+    {"id": "a1", "loc": "left wall, huge orange-black abstract", "size": "medium", "kind": "framed", "flags": ["truncated"]},
+    {"id": "a2", "loc": "center wall above bench, orange-red-navy abstract", "size": "medium", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "triangle object is a sconce"},
+  {"idx": 140, "instances": [
+    {"id": "a1", "loc": "back wall above dining table, abstract painting", "size": "medium", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "single large piece"},
+  {"idx": 146, "instances": [
+    {"id": "a1", "loc": "above shelf-radiator wall, green Craft painting", "size": "large", "kind": "unframed_canvas", "flags": []},
+    {"id": "a2", "loc": "right of green canvas, upper small mosaic piece", "size": "tiny", "kind": "unframed_canvas", "flags": []},
+    {"id": "a3", "loc": "right of green canvas, lower small mosaic piece", "size": "tiny", "kind": "unframed_canvas", "flags": []},
+    {"id": "a4", "loc": "far right behind sofa, tall dark scratched panel", "size": "medium", "kind": "other", "flags": ["truncated", "occluded"]}
+  ], "gallery_wall": false, "mural": false, "note": "dark right panel uncertain as artwork"},
+  {"idx": 147, "instances": [
+    {"id": "a1", "loc": "above headboard with picture light, tennis photo", "size": "medium", "kind": "photo", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "flanking tall mirrors excluded"},
+  {"idx": 151, "instances": [
+    {"id": "a1", "loc": "above sofa center, large silhouette abstract", "size": "medium", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "left wall behind sofa arm, architectural abstract", "size": "medium", "kind": "framed", "flags": ["occluded"]},
+    {"id": "a3", "loc": "right edge above sculpture, dark framed piece", "size": "small", "kind": "framed", "flags": ["truncated"]}
+  ], "gallery_wall": false, "mural": false, "note": "AI-look scene, three flat works"},
+  {"idx": 155, "instances": [
+    {"id": "a1", "loc": "adobe wall above sofa, textured landscape canvas", "size": "medium", "kind": "unframed_canvas", "flags": ["occluded"]}
+  ], "gallery_wall": false, "mural": false, "note": "palm frond overlaps right edge"}
+]

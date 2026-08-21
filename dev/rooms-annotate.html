@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><title>room labels</title><style>
+ body{margin:0;background:#f4f4f4;font-family:system-ui,sans-serif;padding-bottom:74px;color:#222}
+ h1{font-size:17px;margin:0;padding:12px 14px 2px}
+ .hint{font-size:12px;color:#777;padding:0 14px 10px;line-height:1.5;max-width:820px}
+ .hint b{color:#0000f6}.hint i{color:#2a7f00;font-style:normal;font-weight:600}
+ .rooms{display:flex;flex-wrap:wrap;gap:14px;padding:8px 14px}
+ .room{background:#fff;border-radius:8px;padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+ .rhead{display:flex;align-items:center;gap:12px;font-size:13px;margin-bottom:6px}
+ .rhead .nm{color:#888}.rhead .reset{margin-left:auto;font-size:12px;background:#eee;border:0;border-radius:5px;padding:3px 8px;cursor:pointer}
+ .room.drop{opacity:.45}
+ .stage{position:relative;line-height:0}
+ .stage img{display:block;border-radius:4px}
+ svg{position:absolute;left:0;top:0;touch-action:none}
+ .wall{fill:rgba(0,0,246,.12);stroke:#0000f6;stroke-width:2}
+ .place{fill:rgba(42,127,0,.16);stroke:#2a7f00;stroke-width:2}
+ .h{cursor:grab}.h.wall{fill:#0000f6}.h.place{fill:#2a7f00}
+ .bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e3e3e3;
+   padding:12px 16px;display:flex;align-items:center;gap:14px;box-shadow:0 -4px 16px rgba(0,0,0,.06);z-index:5}
+ .bar button{background:#0000f6;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:14px;cursor:pointer}
+ .bar .msg{font-size:13px;color:#2a7f00}
+</style></head><body>
+<h1>Label the rooms — wall &amp; painting placement</h1>
+<p class="hint">Drag the <b>blue</b> corners to outline the wall (top edge = the ceiling line — drag it to match a sloped wall).
+ Drag the <i>green</i> corners to where the painting should hang. Untick <b>keep</b> to drop a room.
+ <b>Submit</b> saves your corrections — these become the training labels.</p>
+<div class="rooms" id="rooms"></div>
+<div class="bar"><button id="submit">Submit labels</button><span class="msg" id="msg"></span></div>
+<script>
+const DW=360;
+const model={};
+function detectWall(img){const CW=128;if(!img.naturalWidth)return null;const CH=Math.max(1,Math.round(img.naturalHeight*(CW/img.naturalWidth)));const cv=document.createElement('canvas');cv.width=CW;cv.height=CH;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,CW,CH);let d;try{d=ctx.getImageData(0,0,CW,CH).data;}catch(e){return null;}const at=(x,y)=>(y*CW+x)*4;const lim=Math.max(1,Math.floor(CH*0.6)),TH=16;const m=new Uint8Array(CW*lim);for(let y=0;y<lim;y++)for(let x=0;x<CW;x++){const i=at(x,y),r=d[i],g=d[i+1],b=d[i+2];let s=1;if(x+1<CW){const j=at(x+1,y);if(Math.abs(d[j]-r)+Math.abs(d[j+1]-g)+Math.abs(d[j+2]-b)>TH)s=0;}if(s&&y+1<CH){const j=at(x,y+1);if(Math.abs(d[j]-r)+Math.abs(d[j+1]-g)+Math.abs(d[j+2]-b)>TH)s=0;}if(s&&r+g+b<150)s=0;m[y*CW+x]=s;}const bt=lrect(m,CW,lim);if(!bt)return null;return{l:bt.x/CW,t:bt.y/CH,w:bt.w/CW,h:bt.h/CH};}
+function lrect(m,W,H){const hh=new Int16Array(W);let best=null;for(let y=0;y<H;y++){for(let x=0;x<W;x++)hh[x]=m[y*W+x]?hh[x]+1:0;const st=[];for(let x=0;x<=W;x++){const h=x<W?hh[x]:0;let s=x;while(st.length&&st[st.length-1].h>=h){const t=st.pop();const a=t.h*(x-t.x);if(!best||a>best.area)best={area:a,x:t.x,y:y-t.h+1,w:x-t.x,h:t.h};s=t.x;}st.push({x:s,h});}}return best;}
+function initFromDetect(img){const wr=detectWall(img)||{l:.33,t:.10,w:.34,h:.30};const wall=[[wr.l,wr.t],[wr.l+wr.w,wr.t],[wr.l+wr.w,wr.t+wr.h],[wr.l,wr.t+wr.h]];const cx=wr.l+wr.w/2,cy=wr.t+wr.h/2,pw=wr.w*.5,ph=wr.h*.55;const place=[[cx-pw/2,cy-ph/2],[cx+pw/2,cy-ph/2],[cx+pw/2,cy+ph/2],[cx-pw/2,cy+ph/2]];return{keep:true,wall,place};}
+function poly(pts,dw,dh){return pts.map(p=>(p[0]*dw)+','+(p[1]*dh)).join(' ');}
+function draw(name){const R=model[name];const el=document.querySelector('[data-name="'+name+'"]');if(!el||!R._dh)return;const dw=DW,dh=R._dh;const svg=el.querySelector('svg');el.classList.toggle('drop',!R.keep);
+ let s='<polygon class="wall" points="'+poly(R.wall,dw,dh)+'"/><polygon class="place" points="'+poly(R.place,dw,dh)+'"/>';
+ R.wall.forEach((p,i)=>s+='<circle class="h wall" data-shape="wall" data-i="'+i+'" cx="'+p[0]*dw+'" cy="'+p[1]*dh+'" r="7"/>');
+ R.place.forEach((p,i)=>s+='<circle class="h place" data-shape="place" data-i="'+i+'" cx="'+p[0]*dw+'" cy="'+p[1]*dh+'" r="7"/>');
+ svg.innerHTML=s;}
+let drag=null;
+function onDown(e){const t=e.target;if(!t.classList.contains('h'))return;const room=t.closest('.room');drag={name:room.dataset.name,shape:t.dataset.shape,i:+t.dataset.i,svg:room.querySelector('svg')};t.setPointerCapture&&t.setPointerCapture(e.pointerId);e.preventDefault();}
+function onMove(e){if(!drag)return;const R=model[drag.name];const rect=drag.svg.getBoundingClientRect();let x=(e.clientX-rect.left)/DW,y=(e.clientY-rect.top)/R._dh;x=Math.max(0,Math.min(1,x));y=Math.max(0,Math.min(1,y));R[drag.shape][drag.i]=[x,y];draw(drag.name);}
+function onUp(){drag=null;}
+document.addEventListener('pointerdown',onDown);document.addEventListener('pointermove',onMove);document.addEventListener('pointerup',onUp);
+const load=(img,src)=>new Promise(r=>{img.onload=()=>r();img.onerror=()=>r();img.src=src;});
+(async function(){
+ let names=[];try{names=await(await fetch('/rooms/manifest.json')).json();}catch(e){names=[];}
+ let existing={};try{const a=await(await fetch('/api/room-annotations')).json();(a.annotations||[]).forEach(x=>existing[x.name]=x);}catch(e){}
+ const wrap=document.getElementById('rooms');
+ for(const name of names){const div=document.createElement('div');div.className='room';div.dataset.name=name;
+  div.innerHTML='<div class="rhead"><label><input type="checkbox" class="keep" checked> keep</label><span class="nm">'+name+'</span><button class="reset">reset detection</button></div><div class="stage"><img src="/rooms/'+name+'"><svg></svg></div>';
+  wrap.appendChild(div);const img=div.querySelector('img'),svg=div.querySelector('svg');
+  await load(img,'/rooms/'+name);const dh=Math.round(DW*img.naturalHeight/img.naturalWidth);img.style.width=DW+'px';img.style.height=dh+'px';svg.setAttribute('width',DW);svg.setAttribute('height',dh);svg.setAttribute('viewBox','0 0 '+DW+' '+dh);
+  const ex=existing[name];model[name]=ex&&ex.wall&&ex.wall.length===4?{keep:ex.keep,wall:ex.wall,place:ex.place}:initFromDetect(img);model[name]._dh=dh;
+  div.querySelector('.keep').checked=model[name].keep;
+  div.querySelector('.keep').onchange=e=>{model[name].keep=e.target.checked;draw(name);};
+  div.querySelector('.reset').onclick=()=>{const f=initFromDetect(img);model[name].wall=f.wall;model[name].place=f.place;draw(name);};
+  draw(name);}
+ document.getElementById('submit').onclick=async()=>{document.getElementById('msg').textContent='saving…';
+  const annotations=Object.keys(model).map(name=>({name,keep:model[name].keep,wall:model[name].wall,place:model[name].place}));
+  const r=await fetch('/api/room-annotations',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({annotations})});
+  const d=await r.json().catch(()=>({}));document.getElementById('msg').textContent=r.ok?('Saved '+(d.saved||0)+' labels ✓'):'save failed';};
+})();
+</script></body></html>

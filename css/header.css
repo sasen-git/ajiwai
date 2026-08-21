@@ -1,0 +1,281 @@
+/* ============================================================================
+   header + navigation — the single source of truth
+   ----------------------------------------------------------------------------
+   These rules used to live in three places: css/style.css (app, faq, privacy)
+   and inline <style> blocks in index.html and about.html. The three copies
+   drifted, which is why the nav rows never quite lined up:
+
+       desktop   tabs 14.4px apart, account row 11.2px apart
+       mobile    tabs 12px apart,   account row 16px apart  (inverted!)
+       mobile    the gap between the two rows was 13px on the home page
+                 and 18.6px on about and app
+       fonts     the account row rendered at 13.76 / 13.12 / 13.6px
+                 depending on which page you were looking at
+
+   Everything below is driven by four custom properties, so a row cannot drift
+   from its neighbour again: change the token, every page moves together.
+
+   Markup varies by page and the selectors cover all of it:
+       logo      .site-header h1        index, app, faq, privacy
+                 .site-header .logo     about
+       tabs      button.tab / a.tab     index, app
+                 .tabs a                about
+       account   #account               index, app   (.ghost-btn, #account-name)
+                 #acct-links            about        (a, .who)
+   ========================================================================== */
+
+:root {
+  --nav-gap: 0.9rem;        /* space between items inside one row */
+  --nav-group-gap: 1.8rem;  /* 2x --nav-gap: enough to read as a deliberate break */
+  --nav-pad-x: 0rem;        /* horizontal padding on each item */
+  --nav-pad-y: 0.15rem;
+  --nav-font: 0.86rem;
+  --nav-item-h: 1.6rem;     /* one box height for every item in either row */
+  --nav-row-pad: 0.5rem;    /* mobile only: space either side of the divider */
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  padding: 1.1rem 2rem;
+}
+
+.site-header h1,
+.site-header .logo {
+  font-family: 'Romla', Georgia, serif;
+  font-size: 4.75rem;
+  font-weight: normal;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--logo-blue, var(--blue, #0000f6));
+  text-decoration: none;
+  animation: fade-in 1.1s ease 0.1s both;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: var(--nav-group-gap);
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+
+.site-header:hover .header-right,
+.header-right:focus-within { opacity: 1; }
+
+/* Both rows are the same kind of thing, so they get the same rule. The gap
+   subtracts the items' own horizontal padding, which means --nav-gap is the
+   space you actually see between two words no matter how fat the tap targets
+   get. That padding is what made the account row look 4px looser than the
+   tabs on a phone. */
+.tabs,
+#account,
+#acct-links {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--nav-gap) - 2 * var(--nav-pad-x));
+}
+
+/* every item in either row: one size, one padding, one colour */
+/* Every item is the same box: same height, contents centred. A button, an
+   anchor, a bare span and a gear glyph all sit on different natural baselines,
+   which is why the gear floated 2px above the words next to it and the account
+   name was 9px shorter than its neighbours on a phone. Giving them one height
+   makes align-items:center actually line them up. */
+.tab,
+.tabs a,
+#account > *,
+#acct-links > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--nav-item-h);
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--nav-font);
+  line-height: 1;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+  padding: var(--nav-pad-y) var(--nav-pad-x);
+}
+
+/* The bell. Grey while there is nothing, blue the moment there is — the colour
+   is the whole signal, with a small dot behind it for the glance that does not
+   register hue. Sized off --nav-font like the gear, and with no min-width: a
+   box wider than its glyph leaves dead space that reads as a wider gap, which
+   is exactly what the settings gear used to do to this row. */
+#notif-btn {
+  position: relative;
+  padding-block: 0;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+#notif-btn .bell {
+  width: 1.25em;
+  height: 1.25em;
+  display: block;
+}
+#notif-btn .bell-dot { display: none; }
+
+#notif-btn.has-unread { color: var(--logo-blue, var(--blue, #0000f6)); }
+#notif-btn.has-unread .bell-dot {
+  display: block;
+  position: absolute;
+  top: 0.1em;
+  right: -0.1em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--logo-blue, var(--blue, #0000f6));
+}
+/* one small nudge when something arrives, then it settles */
+#notif-btn.has-unread .bell { animation: bell-tilt 0.9s ease both; transform-origin: 50% 15%; }
+@keyframes bell-tilt {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(-11deg); }
+  32% { transform: rotate(9deg); }
+  50% { transform: rotate(-5deg); }
+  68% { transform: rotate(3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #notif-btn.has-unread .bell { animation: none; }
+}
+
+/* An author `display` rule outranks the UA's `[hidden] { display: none }`, so
+   the shared box above would have un-hidden every signed-out button in the
+   header. These pages toggle visibility with the hidden property alone, never
+   style.display, so overriding it back is safe. */
+.site-header [hidden] { display: none !important; }
+
+.tab:hover,
+.tabs a:hover,
+#account > *:hover,
+#acct-links > *:hover { color: var(--ink); }
+
+/* the account row is the quieter of the two */
+#account .ghost-btn,
+#acct-links a { font-style: italic; }
+
+/* The active mark is an underline on the text, not a border on the box. As a
+   border it sat at the bottom of a 38px tap target on a phone, a good 10px
+   adrift of the word it was meant to underline, and it made the active tab 1px
+   taller than its neighbours. This tracks the text at any box height. */
+.tab.active,
+.tabs a.active {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.45em;
+}
+
+#account-name,
+#acct-links .who { color: var(--ink); font-style: normal; }
+
+/* The gear used to carry an inline font-size and a 40px min-width, which made
+   it a head taller than the row and left a gap beside it three times wider
+   than every other. It is an icon, so it may run a little large, but it is
+   sized off the row's own scale and padded like everything else. */
+/* No min-width: padding it out to a wider box left dead space inside the box,
+   which reads as a wider gap either side of the gear and breaks the rhythm.
+   The row's own height is the tap target, and the glyph runs large to help. */
+#settings-btn {
+  font-size: 1.4em;
+  /* the bigger glyph would otherwise push the box past the shared row height
+     and lift the gear a fraction above the words either side of it */
+  padding-block: 0;
+  color: var(--logo-blue, var(--blue, #0000f6));
+}
+
+/* Sign in is the one blue word in the header, on every page. about.html used
+   to render it as an ordinary grey link because its nav is built in JS and
+   never got the id the other two pages style. */
+/* #account .ghost-btn outranks a bare #signin-btn, so the id alone lost the
+   font-style fight and sign in came out italic like its neighbours. */
+#account #signin-btn,
+#signin-btn,
+.signin-link,
+#acct-links .signin-link {
+  color: var(--logo-blue, var(--blue, #0000f6));
+  font-style: normal;
+}
+#account #signin-btn:hover,
+#signin-btn:hover,
+.signin-link:hover,
+#acct-links .signin-link:hover {
+  color: var(--logo-blue, var(--blue, #0000f6));
+  text-decoration: underline;
+}
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- phone: logo on top, tabs, divider, account ------------------------- */
+@media (max-width: 820px) {
+  :root {
+    --nav-gap: 0.75rem;
+    --nav-pad-x: 0.2rem;   /* a bigger tap target, invisible in the spacing */
+    --nav-pad-y: 0.3rem;
+    --nav-font: 0.82rem;
+    --nav-item-h: 2.375rem;  /* 38px: the row is the tap target */
+  }
+
+  .site-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding: 0.7rem 1rem 0.4rem;
+  }
+  .site-header h1,
+  .site-header .logo { font-size: 2.6rem; line-height: 1; text-align: center; }
+
+  /* The rows carry the spacing around the divider themselves, so it is even
+     on both sides. When the flex gap did part of the job the space below the
+     rule was more than twice the space above it. */
+  .header-right { flex-direction: column; align-items: stretch; gap: 0; opacity: 1; }
+
+  /* about.html marks its account row up as <nav class="tabs" id="acct-links">,
+     so without the :not() it drew a second divider under itself and carried
+     the tab row's bottom padding on top of its own top padding — 9px taller
+     than the same row on every other page. */
+  .tabs:not(#acct-links) {
+    justify-content: center;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: var(--nav-row-pad);
+    border-bottom: 1px solid var(--line, #e1e1e1);
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab, .tabs a { white-space: nowrap; }
+
+  #account,
+  #acct-links {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0.35rem;
+    padding-top: var(--nav-row-pad);
+    border-left: none;   /* about.html drew a divider the other pages never had */
+    padding-left: 0;
+  }
+
+  /* Sign out gets the second line to itself. It landed there by luck of the
+     wrap for an admin, and jumped back up beside the account name for anyone
+     with fewer buttons or a shorter name; a full-width basis pins it. */
+  #signout-btn { flex: 0 0 100%; }
+
+  /* Sign out sits on its own line, deliberately rather than by accident. It
+     already wrapped there on a phone, but only because the six links above it
+     happened to fill the row: add or remove one link, or sign in on a wider
+     phone, and it would jump back up. */
+  #signout-btn { flex-basis: 100%; }
+}
+
+/* No hover on a touch screen, so a nav that reveals itself on hover would
+   stay at 55% opacity forever. */
+@media (hover: none) {
+  .header-right { opacity: 1; }
+}

@@ -1,0 +1,12 @@
+{
+ "art_beats_control_original": 0.2381,
+ "art_beats_control_suppressed": 0.1548,
+ "n_rooms": 84,
+ "n_geometric_leak_rooms": 7,
+ "median_art_rank_suppressed_leaky": 10.0,
+ "median_art_rank_suppressed_clean": 19.0,
+ "mannwhitney_leaky_vs_clean_p": 0.32326,
+ "median_rank_change_art": 5.5,
+ "median_rank_change_nonart": 0.0,
+ "wilcoxon_selectivity_p": 2.186193899344473e-12
+}

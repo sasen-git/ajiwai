@@ -1,0 +1,1393 @@
+{
+ "gdino_recall": {
+  "n_instances": 289,
+  "by_threshold": {
+   "0.15": {
+    "instance_recall": 0.9273,
+    "instance_recall_tiny": 0.8804,
+    "instance_recall_small": 0.9717,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8772,
+    "instance_recall_truncated": 0.8448,
+    "any_art_left_rate": 0.0549,
+    "any_art_left_rate_strong": 0.0476,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.16": {
+    "instance_recall": 0.9273,
+    "instance_recall_tiny": 0.8804,
+    "instance_recall_small": 0.9717,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8772,
+    "instance_recall_truncated": 0.8448,
+    "any_art_left_rate": 0.0549,
+    "any_art_left_rate_strong": 0.0476,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.17": {
+    "instance_recall": 0.9273,
+    "instance_recall_tiny": 0.8804,
+    "instance_recall_small": 0.9717,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8772,
+    "instance_recall_truncated": 0.8448,
+    "any_art_left_rate": 0.0549,
+    "any_art_left_rate_strong": 0.0476,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.18": {
+    "instance_recall": 0.9273,
+    "instance_recall_tiny": 0.8804,
+    "instance_recall_small": 0.9717,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8772,
+    "instance_recall_truncated": 0.8448,
+    "any_art_left_rate": 0.0549,
+    "any_art_left_rate_strong": 0.0476,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.19": {
+    "instance_recall": 0.9204,
+    "instance_recall_tiny": 0.8696,
+    "instance_recall_small": 0.9623,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8772,
+    "instance_recall_truncated": 0.8276,
+    "any_art_left_rate": 0.0769,
+    "any_art_left_rate_strong": 0.0794,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.2": {
+    "instance_recall": 0.917,
+    "instance_recall_tiny": 0.8696,
+    "instance_recall_small": 0.9528,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8772,
+    "instance_recall_truncated": 0.8103,
+    "any_art_left_rate": 0.0769,
+    "any_art_left_rate_strong": 0.0794,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.21": {
+    "instance_recall": 0.91,
+    "instance_recall_tiny": 0.8696,
+    "instance_recall_small": 0.934,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8772,
+    "instance_recall_truncated": 0.7931,
+    "any_art_left_rate": 0.0989,
+    "any_art_left_rate_strong": 0.0952,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.22": {
+    "instance_recall": 0.8997,
+    "instance_recall_tiny": 0.8587,
+    "instance_recall_small": 0.9151,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8684,
+    "instance_recall_truncated": 0.7759,
+    "any_art_left_rate": 0.1209,
+    "any_art_left_rate_strong": 0.1111,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.23": {
+    "instance_recall": 0.8893,
+    "instance_recall_tiny": 0.837,
+    "instance_recall_small": 0.9057,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8596,
+    "instance_recall_truncated": 0.7414,
+    "any_art_left_rate": 0.1319,
+    "any_art_left_rate_strong": 0.127,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.24": {
+    "instance_recall": 0.8824,
+    "instance_recall_tiny": 0.8261,
+    "instance_recall_small": 0.8962,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8421,
+    "instance_recall_truncated": 0.7414,
+    "any_art_left_rate": 0.1319,
+    "any_art_left_rate_strong": 0.127,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.25": {
+    "instance_recall": 0.872,
+    "instance_recall_tiny": 0.8043,
+    "instance_recall_small": 0.8868,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8246,
+    "instance_recall_truncated": 0.7241,
+    "any_art_left_rate": 0.1429,
+    "any_art_left_rate_strong": 0.1429,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.26": {
+    "instance_recall": 0.8512,
+    "instance_recall_tiny": 0.7391,
+    "instance_recall_small": 0.8868,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.7895,
+    "instance_recall_truncated": 0.7241,
+    "any_art_left_rate": 0.1538,
+    "any_art_left_rate_strong": 0.1587,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.27": {
+    "instance_recall": 0.8478,
+    "instance_recall_tiny": 0.7283,
+    "instance_recall_small": 0.8868,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.7807,
+    "instance_recall_truncated": 0.7241,
+    "any_art_left_rate": 0.1648,
+    "any_art_left_rate_strong": 0.1746,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.28": {
+    "instance_recall": 0.8304,
+    "instance_recall_tiny": 0.7283,
+    "instance_recall_small": 0.8679,
+    "instance_recall_med_large": 0.8901,
+    "instance_recall_gallery": 0.7544,
+    "instance_recall_truncated": 0.6724,
+    "any_art_left_rate": 0.1868,
+    "any_art_left_rate_strong": 0.2063,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.29": {
+    "instance_recall": 0.7958,
+    "instance_recall_tiny": 0.7065,
+    "instance_recall_small": 0.8113,
+    "instance_recall_med_large": 0.8681,
+    "instance_recall_gallery": 0.7456,
+    "instance_recall_truncated": 0.6552,
+    "any_art_left_rate": 0.2418,
+    "any_art_left_rate_strong": 0.254,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.3": {
+    "instance_recall": 0.7578,
+    "instance_recall_tiny": 0.6522,
+    "instance_recall_small": 0.783,
+    "instance_recall_med_large": 0.8352,
+    "instance_recall_gallery": 0.7281,
+    "instance_recall_truncated": 0.6034,
+    "any_art_left_rate": 0.3077,
+    "any_art_left_rate_strong": 0.3016,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.31": {
+    "instance_recall": 0.7266,
+    "instance_recall_tiny": 0.5761,
+    "instance_recall_small": 0.7642,
+    "instance_recall_med_large": 0.8352,
+    "instance_recall_gallery": 0.6754,
+    "instance_recall_truncated": 0.6034,
+    "any_art_left_rate": 0.3297,
+    "any_art_left_rate_strong": 0.3175,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.32": {
+    "instance_recall": 0.7059,
+    "instance_recall_tiny": 0.5761,
+    "instance_recall_small": 0.7264,
+    "instance_recall_med_large": 0.8132,
+    "instance_recall_gallery": 0.6667,
+    "instance_recall_truncated": 0.6034,
+    "any_art_left_rate": 0.3846,
+    "any_art_left_rate_strong": 0.381,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.33": {
+    "instance_recall": 0.6263,
+    "instance_recall_tiny": 0.4891,
+    "instance_recall_small": 0.6698,
+    "instance_recall_med_large": 0.7143,
+    "instance_recall_gallery": 0.5965,
+    "instance_recall_truncated": 0.5517,
+    "any_art_left_rate": 0.4505,
+    "any_art_left_rate_strong": 0.4603,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.34": {
+    "instance_recall": 0.5606,
+    "instance_recall_tiny": 0.4457,
+    "instance_recall_small": 0.566,
+    "instance_recall_med_large": 0.6703,
+    "instance_recall_gallery": 0.5,
+    "instance_recall_truncated": 0.5,
+    "any_art_left_rate": 0.4835,
+    "any_art_left_rate_strong": 0.4762,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.35": {
+    "instance_recall": 0.474,
+    "instance_recall_tiny": 0.3696,
+    "instance_recall_small": 0.4717,
+    "instance_recall_med_large": 0.5824,
+    "instance_recall_gallery": 0.3684,
+    "instance_recall_truncated": 0.431,
+    "any_art_left_rate": 0.5495,
+    "any_art_left_rate_strong": 0.5397,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.36": {
+    "instance_recall": 0.4083,
+    "instance_recall_tiny": 0.3261,
+    "instance_recall_small": 0.3679,
+    "instance_recall_med_large": 0.5385,
+    "instance_recall_gallery": 0.2895,
+    "instance_recall_truncated": 0.3276,
+    "any_art_left_rate": 0.5934,
+    "any_art_left_rate_strong": 0.6032,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.37": {
+    "instance_recall": 0.3599,
+    "instance_recall_tiny": 0.3043,
+    "instance_recall_small": 0.3396,
+    "instance_recall_med_large": 0.4396,
+    "instance_recall_gallery": 0.2544,
+    "instance_recall_truncated": 0.2414,
+    "any_art_left_rate": 0.6484,
+    "any_art_left_rate_strong": 0.6825,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.38": {
+    "instance_recall": 0.3356,
+    "instance_recall_tiny": 0.2826,
+    "instance_recall_small": 0.3208,
+    "instance_recall_med_large": 0.4066,
+    "instance_recall_gallery": 0.2456,
+    "instance_recall_truncated": 0.2414,
+    "any_art_left_rate": 0.6703,
+    "any_art_left_rate_strong": 0.7143,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.39": {
+    "instance_recall": 0.301,
+    "instance_recall_tiny": 0.2717,
+    "instance_recall_small": 0.283,
+    "instance_recall_med_large": 0.3516,
+    "instance_recall_gallery": 0.2456,
+    "instance_recall_truncated": 0.1897,
+    "any_art_left_rate": 0.7363,
+    "any_art_left_rate_strong": 0.7778,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.4": {
+    "instance_recall": 0.2699,
+    "instance_recall_tiny": 0.25,
+    "instance_recall_small": 0.2264,
+    "instance_recall_med_large": 0.3407,
+    "instance_recall_gallery": 0.2456,
+    "instance_recall_truncated": 0.1897,
+    "any_art_left_rate": 0.7802,
+    "any_art_left_rate_strong": 0.7937,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.41": {
+    "instance_recall": 0.218,
+    "instance_recall_tiny": 0.2174,
+    "instance_recall_small": 0.1509,
+    "instance_recall_med_large": 0.2967,
+    "instance_recall_gallery": 0.2193,
+    "instance_recall_truncated": 0.1552,
+    "any_art_left_rate": 0.8352,
+    "any_art_left_rate_strong": 0.8413,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.42": {
+    "instance_recall": 0.1765,
+    "instance_recall_tiny": 0.1739,
+    "instance_recall_small": 0.1226,
+    "instance_recall_med_large": 0.2418,
+    "instance_recall_gallery": 0.2193,
+    "instance_recall_truncated": 0.1207,
+    "any_art_left_rate": 0.8791,
+    "any_art_left_rate_strong": 0.8889,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.43": {
+    "instance_recall": 0.1522,
+    "instance_recall_tiny": 0.163,
+    "instance_recall_small": 0.1132,
+    "instance_recall_med_large": 0.1868,
+    "instance_recall_gallery": 0.2193,
+    "instance_recall_truncated": 0.1034,
+    "any_art_left_rate": 0.9011,
+    "any_art_left_rate_strong": 0.9206,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.44": {
+    "instance_recall": 0.1384,
+    "instance_recall_tiny": 0.163,
+    "instance_recall_small": 0.1038,
+    "instance_recall_med_large": 0.1538,
+    "instance_recall_gallery": 0.2193,
+    "instance_recall_truncated": 0.0862,
+    "any_art_left_rate": 0.9231,
+    "any_art_left_rate_strong": 0.9524,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.45": {
+    "instance_recall": 0.1176,
+    "instance_recall_tiny": 0.163,
+    "instance_recall_small": 0.0943,
+    "instance_recall_med_large": 0.0989,
+    "instance_recall_gallery": 0.2018,
+    "instance_recall_truncated": 0.0862,
+    "any_art_left_rate": 0.9341,
+    "any_art_left_rate_strong": 0.9683,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.46": {
+    "instance_recall": 0.0865,
+    "instance_recall_tiny": 0.1196,
+    "instance_recall_small": 0.066,
+    "instance_recall_med_large": 0.0769,
+    "instance_recall_gallery": 0.1316,
+    "instance_recall_truncated": 0.0862,
+    "any_art_left_rate": 0.956,
+    "any_art_left_rate_strong": 0.9683,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.47": {
+    "instance_recall": 0.0346,
+    "instance_recall_tiny": 0.0,
+    "instance_recall_small": 0.0472,
+    "instance_recall_med_large": 0.0549,
+    "instance_recall_gallery": 0.0439,
+    "instance_recall_truncated": 0.069,
+    "any_art_left_rate": 0.978,
+    "any_art_left_rate_strong": 0.9841,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.48": {
+    "instance_recall": 0.0,
+    "instance_recall_tiny": 0.0,
+    "instance_recall_small": 0.0,
+    "instance_recall_med_large": 0.0,
+    "instance_recall_gallery": 0.0,
+    "instance_recall_truncated": 0.0,
+    "any_art_left_rate": 1.0,
+    "any_art_left_rate_strong": 1.0,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.49": {
+    "instance_recall": 0.0,
+    "instance_recall_tiny": 0.0,
+    "instance_recall_small": 0.0,
+    "instance_recall_med_large": 0.0,
+    "instance_recall_gallery": 0.0,
+    "instance_recall_truncated": 0.0,
+    "any_art_left_rate": 1.0,
+    "any_art_left_rate_strong": 1.0,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.5": {
+    "instance_recall": 0.0,
+    "instance_recall_tiny": 0.0,
+    "instance_recall_small": 0.0,
+    "instance_recall_med_large": 0.0,
+    "instance_recall_gallery": 0.0,
+    "instance_recall_truncated": 0.0,
+    "any_art_left_rate": 1.0,
+    "any_art_left_rate_strong": 1.0,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   }
+  }
+ },
+ "gdino_precision_sampled": null,
+ "gdino_mask_area": {
+  "0.15": {
+   "mean_mask_frac": 0.7641,
+   "median": 0.8171,
+   "p90": 1.0,
+   "over_half_masked_pct": 80.5
+  },
+  "0.2": {
+   "mean_mask_frac": 0.5803,
+   "median": 0.4853,
+   "p90": 1.0,
+   "over_half_masked_pct": 48.0
+  },
+  "0.25": {
+   "mean_mask_frac": 0.3638,
+   "median": 0.2819,
+   "p90": 1.0,
+   "over_half_masked_pct": 18.75
+  },
+  "0.3": {
+   "mean_mask_frac": 0.2302,
+   "median": 0.1666,
+   "p90": 0.4606,
+   "over_half_masked_pct": 8.0
+  },
+  "0.35": {
+   "mean_mask_frac": 0.1281,
+   "median": 0.0766,
+   "p90": 0.2866,
+   "over_half_masked_pct": 3.5
+  },
+  "0.4": {
+   "mean_mask_frac": 0.0556,
+   "median": 0.0,
+   "p90": 0.1724,
+   "over_half_masked_pct": 1.75
+  }
+ },
+ "owlv2_recall": {
+  "n_instances": 289,
+  "by_threshold": {
+   "0.15": {
+    "instance_recall": 0.9066,
+    "instance_recall_tiny": 0.837,
+    "instance_recall_small": 0.9528,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8684,
+    "instance_recall_truncated": 0.8793,
+    "any_art_left_rate": 0.1099,
+    "any_art_left_rate_strong": 0.0952,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.16": {
+    "instance_recall": 0.9066,
+    "instance_recall_tiny": 0.837,
+    "instance_recall_small": 0.9528,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8684,
+    "instance_recall_truncated": 0.8793,
+    "any_art_left_rate": 0.1099,
+    "any_art_left_rate_strong": 0.0952,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.17": {
+    "instance_recall": 0.8927,
+    "instance_recall_tiny": 0.8152,
+    "instance_recall_small": 0.934,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8596,
+    "instance_recall_truncated": 0.8621,
+    "any_art_left_rate": 0.1209,
+    "any_art_left_rate_strong": 0.1111,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.18": {
+    "instance_recall": 0.8927,
+    "instance_recall_tiny": 0.8152,
+    "instance_recall_small": 0.934,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8596,
+    "instance_recall_truncated": 0.8621,
+    "any_art_left_rate": 0.1209,
+    "any_art_left_rate_strong": 0.1111,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.19": {
+    "instance_recall": 0.8893,
+    "instance_recall_tiny": 0.8043,
+    "instance_recall_small": 0.934,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8596,
+    "instance_recall_truncated": 0.8448,
+    "any_art_left_rate": 0.1319,
+    "any_art_left_rate_strong": 0.1111,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.2": {
+    "instance_recall": 0.8893,
+    "instance_recall_tiny": 0.8043,
+    "instance_recall_small": 0.934,
+    "instance_recall_med_large": 0.9231,
+    "instance_recall_gallery": 0.8596,
+    "instance_recall_truncated": 0.8448,
+    "any_art_left_rate": 0.1319,
+    "any_art_left_rate_strong": 0.1111,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.21": {
+    "instance_recall": 0.8824,
+    "instance_recall_tiny": 0.8043,
+    "instance_recall_small": 0.9245,
+    "instance_recall_med_large": 0.9121,
+    "instance_recall_gallery": 0.8509,
+    "instance_recall_truncated": 0.8448,
+    "any_art_left_rate": 0.1538,
+    "any_art_left_rate_strong": 0.1429,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.22": {
+    "instance_recall": 0.8824,
+    "instance_recall_tiny": 0.8043,
+    "instance_recall_small": 0.9245,
+    "instance_recall_med_large": 0.9121,
+    "instance_recall_gallery": 0.8509,
+    "instance_recall_truncated": 0.8448,
+    "any_art_left_rate": 0.1538,
+    "any_art_left_rate_strong": 0.1429,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.23": {
+    "instance_recall": 0.8754,
+    "instance_recall_tiny": 0.8043,
+    "instance_recall_small": 0.9245,
+    "instance_recall_med_large": 0.8901,
+    "instance_recall_gallery": 0.8421,
+    "instance_recall_truncated": 0.8276,
+    "any_art_left_rate": 0.1538,
+    "any_art_left_rate_strong": 0.1429,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.24": {
+    "instance_recall": 0.8616,
+    "instance_recall_tiny": 0.7826,
+    "instance_recall_small": 0.9151,
+    "instance_recall_med_large": 0.8791,
+    "instance_recall_gallery": 0.8421,
+    "instance_recall_truncated": 0.7759,
+    "any_art_left_rate": 0.1868,
+    "any_art_left_rate_strong": 0.1746,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.25": {
+    "instance_recall": 0.8547,
+    "instance_recall_tiny": 0.7826,
+    "instance_recall_small": 0.9057,
+    "instance_recall_med_large": 0.8681,
+    "instance_recall_gallery": 0.8333,
+    "instance_recall_truncated": 0.7586,
+    "any_art_left_rate": 0.1978,
+    "any_art_left_rate_strong": 0.1905,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.26": {
+    "instance_recall": 0.8408,
+    "instance_recall_tiny": 0.7609,
+    "instance_recall_small": 0.8962,
+    "instance_recall_med_large": 0.8571,
+    "instance_recall_gallery": 0.8246,
+    "instance_recall_truncated": 0.7241,
+    "any_art_left_rate": 0.2308,
+    "any_art_left_rate_strong": 0.2222,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.27": {
+    "instance_recall": 0.8235,
+    "instance_recall_tiny": 0.7065,
+    "instance_recall_small": 0.8962,
+    "instance_recall_med_large": 0.8571,
+    "instance_recall_gallery": 0.7895,
+    "instance_recall_truncated": 0.7241,
+    "any_art_left_rate": 0.2527,
+    "any_art_left_rate_strong": 0.2381,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.28": {
+    "instance_recall": 0.8097,
+    "instance_recall_tiny": 0.6957,
+    "instance_recall_small": 0.8774,
+    "instance_recall_med_large": 0.8462,
+    "instance_recall_gallery": 0.7807,
+    "instance_recall_truncated": 0.6724,
+    "any_art_left_rate": 0.2747,
+    "any_art_left_rate_strong": 0.2698,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.29": {
+    "instance_recall": 0.8028,
+    "instance_recall_tiny": 0.6848,
+    "instance_recall_small": 0.8679,
+    "instance_recall_med_large": 0.8462,
+    "instance_recall_gallery": 0.7807,
+    "instance_recall_truncated": 0.6724,
+    "any_art_left_rate": 0.2747,
+    "any_art_left_rate_strong": 0.2698,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.3": {
+    "instance_recall": 0.7958,
+    "instance_recall_tiny": 0.663,
+    "instance_recall_small": 0.8679,
+    "instance_recall_med_large": 0.8462,
+    "instance_recall_gallery": 0.7719,
+    "instance_recall_truncated": 0.6724,
+    "any_art_left_rate": 0.2747,
+    "any_art_left_rate_strong": 0.2698,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.31": {
+    "instance_recall": 0.7855,
+    "instance_recall_tiny": 0.663,
+    "instance_recall_small": 0.8585,
+    "instance_recall_med_large": 0.8242,
+    "instance_recall_gallery": 0.7719,
+    "instance_recall_truncated": 0.6552,
+    "any_art_left_rate": 0.2857,
+    "any_art_left_rate_strong": 0.2698,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.32": {
+    "instance_recall": 0.7682,
+    "instance_recall_tiny": 0.6413,
+    "instance_recall_small": 0.8302,
+    "instance_recall_med_large": 0.8242,
+    "instance_recall_gallery": 0.7632,
+    "instance_recall_truncated": 0.6552,
+    "any_art_left_rate": 0.3297,
+    "any_art_left_rate_strong": 0.3016,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.33": {
+    "instance_recall": 0.7543,
+    "instance_recall_tiny": 0.6196,
+    "instance_recall_small": 0.8208,
+    "instance_recall_med_large": 0.8132,
+    "instance_recall_gallery": 0.7544,
+    "instance_recall_truncated": 0.6034,
+    "any_art_left_rate": 0.3626,
+    "any_art_left_rate_strong": 0.3492,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.34": {
+    "instance_recall": 0.7232,
+    "instance_recall_tiny": 0.5652,
+    "instance_recall_small": 0.783,
+    "instance_recall_med_large": 0.8132,
+    "instance_recall_gallery": 0.7193,
+    "instance_recall_truncated": 0.569,
+    "any_art_left_rate": 0.3846,
+    "any_art_left_rate_strong": 0.3651,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.35": {
+    "instance_recall": 0.699,
+    "instance_recall_tiny": 0.5435,
+    "instance_recall_small": 0.7547,
+    "instance_recall_med_large": 0.7912,
+    "instance_recall_gallery": 0.7105,
+    "instance_recall_truncated": 0.5345,
+    "any_art_left_rate": 0.4176,
+    "any_art_left_rate_strong": 0.3968,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.36": {
+    "instance_recall": 0.6713,
+    "instance_recall_tiny": 0.5,
+    "instance_recall_small": 0.7264,
+    "instance_recall_med_large": 0.7802,
+    "instance_recall_gallery": 0.6842,
+    "instance_recall_truncated": 0.4828,
+    "any_art_left_rate": 0.4505,
+    "any_art_left_rate_strong": 0.3968,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.37": {
+    "instance_recall": 0.6401,
+    "instance_recall_tiny": 0.4674,
+    "instance_recall_small": 0.6887,
+    "instance_recall_med_large": 0.7582,
+    "instance_recall_gallery": 0.6579,
+    "instance_recall_truncated": 0.4828,
+    "any_art_left_rate": 0.4725,
+    "any_art_left_rate_strong": 0.4286,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.38": {
+    "instance_recall": 0.609,
+    "instance_recall_tiny": 0.4565,
+    "instance_recall_small": 0.6509,
+    "instance_recall_med_large": 0.7143,
+    "instance_recall_gallery": 0.6404,
+    "instance_recall_truncated": 0.4138,
+    "any_art_left_rate": 0.4835,
+    "any_art_left_rate_strong": 0.4286,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.39": {
+    "instance_recall": 0.5813,
+    "instance_recall_tiny": 0.4457,
+    "instance_recall_small": 0.6132,
+    "instance_recall_med_large": 0.6813,
+    "instance_recall_gallery": 0.6228,
+    "instance_recall_truncated": 0.3793,
+    "any_art_left_rate": 0.5055,
+    "any_art_left_rate_strong": 0.4286,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.4": {
+    "instance_recall": 0.564,
+    "instance_recall_tiny": 0.4348,
+    "instance_recall_small": 0.5849,
+    "instance_recall_med_large": 0.6703,
+    "instance_recall_gallery": 0.6053,
+    "instance_recall_truncated": 0.3793,
+    "any_art_left_rate": 0.5275,
+    "any_art_left_rate_strong": 0.4444,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.41": {
+    "instance_recall": 0.5536,
+    "instance_recall_tiny": 0.4239,
+    "instance_recall_small": 0.5755,
+    "instance_recall_med_large": 0.6593,
+    "instance_recall_gallery": 0.6053,
+    "instance_recall_truncated": 0.3621,
+    "any_art_left_rate": 0.5385,
+    "any_art_left_rate_strong": 0.4444,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.42": {
+    "instance_recall": 0.5121,
+    "instance_recall_tiny": 0.3696,
+    "instance_recall_small": 0.5283,
+    "instance_recall_med_large": 0.6374,
+    "instance_recall_gallery": 0.5614,
+    "instance_recall_truncated": 0.2931,
+    "any_art_left_rate": 0.5604,
+    "any_art_left_rate_strong": 0.4603,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.43": {
+    "instance_recall": 0.4637,
+    "instance_recall_tiny": 0.2935,
+    "instance_recall_small": 0.4906,
+    "instance_recall_med_large": 0.6044,
+    "instance_recall_gallery": 0.4912,
+    "instance_recall_truncated": 0.2414,
+    "any_art_left_rate": 0.5934,
+    "any_art_left_rate_strong": 0.4762,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.44": {
+    "instance_recall": 0.4221,
+    "instance_recall_tiny": 0.2609,
+    "instance_recall_small": 0.4434,
+    "instance_recall_med_large": 0.5604,
+    "instance_recall_gallery": 0.4561,
+    "instance_recall_truncated": 0.2414,
+    "any_art_left_rate": 0.6374,
+    "any_art_left_rate_strong": 0.5238,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.45": {
+    "instance_recall": 0.3426,
+    "instance_recall_tiny": 0.1196,
+    "instance_recall_small": 0.4057,
+    "instance_recall_med_large": 0.4945,
+    "instance_recall_gallery": 0.2807,
+    "instance_recall_truncated": 0.2069,
+    "any_art_left_rate": 0.6484,
+    "any_art_left_rate_strong": 0.5397,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.46": {
+    "instance_recall": 0.3149,
+    "instance_recall_tiny": 0.0978,
+    "instance_recall_small": 0.3585,
+    "instance_recall_med_large": 0.4835,
+    "instance_recall_gallery": 0.2544,
+    "instance_recall_truncated": 0.1897,
+    "any_art_left_rate": 0.6813,
+    "any_art_left_rate_strong": 0.5873,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.47": {
+    "instance_recall": 0.2872,
+    "instance_recall_tiny": 0.087,
+    "instance_recall_small": 0.3302,
+    "instance_recall_med_large": 0.4396,
+    "instance_recall_gallery": 0.2368,
+    "instance_recall_truncated": 0.1724,
+    "any_art_left_rate": 0.7253,
+    "any_art_left_rate_strong": 0.6508,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.48": {
+    "instance_recall": 0.2422,
+    "instance_recall_tiny": 0.0652,
+    "instance_recall_small": 0.2547,
+    "instance_recall_med_large": 0.4066,
+    "instance_recall_gallery": 0.1842,
+    "instance_recall_truncated": 0.1552,
+    "any_art_left_rate": 0.7802,
+    "any_art_left_rate_strong": 0.7302,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.49": {
+    "instance_recall": 0.218,
+    "instance_recall_tiny": 0.0543,
+    "instance_recall_small": 0.2264,
+    "instance_recall_med_large": 0.3736,
+    "instance_recall_gallery": 0.1754,
+    "instance_recall_truncated": 0.1379,
+    "any_art_left_rate": 0.7912,
+    "any_art_left_rate_strong": 0.746,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   },
+   "0.5": {
+    "instance_recall": 0.1834,
+    "instance_recall_tiny": 0.0109,
+    "instance_recall_small": 0.1887,
+    "instance_recall_med_large": 0.3516,
+    "instance_recall_gallery": 0.1404,
+    "instance_recall_truncated": 0.1207,
+    "any_art_left_rate": 0.8022,
+    "any_art_left_rate_strong": 0.746,
+    "n_art_images": 91,
+    "n_art_images_strong": 63
+   }
+  }
+ },
+ "owlv2_precision_sampled": null,
+ "owlv2_mask_area": {
+  "0.15": {
+   "mean_mask_frac": 0.5468,
+   "median": 0.56,
+   "p90": 0.9102,
+   "over_half_masked_pct": 59.5
+  },
+  "0.2": {
+   "mean_mask_frac": 0.4028,
+   "median": 0.4083,
+   "p90": 0.7555,
+   "over_half_masked_pct": 36.75
+  },
+  "0.25": {
+   "mean_mask_frac": 0.3087,
+   "median": 0.2623,
+   "p90": 0.6195,
+   "over_half_masked_pct": 23.5
+  },
+  "0.3": {
+   "mean_mask_frac": 0.2384,
+   "median": 0.1565,
+   "p90": 0.5512,
+   "over_half_masked_pct": 14.25
+  },
+  "0.35": {
+   "mean_mask_frac": 0.1808,
+   "median": 0.1155,
+   "p90": 0.48,
+   "over_half_masked_pct": 9.0
+  },
+  "0.4": {
+   "mean_mask_frac": 0.1307,
+   "median": 0.0891,
+   "p90": 0.3241,
+   "over_half_masked_pct": 5.0
+  }
+ },
+ "shared_misses_t0.2": {
+  "n_missed_gdino": 12,
+  "n_missed_owlv2": 20,
+  "n_shared": 6,
+  "shared": [
+   {
+    "idx": 309,
+    "id": "a6",
+    "size": "medium",
+    "kind": "leaning",
+    "flags": [],
+    "loc": "center foreground, canvas back leaning against armchair"
+   },
+   {
+    "idx": 309,
+    "id": "cluster1",
+    "size": "medium",
+    "kind": "cluster",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "bottom-left foreground, stack of leaning framed canvases"
+   },
+   {
+    "idx": 326,
+    "id": "a10",
+    "size": "small",
+    "kind": "framed",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "far right behind lamp"
+   },
+   {
+    "idx": 326,
+    "id": "a9",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "truncated"
+    ],
+    "loc": "right edge below corner portrait"
+   },
+   {
+    "idx": 326,
+    "id": "cluster1",
+    "size": "tiny",
+    "kind": "cluster",
+    "flags": [],
+    "loc": "far room through doorway, small frames left of fireplace"
+   },
+   {
+    "idx": 326,
+    "id": "cluster2",
+    "size": "tiny",
+    "kind": "cluster",
+    "flags": [],
+    "loc": "far room through doorway, small frames right of fireplace"
+   }
+  ]
+ },
+ "shared_misses_t0.25": {
+  "n_missed_gdino": 25,
+  "n_missed_owlv2": 30,
+  "n_shared": 11,
+  "shared": [
+   {
+    "idx": 242,
+    "id": "a6",
+    "size": "tiny",
+    "kind": "leaning",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "far right edge, print with figures leaning by gold mirror"
+   },
+   {
+    "idx": 309,
+    "id": "a6",
+    "size": "medium",
+    "kind": "leaning",
+    "flags": [],
+    "loc": "center foreground, canvas back leaning against armchair"
+   },
+   {
+    "idx": 309,
+    "id": "cluster1",
+    "size": "medium",
+    "kind": "cluster",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "bottom-left foreground, stack of leaning framed canvases"
+   },
+   {
+    "idx": 326,
+    "id": "a10",
+    "size": "small",
+    "kind": "framed",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "far right behind lamp"
+   },
+   {
+    "idx": 326,
+    "id": "a9",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "truncated"
+    ],
+    "loc": "right edge below corner portrait"
+   },
+   {
+    "idx": 326,
+    "id": "cluster1",
+    "size": "tiny",
+    "kind": "cluster",
+    "flags": [],
+    "loc": "far room through doorway, small frames left of fireplace"
+   },
+   {
+    "idx": 326,
+    "id": "cluster2",
+    "size": "tiny",
+    "kind": "cluster",
+    "flags": [],
+    "loc": "far room through doorway, small frames right of fireplace"
+   },
+   {
+    "idx": 336,
+    "id": "a5",
+    "size": "small",
+    "kind": "leaning",
+    "flags": [
+     "occluded"
+    ],
+    "loc": "floor right of cabinet, arched gilt frame propped"
+   },
+   {
+    "idx": 364,
+    "id": "a11",
+    "size": "small",
+    "kind": "framed",
+    "flags": [
+     "truncated",
+     "through_doorway"
+    ],
+    "loc": "left image edge in hallway, large glazed drawing"
+   },
+   {
+    "idx": 364,
+    "id": "a7",
+    "size": "small",
+    "kind": "framed",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "top left corner, behind bedpost and sconce"
+   },
+   {
+    "idx": 385,
+    "id": "a6",
+    "size": "tiny",
+    "kind": "other",
+    "flags": [
+     "through_doorway"
+    ],
+    "loc": "through doorway, textured panel on black hallway wall"
+   }
+  ]
+ },
+ "shared_misses_t0.3": {
+  "n_missed_gdino": 58,
+  "n_missed_owlv2": 47,
+  "n_shared": 26,
+  "shared": [
+   {
+    "idx": 13,
+    "id": "a1",
+    "size": "small",
+    "kind": "tapestry",
+    "flags": [],
+    "loc": "above bed headboard, centered"
+   },
+   {
+    "idx": 48,
+    "id": "a2",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "truncated"
+    ],
+    "loc": "far left wall at image edge, above draped table"
+   },
+   {
+    "idx": 230,
+    "id": "a6",
+    "size": "tiny",
+    "kind": "leaning",
+    "flags": [
+     "occluded"
+    ],
+    "loc": "on console right of vase, house-photo card propped"
+   },
+   {
+    "idx": 230,
+    "id": "a7",
+    "size": "tiny",
+    "kind": "leaning",
+    "flags": [
+     "occluded"
+    ],
+    "loc": "on console behind succulent pot, pale print propped"
+   },
+   {
+    "idx": 242,
+    "id": "a3",
+    "size": "tiny",
+    "kind": "other",
+    "flags": [],
+    "loc": "back wall right of butterfly, black palette-shaped wall piec"
+   },
+   {
+    "idx": 242,
+    "id": "a4",
+    "size": "tiny",
+    "kind": "other",
+    "flags": [],
+    "loc": "back wall below a3, blue/white palette-shaped wall piece"
+   },
+   {
+    "idx": 242,
+    "id": "a6",
+    "size": "tiny",
+    "kind": "leaning",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "far right edge, print with figures leaning by gold mirror"
+   },
+   {
+    "idx": 309,
+    "id": "a6",
+    "size": "medium",
+    "kind": "leaning",
+    "flags": [],
+    "loc": "center foreground, canvas back leaning against armchair"
+   },
+   {
+    "idx": 309,
+    "id": "cluster1",
+    "size": "medium",
+    "kind": "cluster",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "bottom-left foreground, stack of leaning framed canvases"
+   },
+   {
+    "idx": 312,
+    "id": "a2",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "truncated"
+    ],
+    "loc": "far right edge beside corner cupboard, gilt frame sliver"
+   },
+   {
+    "idx": 326,
+    "id": "a10",
+    "size": "small",
+    "kind": "framed",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "far right behind lamp"
+   },
+   {
+    "idx": 326,
+    "id": "a9",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "truncated"
+    ],
+    "loc": "right edge below corner portrait"
+   },
+   {
+    "idx": 326,
+    "id": "cluster1",
+    "size": "tiny",
+    "kind": "cluster",
+    "flags": [],
+    "loc": "far room through doorway, small frames left of fireplace"
+   },
+   {
+    "idx": 326,
+    "id": "cluster2",
+    "size": "tiny",
+    "kind": "cluster",
+    "flags": [],
+    "loc": "far room through doorway, small frames right of fireplace"
+   },
+   {
+    "idx": 330,
+    "id": "a5",
+    "size": "medium",
+    "kind": "leaning",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "right of sofa, old-master nude, propped"
+   },
+   {
+    "idx": 336,
+    "id": "a5",
+    "size": "small",
+    "kind": "leaning",
+    "flags": [
+     "occluded"
+    ],
+    "loc": "floor right of cabinet, arched gilt frame propped"
+   },
+   {
+    "idx": 364,
+    "id": "a10",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "through_doorway"
+    ],
+    "loc": "yellow hallway wall, lower framed sketch"
+   },
+   {
+    "idx": 364,
+    "id": "a11",
+    "size": "small",
+    "kind": "framed",
+    "flags": [
+     "truncated",
+     "through_doorway"
+    ],
+    "loc": "left image edge in hallway, large glazed drawing"
+   },
+   {
+    "idx": 364,
+    "id": "a12",
+    "size": "medium",
+    "kind": "framed",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "behind bed headboard, green/blue painting, gilt frame"
+   },
+   {
+    "idx": 364,
+    "id": "a7",
+    "size": "small",
+    "kind": "framed",
+    "flags": [
+     "truncated",
+     "occluded"
+    ],
+    "loc": "top left corner, behind bedpost and sconce"
+   },
+   {
+    "idx": 364,
+    "id": "a9",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "through_doorway"
+    ],
+    "loc": "yellow hallway wall, middle framed sketch"
+   },
+   {
+    "idx": 381,
+    "id": "a4",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "truncated"
+    ],
+    "loc": "left wall, bottom framed marine etching"
+   },
+   {
+    "idx": 385,
+    "id": "a3",
+    "size": "small",
+    "kind": "tapestry",
+    "flags": [],
+    "loc": "mounted above doorway, barkcloth textile panel"
+   },
+   {
+    "idx": 385,
+    "id": "a6",
+    "size": "tiny",
+    "kind": "other",
+    "flags": [
+     "through_doorway"
+    ],
+    "loc": "through doorway, textured panel on black hallway wall"
+   },
+   {
+    "idx": 396,
+    "id": "a4",
+    "size": "tiny",
+    "kind": "framed",
+    "flags": [
+     "occluded"
+    ],
+    "loc": "corner pier, frame behind lamp shade"
+   },
+   {
+    "idx": 396,
+    "id": "a6",
+    "size": "small",
+    "kind": "unframed_canvas",
+    "flags": [
+     "truncated"
+    ],
+    "loc": "right image edge, pale figurative canvas"
+   }
+  ]
+ }
+}

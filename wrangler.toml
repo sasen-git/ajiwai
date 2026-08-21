@@ -1,0 +1,24 @@
+# Cloudflare Pages config — `npm run deploy` picks this up, including the
+# functions/ directory (the /api routes) and the bindings below.
+name = "ajiwai"
+compatibility_date = "2026-08-01"
+pages_build_output_dir = "dist"
+
+[vars]
+ADMIN_EMAILS = "sasen@live.ca"
+GOOGLE_CLIENT_ID = "261059103696-ful2f25e1g4aht1mvamauhacnug8jknd.apps.googleusercontent.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ajiwai"
+database_id = "8520290f-bd9a-46bb-a1d5-53bf45d4cf09"
+
+# SESSION_SECRET is a secret, never in this file:
+#   npx wrangler pages secret put SESSION_SECRET --project-name ajiwai
+# Local dev reads .dev.vars instead.
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "ajiwai-media"
+
+# invite gate for new accounts — change this before sharing widely

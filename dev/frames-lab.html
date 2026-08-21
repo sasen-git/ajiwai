@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>frames lab — legitimate frame prototypes</title>
+<style>
+  body { margin: 0; padding: 28px 36px 80px; font: 14px/1.45 system-ui, sans-serif;
+         background: #e9e6df; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 40px 0 14px; border-bottom: 1px solid #c9c4b8; padding-bottom: 6px; }
+  .note { color: #777; font-size: 12.5px; margin: 0 0 10px; }
+  .row { display: flex; gap: 42px; align-items: flex-end; flex-wrap: wrap; }
+  .cell { text-align: center; }
+  .cell .cap { margin-top: 10px; font-size: 12px; color: #555; }
+  /* the wall behind pieces */
+  .wall { background: #dedad2; padding: 46px; border-radius: 4px;
+          display: flex; gap: 56px; align-items: center; flex-wrap: wrap; }
+  .wall.dark { background: #4a4f52; }
+  .wall.dark .cap { color: #cfd3d5; }
+  img.art { display: block; }
+  #debug canvas { border: 1px solid #aaa; margin-right: 10px; background:
+    repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 0 0/16px 16px; }
+  .persp { perspective: 900px; }
+  .persp .inner { transform: rotateY(26deg) rotateX(2deg); transform-style: preserve-3d; }
+</style>
+</head>
+<body>
+<h1>frames lab</h1>
+<p class="note">A — current gradient frames (baseline) · B — procedural mitered moulding ·
+C — photoreal 9-slice built from a real gilded frame photo (corner mirrored, edges tiled) ·
+D — perspective composition check. Debug strip shows the extracted atlas.</p>
+
+<div id="debug"></div>
+
+<h2>A · baseline — current Tune-a-Room gradient frames</h2>
+<div class="wall" id="rowA"></div>
+
+<h2>B · procedural mitered moulding (canvas-generated, any colour)</h2>
+<div class="wall" id="rowB"></div>
+
+<h2>B2 · deep wood tones (procedural, with directional grain)</h2>
+<div class="wall" id="rowB2"></div>
+
+<h2>C · photoreal ornate gilt — 9-slice atlas from real photo</h2>
+<div class="wall" id="rowC"></div>
+
+<h2>C2 · same atlas, recoloured (silver / dark bronze) + on dark wall</h2>
+<div class="wall dark" id="rowC2"></div>
+
+<h2>D · perspective warp check (matrix-style tilt like Tune-a-Room)</h2>
+<div class="wall" id="rowD"></div>
+
+<h2>E · ornate collection — distinct photoreal frames</h2>
+<div class="wall" id="rowE"></div>
+
+<h2>F · corner + centre cartouches (5-part: rails stretch, ornaments never do)</h2>
+<div class="wall" id="rowF"></div>
+
+<script>
+// ---------------------------------------------------------------- helpers
+const ARTS = ['/art/436005.jpg', '/art/435882.jpg', '/art/436455.jpg', '/art/12800.jpg'];
+const $ = (s) => document.querySelector(s);
+const loadImg = (src) => new Promise((res, rej) => {
+  const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src;
+});
+function cell(el, cap) {
+  const d = document.createElement('div'); d.className = 'cell';
+  d.appendChild(el);
+  const c = document.createElement('div'); c.className = 'cap'; c.textContent = cap;
+  d.appendChild(c);
+  return d;
+}
+function artImg(src, w) {
+  const im = document.createElement('img');
+  im.className = 'art'; im.src = src; im.style.width = w + 'px';
+  return im;
+}
+
+// ---------------------------------------------------------------- A: baseline
+const OLD_FRAMES = [
+  { w: 7, grad: 'linear-gradient(135deg,#7a5636,#4a3020 42%,#33200f 58%,#66452b)', name: 'walnut (current)' },
+  { w: 6, grad: 'linear-gradient(135deg,#f2da8c,#c0913f 44%,#946a2b 56%,#e8c877)', name: 'gilt gold (current)' },
+];
+function applyOldFrame(img, f) {
+  img.style.border = `${f.w}px solid`;
+  img.style.borderImage = `${f.grad} 1`;
+  img.style.boxShadow = 'inset 0 0 0 1px rgba(0,0,0,.28), 0 2px 5px rgba(0,0,0,.32), 0 1px 2px rgba(0,0,0,.28)';
+}
+
+// ------------------------------------------------- B: procedural mitered moulding
+// A frame atlas drawn from a moulding PROFILE: bands across the frame width, each
+// with its own shading; per-side light factors give real top-lit look; miters come
+// free from drawing each side as a clipped trapezoid.
+function proceduralAtlas({ size = 720, band = 84, profile, light, noise = 0.05 }) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d');
+  const sides = [
+    { name: 'top',    f: light.top },
+    { name: 'right',  f: light.right },
+    { name: 'bottom', f: light.bottom },
+    { name: 'left',   f: light.left },
+  ];
+  for (const s of sides) {
+    x.save();
+    // clip to this side's mitered trapezoid
+    x.beginPath();
+    if (s.name === 'top')    { x.moveTo(0, 0); x.lineTo(size, 0); x.lineTo(size - band, band); x.lineTo(band, band); }
+    if (s.name === 'bottom') { x.moveTo(0, size); x.lineTo(size, size); x.lineTo(size - band, size - band); x.lineTo(band, size - band); }
+    if (s.name === 'left')   { x.moveTo(0, 0); x.lineTo(0, size); x.lineTo(band, size - band); x.lineTo(band, band); }
+    if (s.name === 'right')  { x.moveTo(size, 0); x.lineTo(size, size); x.lineTo(size - band, size - band); x.lineTo(size - band, band); }
+    x.closePath(); x.clip();
+    // profile gradient runs outer→inner, perpendicular to the side
+    const g =
+      s.name === 'top'    ? x.createLinearGradient(0, 0, 0, band) :
+      s.name === 'bottom' ? x.createLinearGradient(0, size, 0, size - band) :
+      s.name === 'left'   ? x.createLinearGradient(0, 0, band, 0) :
+                            x.createLinearGradient(size, 0, size - band, 0);
+    for (const [pos, col] of profile) g.addColorStop(pos, shade(col, s.f));
+    x.fillStyle = g;
+    x.fillRect(0, 0, size, size);
+    x.restore();
+  }
+  // directional grain streaks along each side (real wood reads as long fibres,
+  // not white noise) — thin low-alpha lines inside each side's mitered clip
+  if (opts_streak(arguments[0])) {
+    const amp = arguments[0].streak;
+    for (const s of ['top', 'bottom', 'left', 'right']) {
+      x.save();
+      x.beginPath();
+      if (s === 'top')    { x.moveTo(0, 0); x.lineTo(size, 0); x.lineTo(size - band, band); x.lineTo(band, band); }
+      if (s === 'bottom') { x.moveTo(0, size); x.lineTo(size, size); x.lineTo(size - band, size - band); x.lineTo(band, size - band); }
+      if (s === 'left')   { x.moveTo(0, 0); x.lineTo(0, size); x.lineTo(band, size - band); x.lineTo(band, band); }
+      if (s === 'right')  { x.moveTo(size, 0); x.lineTo(size, size); x.lineTo(size - band, size - band); x.lineTo(size - band, band); }
+      x.closePath(); x.clip();
+      const horiz = s === 'top' || s === 'bottom';
+      for (let i = 0; i < 150; i++) {
+        const cross = Math.random() * band + (s === 'bottom' ? size - band : s === 'right' ? size - band : 0);
+        const start = Math.random() * size, len = 30 + Math.random() * size * 0.5;
+        const a = Math.random() * amp * 0.16;
+        x.strokeStyle = Math.random() < 0.55 ? `rgba(0,0,0,${a})` : `rgba(255,214,150,${a * 0.7})`;
+        x.lineWidth = 0.6 + Math.random() * 1.3;
+        x.beginPath();
+        if (horiz) { x.moveTo(start, cross); x.lineTo(start + len, cross + (Math.random() - 0.5) * 3); }
+        else { x.moveTo(cross, start); x.lineTo(cross + (Math.random() - 0.5) * 3, start + len); }
+        x.stroke();
+      }
+      x.restore();
+    }
+  }
+  // subtle grain noise over the band only
+  if (noise > 0) {
+    const id = x.getImageData(0, 0, size, size);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const n = (Math.random() - 0.5) * 255 * noise;
+      d[i] += n; d[i + 1] += n; d[i + 2] += n;
+    }
+    x.putImageData(id, 0, 0);
+  }
+  return { canvas: c, band, size };
+}
+function opts_streak(o) { return o && typeof o.streak === 'number' && o.streak > 0; }
+function shade(hex, f) {
+  const v = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, ((v >> 16) & 255) * f), g = Math.min(255, ((v >> 8) & 255) * f),
+        b = Math.min(255, (v & 255) * f);
+  return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+const LIGHT = { top: 1.22, left: 1.0, right: 0.88, bottom: 0.72 };
+const PROFILES = {
+  walnut: [[0, '#2e1d10'], [0.07, '#6b4527'], [0.18, '#4a3020'], [0.34, '#7a5636'], [0.42, '#8a6440'],
+           [0.52, '#5d3d26'], [0.68, '#3c2716'], [0.8, '#6b4a2c'], [0.9, '#33200f'], [1, '#1d1207']],
+  black:  [[0, '#000'], [0.08, '#3a3a3a'], [0.2, '#181818'], [0.4, '#2c2c2c'], [0.55, '#111'],
+           [0.75, '#262626'], [0.92, '#0a0a0a'], [1, '#000']],
+  gilt:   [[0, '#5c421a'], [0.08, '#c99f4e'], [0.2, '#8a662a'], [0.32, '#e8c877'], [0.45, '#a97f38'],
+           [0.6, '#f2da8c'], [0.72, '#8a662a'], [0.85, '#d4ad5c'], [0.94, '#6e5220'], [1, '#4a3512']],
+  white:  [[0, '#b9b4a8'], [0.1, '#f4f1ea'], [0.3, '#dcd7cb'], [0.5, '#f7f4ee'], [0.7, '#d5d0c4'],
+           [0.9, '#efece5'], [1, '#c4bfb2']],
+};
+// Deep wood tones — classic dark framing styles, cross-profiles outer→inner.
+const DEEP_WOODS = {
+  'espresso':        { streak: 0.5, noise: 0.03, profile:
+    [[0, '#0f0a07'], [0.06, '#33231a'], [0.28, '#261812'], [0.55, '#2c1d15'], [0.82, '#20130d'], [0.94, '#170d08'], [1, '#0a0504']] },
+  'dark walnut scoop': { streak: 0.7, noise: 0.04, profile:
+    [[0, '#1c0f08'], [0.07, '#5c3a22'], [0.15, '#3a2313'], [0.4, '#291710'], [0.68, '#22120a'], [0.84, '#4e3018'], [0.93, '#2c190c'], [1, '#140a05']] },
+  'mahogany + gilt lip': { streak: 0.6, noise: 0.035, profile:
+    [[0, '#200b07'], [0.07, '#6b2f1c'], [0.22, '#4a2015'], [0.48, '#5a2a1a'], [0.72, '#38180e'], [0.84, '#8a6a2c'], [0.89, '#dab35e'], [0.94, '#a67c34'], [1, '#5c421a']] },
+  'ebonised ripple': { streak: 0.25, noise: 0.025, profile:
+    [[0, '#000'], [0.06, '#221812'], [0.18, '#120c08'], [0.32, '#291e16'], [0.46, '#100a07'], [0.6, '#251a13'], [0.74, '#0d0805'], [0.88, '#1d130d'], [1, '#000']] },
+  'victorian walnut + gilt cove': { streak: 0.6, noise: 0.04, profile:
+    [[0, '#170d08'], [0.06, '#4a2f1c'], [0.3, '#36220f'], [0.58, '#2a1809'], [0.74, '#77541f'], [0.84, '#c79c4e'], [0.92, '#8a662a'], [1, '#3a2a10']] },
+  'fumed oak':       { streak: 1.0, noise: 0.05, profile:
+    [[0, '#1a120c'], [0.08, '#4e3a28'], [0.3, '#423020'], [0.58, '#4a3826'], [0.84, '#38281a'], [1, '#20150d']] },
+  'rosewood':        { streak: 0.8, noise: 0.03, profile:
+    [[0, '#180806'], [0.07, '#4e1f16'], [0.26, '#35130d'], [0.5, '#57241a'], [0.72, '#2c0f09'], [0.9, '#41180e'], [1, '#120503']] },
+  'burl walnut':     { streak: 0.35, noise: 0.09, profile:
+    [[0, '#1d120a'], [0.08, '#57402a'], [0.25, '#443019'], [0.5, '#523c22'], [0.7, '#3a2812'], [0.9, '#4a3620'], [1, '#241608']] },
+};
+
+// ------------------------------------------------- C: photoreal 9-slice atlas
+// v3. Build a full frame from ONE photographed corner + the bits of BOTH members
+// that run out of it:
+//   · top/bottom edges tile the top strip; left/right edges tile the LEFT MEMBER
+//     strip (its vertical lighting is real, not a rotated horizontal strip);
+//   · every piece is colour-matched to one reference (the top strip's
+//     cross-profile) with smoothed per-row channel gains;
+//   · strips are longitudinally FLATTENED (slow luminance drift divided out with
+//     a wide window) so mirror-tiling can't produce banding;
+//   · the corner block gets a low-frequency luminance flatten (kills the light
+//     patches in cream/linen) and extends INTO both members so the edges
+//     cross-fade over real continuations of the corner — seamless by construction.
+async function photoAtlas(opts) {
+  const { src, cx, cy, ix, iy, rot = 0, trim = 10, run = 520, runL = 900,
+          atlas = 1600, band = 320, filter = 'none' } = opts;
+  const img = await loadImg(src);
+  const rc = document.createElement('canvas');
+  rc.width = img.width; rc.height = img.height;
+  const rx = rc.getContext('2d', { willReadFrequently: true });
+  if (filter !== 'none') rx.filter = filter;
+  rx.translate(cx, cy); rx.rotate(rot * Math.PI / 180); rx.translate(-cx, -cy);
+  rx.drawImage(img, 0, 0);
+  const sx = cx + trim, sy = cy + trim;        // trimmed outer edges
+  const bh = iy - sy;                          // top member cross height
+  const bw = ix - sx;                          // left member cross width
+  const runX = Math.min(run, img.width - ix - 8);
+  const runY = Math.min(runL, img.height - iy - 8);
+  const fade = Math.round(band * 0.20);        // corner↔edge cross-fade width
+
+  // ---- reference cross-profile: per-row channel means over the WHOLE top strip
+  const stripData = rx.getImageData(ix, sy, runX, bh).data;
+  const prof = new Float32Array(bh * 3);       // [r,g,b] per row
+  for (let r = 0; r < bh; r++) {
+    let rr = 0, gg = 0, bb = 0;
+    for (let cI = 0; cI < runX; cI++) {
+      const o = ((r * runX) + cI) * 4;
+      rr += stripData[o]; gg += stripData[o + 1]; bb += stripData[o + 2];
+    }
+    prof[r * 3] = rr / runX; prof[r * 3 + 1] = gg / runX; prof[r * 3 + 2] = bb / runX;
+  }
+  const lum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+  const profLum = new Float32Array(bh);
+  for (let r = 0; r < bh; r++) profLum[r] = lum(prof[r * 3], prof[r * 3 + 1], prof[r * 3 + 2]);
+
+  // generic per-line gain helper: match `data` (w×h) per LINE (row or column
+  // cross-profile) to the reference profile; smooth over ±R lines.
+  const smoothGain = (meansSrc, meansRef, n, R = 8, lo = 0.55, hi = 1.8) => {
+    const g = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      for (let ch = 0; ch < 3; ch++) {
+        let a = 0, b = 0, m = 0;
+        for (let k = Math.max(0, i - R); k <= Math.min(n - 1, i + R); k++) {
+          a += meansSrc[k * 3 + ch]; b += meansRef[k * 3 + ch]; m++;
+        }
+        g[i * 3 + ch] = Math.min(hi, Math.max(lo, (b / m) / Math.max(1, a / m)));
+      }
+    }
+    return g;
+  };
+
+  // ---- corner block, extended `fadeSrc` into both members ------------------
+  const fadeSrcX = Math.round(fade * (bw / band));
+  const fadeSrcY = Math.round(fade * (bh / band));
+  const cbW = band + fade, cbH = band + fade;
+  const cb = document.createElement('canvas'); cb.width = cbW; cb.height = cbH;
+  const cbx = cb.getContext('2d', { willReadFrequently: true });
+  cbx.imageSmoothingQuality = 'high';
+  cbx.drawImage(rc, sx, sy, bw + fadeSrcX, bh + fadeSrcY, 0, 0, cbW, cbH);
+  {
+    // per-profile-row colour match (row = miter distance min(x,y))
+    const seamW = Math.round(bw * 0.18);
+    const cPix = rx.getImageData(ix - seamW, sy, seamW, bh).data;
+    const cMeans = new Float32Array(bh * 3);
+    for (let r = 0; r < bh; r++) {
+      let rr = 0, gg = 0, bb = 0;
+      for (let cI = 0; cI < seamW; cI++) {
+        const o = ((r * seamW) + cI) * 4;
+        rr += cPix[o]; gg += cPix[o + 1]; bb += cPix[o + 2];
+      }
+      cMeans[r * 3] = rr / seamW; cMeans[r * 3 + 1] = gg / seamW; cMeans[r * 3 + 2] = bb / seamW;
+    }
+    const gainRow = smoothGain(cMeans, prof, bh);
+    const id = cbx.getImageData(0, 0, cbW, cbH), d = id.data;
+    // low-frequency luminance field (box blur, two-pass) for patch flattening
+    const lumMap = new Float32Array(cbW * cbH);
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) lumMap[p] = lum(d[i], d[i + 1], d[i + 2]);
+    const blur = (srcA, w, h, rad) => {
+      const tmp = new Float32Array(srcA.length), out = new Float32Array(srcA.length);
+      for (let y = 0; y < h; y++) {              // horizontal
+        let acc = 0, cnt = 0;
+        for (let x2 = -rad; x2 < w; x2++) {
+          const add = Math.min(w - 1, x2 + rad), del = x2 - rad - 1;
+          acc += srcA[y * w + add]; cnt++;
+          if (del >= 0) { acc -= srcA[y * w + del]; cnt--; }
+          if (x2 >= 0) tmp[y * w + x2] = acc / cnt;
+        }
+      }
+      for (let x2 = 0; x2 < w; x2++) {           // vertical
+        let acc = 0, cnt = 0;
+        for (let y = -rad; y < h; y++) {
+          const add = Math.min(h - 1, y + rad), del = y - rad - 1;
+          acc += tmp[Math.min(h - 1, add) * w + x2]; cnt++;
+          if (del >= 0) { acc -= tmp[del * w + x2]; cnt--; }
+          if (y >= 0) out[y * w + x2] = acc / cnt;
+        }
+      }
+      return out;
+    };
+    const low = blur(lumMap, cbW, cbH, Math.round(band / 12));
+    for (let py = 0; py < cbH; py++) {
+      for (let px = 0; px < cbW; px++) {
+        const t = Math.min(px, py) / band;       // miter distance → profile row
+        const r = Math.min(bh - 1, Math.round(t * (bh - 1)));
+        const o = (py * cbW + px) * 4;
+        // patch flatten: pull local low-freq luminance toward the profile's
+        const expect = profLum[r];
+        const flat = Math.min(1.35, Math.max(0.68, expect / Math.max(8, low[py * cbW + px])));
+        d[o] = Math.min(255, d[o] * gainRow[r * 3] * flat);
+        d[o + 1] = Math.min(255, d[o + 1] * gainRow[r * 3 + 1] * flat);
+        d[o + 2] = Math.min(255, d[o + 2] * gainRow[r * 3 + 2] * flat);
+      }
+    }
+    cbx.putImageData(id, 0, 0);
+  }
+
+  // ---- edge band builder: tile a strip along its length, mirror-symmetric,
+  // longitudinally flattened, colour-matched per cross-line, alpha-faded ends.
+  // Edge bands are exactly `inner` long, placed at x/y = band: their first and
+  // last `fade` px alpha-ramp over the corner extensions, and tile content at
+  // position 0 equals the extension content (both start at source ix/iy), so
+  // the cross-fade blends aligned continuations, not shifted copies.
+  const inner = atlas - 2 * band;
+  const buildEdge = (vertical) => {
+    const len = inner;
+    const w = vertical ? band : len, h = vertical ? len : band;
+    const e = document.createElement('canvas'); e.width = w; e.height = h;
+    const ex2 = e.getContext('2d', { willReadFrequently: true });
+    ex2.imageSmoothingQuality = 'high';
+    const srcRun = vertical ? runY : runX;
+    const cross = vertical ? bw : bh;
+    const tile = Math.max(40, Math.round(band * (srcRun / cross)));
+    const drawTile = (pos, mirrored) => {
+      ex2.save();
+      if (vertical) {
+        if (mirrored) { ex2.translate(0, pos + tile); ex2.scale(1, -1); ex2.drawImage(rc, sx, iy, bw, srcRun, 0, 0, band, tile); }
+        else ex2.drawImage(rc, sx, iy, bw, srcRun, 0, pos, band, tile);
+      } else {
+        if (mirrored) { ex2.translate(pos + tile, 0); ex2.scale(-1, 1); ex2.drawImage(rc, ix, sy, srcRun, bh, 0, 0, tile, band); }
+        else ex2.drawImage(rc, ix, sy, srcRun, bh, tile ? pos : pos, 0, tile, band);
+      }
+      ex2.restore();
+    };
+    const drawHalf = (mirrorWhole) => {
+      ex2.save();
+      if (mirrorWhole) {
+        if (vertical) { ex2.translate(0, len); ex2.scale(1, -1); }
+        else { ex2.translate(len, 0); ex2.scale(-1, 1); }
+      }
+      ex2.beginPath();
+      if (vertical) ex2.rect(0, 0, band, len / 2 + 1); else ex2.rect(0, 0, len / 2 + 1, band);
+      ex2.clip();
+      for (let p = 0, i = 0; p < len / 2 + tile; p += tile, i++) drawTile(p, i % 2 === 1);
+      ex2.restore();
+    };
+    drawHalf(false); drawHalf(true);
+
+    // colour-match cross-profile to reference + longitudinal flatten
+    const id = ex2.getImageData(0, 0, w, h), d = id.data;
+    const crossN = band, alongN = len;
+    const crossMeans = new Float32Array(crossN * 3);
+    const alongLum = new Float32Array(alongN);
+    for (let a = 0; a < alongN; a++) {
+      let al = 0;
+      for (let cI = 0; cI < crossN; cI++) {
+        const o = vertical ? ((a * w + cI) * 4) : ((cI * w + a) * 4);
+        crossMeans[cI * 3] += d[o]; crossMeans[cI * 3 + 1] += d[o + 1]; crossMeans[cI * 3 + 2] += d[o + 2];
+        al += lum(d[o], d[o + 1], d[o + 2]);
+      }
+      alongLum[a] = al / crossN;
+    }
+    for (let i = 0; i < crossMeans.length; i++) crossMeans[i] /= alongN;
+    // reference resampled to `band` cross lines
+    const refBand = new Float32Array(crossN * 3);
+    for (let cI = 0; cI < crossN; cI++) {
+      const r = Math.min(bh - 1, Math.round(cI / (crossN - 1) * (bh - 1)));
+      refBand[cI * 3] = prof[r * 3]; refBand[cI * 3 + 1] = prof[r * 3 + 1]; refBand[cI * 3 + 2] = prof[r * 3 + 2];
+    }
+    const gCross = smoothGain(crossMeans, refBand, crossN, 10);
+    // longitudinal drift, PER CROSS ROW and PER CHANNEL: each profile row
+    // (ornament, beading, linen…) is flattened along its own length toward its
+    // own mean colour. Luminance-only correction left BLUISH patches intact —
+    // a cool cast at equal brightness needs per-channel gains.
+    const W2 = Math.max(60, Math.round(tile * 0.75));
+    const line = [new Float32Array(alongN), new Float32Array(alongN), new Float32Array(alongN)];
+    const gRow = [new Float32Array(alongN), new Float32Array(alongN), new Float32Array(alongN)];
+    for (let cI = 0; cI < crossN; cI++) {
+      const rowMean = [0, 0, 0];
+      for (let a = 0; a < alongN; a++) {
+        const o = vertical ? ((a * w + cI) * 4) : ((cI * w + a) * 4);
+        for (let ch = 0; ch < 3; ch++) { line[ch][a] = d[o + ch]; rowMean[ch] += d[o + ch]; }
+      }
+      for (let ch = 0; ch < 3; ch++) rowMean[ch] /= alongN;
+      for (let ch = 0; ch < 3; ch++) {
+        let acc = 0, cnt = 0;
+        const L = line[ch], G = gRow[ch];
+        for (let a = -W2; a < alongN; a++) {
+          const add = Math.min(alongN - 1, a + W2), del = a - W2 - 1;
+          acc += L[add]; cnt++;
+          if (del >= 0) { acc -= L[del]; cnt--; }
+          if (a >= 0) G[a] = Math.min(1.35, Math.max(0.72, rowMean[ch] / Math.max(8, acc / cnt)));
+        }
+      }
+      for (let a = 0; a < alongN; a++) {
+        const o = vertical ? ((a * w + cI) * 4) : ((cI * w + a) * 4);
+        d[o] = Math.min(255, d[o] * gCross[cI * 3] * gRow[0][a]);
+        d[o + 1] = Math.min(255, d[o + 1] * gCross[cI * 3 + 1] * gRow[1][a]);
+        d[o + 2] = Math.min(255, d[o + 2] * gCross[cI * 3 + 2] * gRow[2][a]);
+      }
+    }
+    ex2.putImageData(id, 0, 0);
+    // fade both ends (alpha ramp) so the band blends over the corner extensions
+    ex2.globalCompositeOperation = 'destination-in';
+    const gr = vertical ? ex2.createLinearGradient(0, 0, 0, len) : ex2.createLinearGradient(0, 0, len, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(fade / len, 'rgba(0,0,0,1)');
+    gr.addColorStop(1 - fade / len, 'rgba(0,0,0,1)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ex2.fillStyle = gr;
+    ex2.fillRect(0, 0, w, h);
+    ex2.globalCompositeOperation = 'source-over';
+    return e;
+  };
+  const ebH = buildEdge(false);   // horizontal band (top/bottom)
+  const ebV = buildEdge(true);    // vertical band (left/right), real side lighting
+
+  // ---- compose: corners first (with their member extensions), edges fade over
+  const c = document.createElement('canvas'); c.width = c.height = atlas;
+  const x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(cb, 0, 0);                                                        // TL
+  x.save(); x.translate(atlas, 0); x.scale(-1, 1); x.drawImage(cb, 0, 0); x.restore();   // TR
+  x.save(); x.translate(0, atlas); x.scale(1, -1); x.drawImage(cb, 0, 0); x.restore();   // BL
+  x.save(); x.translate(atlas, atlas); x.scale(-1, -1); x.drawImage(cb, 0, 0); x.restore(); // BR
+  x.drawImage(ebH, band, 0);                                                    // top
+  x.save(); x.translate(0, atlas); x.scale(1, -1); x.drawImage(ebH, band, 0); x.restore(); // bottom
+  x.drawImage(ebV, 0, band);                                                    // left
+  x.save(); x.translate(atlas, 0); x.scale(-1, 1); x.drawImage(ebV, 0, band); x.restore(); // right
+  // clear the aperture (corner extensions poked past the band into the middle)
+  x.clearRect(band, band, inner, inner);
+
+  // FINAL global patch flatten, in atlas space: expected luminance comes from
+  // the cross profile (chamfer distance to the outer edge works uniformly
+  // around the ring), the local low-frequency field is divided out. This is
+  // what actually kills residual light corners — the per-piece passes can
+  // only match seams, not interior pockets.
+  {
+    const id = x.getImageData(0, 0, atlas, atlas), d = id.data;
+    const N = atlas;
+    const wA = new Float32Array(N * N);
+    for (let p = 0; p < N * N; p++) if (d[p * 4 + 3] >= 40) wA[p] = 1;
+    const rad = Math.round(band / 7);
+    const blurW = (srcA, weights) => {   // alpha-weighted two-pass box blur
+      const t1 = new Float32Array(N * N), t2 = new Float32Array(N * N);
+      const w1 = new Float32Array(N * N), w2 = new Float32Array(N * N);
+      for (let yy = 0; yy < N; yy++) {
+        let acc = 0, wacc = 0;
+        for (let xx = -rad; xx < N; xx++) {
+          const add = Math.min(N - 1, xx + rad), del = xx - rad - 1;
+          acc += srcA[yy * N + add]; wacc += weights[yy * N + add];
+          if (del >= 0) { acc -= srcA[yy * N + del]; wacc -= weights[yy * N + del]; }
+          if (xx >= 0) { t1[yy * N + xx] = acc; w1[yy * N + xx] = wacc; }
+        }
+      }
+      for (let xx = 0; xx < N; xx++) {
+        let acc = 0, wacc = 0;
+        for (let yy = -rad; yy < N; yy++) {
+          const add = Math.min(N - 1, yy + rad), del = yy - rad - 1;
+          acc += t1[add * N + xx]; wacc += w1[add * N + xx];
+          if (del >= 0) { acc -= t1[del * N + xx]; wacc -= w1[del * N + xx]; }
+          if (yy >= 0) { t2[yy * N + xx] = acc; w2[yy * N + xx] = wacc; }
+        }
+      }
+      for (let p = 0; p < N * N; p++) t2[p] = w2[p] > 0 ? t2[p] / w2[p] : 0;
+      return t2;
+    };
+    // per-channel: chromatic patches (cool casts at equal brightness) need
+    // each channel pulled to the profile's expected colour, not just luminance
+    const chan = new Float32Array(N * N);
+    for (let ch = 0; ch < 3; ch++) {
+      for (let p = 0; p < N * N; p++) chan[p] = wA[p] ? d[p * 4 + ch] : 0;
+      const low = blurW(chan, wA);
+      for (let yy = 0; yy < N; yy++) {
+        for (let xx = 0; xx < N; xx++) {
+          const p = yy * N + xx, o = p * 4;
+          if (d[o + 3] < 40) continue;
+          const t = Math.min(xx, yy, N - 1 - xx, N - 1 - yy) / band;
+          if (t > 1) continue;
+          const r = Math.min(bh - 1, Math.round(t * (bh - 1)));
+          const g = Math.min(1.4, Math.max(0.62, prof[r * 3 + ch] / Math.max(8, low[p])));
+          d[o + ch] = Math.min(255, d[o + ch] * g);
+        }
+      }
+    }
+    x.putImageData(id, 0, 0);
+  }
+
+  return { canvas: c, band, size: atlas, debug: { corner: cb, edge: ebH, edgeV: ebV } };
+}
+
+// ---------------------------------------------- C3: ornate 5-part frame atlas
+// For frames with CORNER ornaments + CENTER cartouches joined by plain(ish)
+// rails (classic baroque). Each edge = [stretched rail][center block, never
+// stretched][mirrored stretched rail]. The atlas is built RECTANGULAR to match
+// the target aspect, so border-image: stretch never distorts the ornaments —
+// only the rails stretch (per Sasen's model). Background is keyed transparent
+// by flood-fill from each piece's borders, so scalloped silhouettes and curved
+// apertures render correctly (pair with art-as-background, which shows through
+// the transparent notches like a canvas behind the rabbet).
+async function photoAtlasOrnate(opts) {
+  const { src, aspect = 1, band = 320, atlasW = 1600, keyThr = 42, filter = 'none', patina = 0,
+          bgColors = [[255, 255, 255], [204, 204, 204], [237, 237, 237]] } = opts;
+  const img = await loadImg(src);
+  let rc = document.createElement('canvas');
+  rc.width = img.width; rc.height = img.height;
+  let rx = rc.getContext('2d', { willReadFrequently: true });
+  rx.drawImage(img, 0, 0);
+  const fade = Math.round(band * 0.18);
+  const atlasH = Math.max(2 * band + 220, Math.min(3000, Math.round(atlasW / aspect)));
+  const innerX = atlasW - 2 * band, innerY = atlasH - 2 * band;
+
+  // 1) key the whole source ONCE: transparency-checkerboard / plain bg = any
+  // pixel near a known bg colour (reaches pierced holes too). The bg palette
+  // is extended by sampling the four image corners, so solid studio greys key
+  // without hand-tuning.
+  {
+    const id = rx.getImageData(0, 0, rc.width, rc.height), d = id.data;
+    const W = rc.width, H = rc.height;
+    for (const [cxs, cys] of [[4, 4], [W - 16, 4], [4, H - 16], [W - 16, H - 16]]) {
+      const patch = rx.getImageData(cxs, cys, 12, 12).data;
+      const ch = [[], [], []];
+      for (let i = 0; i < patch.length; i += 4) { ch[0].push(patch[i]); ch[1].push(patch[i + 1]); ch[2].push(patch[i + 2]); }
+      bgColors.push(ch.map(a => a.sort((x2, y2) => x2 - y2)[a.length >> 1]));
+    }
+    for (let p = 0; p < W * H; p++) {
+      const o = p * 4;
+      for (const [br, bgc, bb] of bgColors) {
+        if (Math.abs(d[o] - br) + Math.abs(d[o + 1] - bgc) + Math.abs(d[o + 2] - bb) < keyThr) {
+          d[o + 3] = 0; break;
+        }
+      }
+    }
+    // soften boundary
+    for (let p = W; p < W * (H - 1); p++) {
+      const o = p * 4;
+      if (d[o + 3] === 0) continue;
+      const x = p % W;
+      if ((x > 0 && !d[o - 1]) || (x < W - 1 && !d[o + 7]) || !d[o - W * 4 + 3] || !d[o + W * 4 + 3])
+        d[o + 3] = 140;
+    }
+    rx.putImageData(id, 0, 0);
+  }
+
+  // 1b) vintage recolour AFTER keying (a filter shifts the checker colours, so
+  // keying must see the original pixels; alpha survives the filter)
+  if (filter !== 'none') {
+    const rc2 = document.createElement('canvas');
+    rc2.width = rc.width; rc2.height = rc.height;
+    const rx2 = rc2.getContext('2d', { willReadFrequently: true });
+    rx2.filter = filter;
+    rx2.drawImage(rc, 0, 0);
+    rc = rc2; rx = rx2;
+    rx.filter = 'none';
+  }
+
+  // 2) auto-geometry from the keyed silhouette
+  const A = rx.getImageData(0, 0, rc.width, rc.height).data;
+  const W = rc.width, H = rc.height;
+  const opaque = (x, y) => A[(y * W + x) * 4 + 3] > 100;
+  const colTop = new Int32Array(W).fill(-1), rowLeft = new Int32Array(H).fill(-1);
+  let L = W, R = 0, T = H, B = 0;
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (opaque(x, y)) { colTop[x] = y; if (x < L) L = x; if (x > R) R = x; if (y < T) T = y; if (y > B) B = y; break; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (opaque(x, y)) { rowLeft[y] = x; break; }
+  // aperture: walk from the frame centre outwards — probed at 30%/50%/70% of
+  // the opposite span and taking the WIDEST opening, so an inward-protruding
+  // centre cartouche doesn't fake a deep rail
+  const mx = (L + R) >> 1, my = (T + B) >> 1;
+  const walkLeft = (yy) => { let x = mx; while (x > L && !(opaque(x, yy) && opaque(x - 2, yy))) x--; return x; };
+  const walkUp = (xx) => { let y = my; while (y > T && !(opaque(xx, y) && opaque(xx, y - 2))) y--; return y; };
+  let apL = Math.min(walkLeft(T + ((B - T) * 0.3 | 0)), walkLeft(my), walkLeft(T + ((B - T) * 0.7 | 0)));
+  let apT = Math.min(walkUp(L + ((R - L) * 0.3 | 0)), walkUp(mx), walkUp(L + ((R - L) * 0.7 | 0)));
+  // silhouette bulges along the top edge → corner extent + centre ornament
+  const span = R - L;
+  const mid = colTop.slice(L + (span * 0.3 | 0), L + (span * 0.7 | 0)).filter(v => v >= 0).sort((a, b) => a - b);
+  const railTopY = mid[mid.length >> 1];
+  const bulgeT = (x) => colTop[x] >= 0 && colTop[x] < railTopY - (B - T) * 0.03;
+  // corner ornament extent = last silhouette bulge within the first 42% of the span
+  let cornerEndX = L + (span * 0.08 | 0);
+  for (let x = L; x < L + span * 0.42; x++) if (bulgeT(x)) cornerEndX = x;
+  let cA = mx, cB = mx;
+  for (let x = L + (span * 0.32 | 0); x <= R - (span * 0.32 | 0); x++) if (bulgeT(x)) { cA = Math.min(cA, x); cB = Math.max(cB, x); }
+  // same along the left edge
+  const vspan = B - T;
+  const midv = rowLeft.slice(T + (vspan * 0.3 | 0), T + (vspan * 0.7 | 0)).filter(v => v >= 0).sort((a, b) => a - b);
+  const railLeftX = midv[midv.length >> 1];
+  const bulgeL = (y) => rowLeft[y] >= 0 && rowLeft[y] < railLeftX - (R - L) * 0.03;
+  let cornerEndY = T + (vspan * 0.08 | 0);
+  for (let y = T; y < T + vspan * 0.42; y++) if (bulgeL(y)) cornerEndY = Math.max(cornerEndY, y);
+  let dA = my, dB = my;
+  for (let y = T + (vspan * 0.32 | 0); y <= B - (vspan * 0.32 | 0); y++) if (bulgeL(y)) { dA = Math.min(dA, y); dB = Math.max(dB, y); }
+
+  const pad = Math.round(span * 0.015);
+  let cx = L, cy = T;
+  let ix = Math.max(apL + 3, cornerEndX + pad);
+  let iy = Math.max(apT + 3, cornerEndY + pad);
+  let centerX = (cB > cA + span * 0.02) ? [cA - pad, cB + pad]
+    : [((L + R) >> 1) - (span * 0.1 | 0), ((L + R) >> 1) + (span * 0.1 | 0)];
+  let centerY = (dB > dA + vspan * 0.02) ? [dA - pad, dB + pad]
+    : [((T + B) >> 1) - (vspan * 0.1 | 0), ((T + B) >> 1) + (vspan * 0.1 | 0)];
+  if (opts.geom) ({ cx, cy, ix, iy, centerX, centerY, apL = opts.geom.apL ?? apL, apT = opts.geom.apT ?? apT } = opts.geom);
+  const bw = ix - cx, bh = iy - cy;
+  // mask inset: art may extend inward only to the rail's inner lip — the rail
+  // depth in atlas px (plus margin), NOT a fixed fraction of the band
+  const railDepth = Math.max((apT - cy) / bh, (apL - cx) / bw);
+  const maskInset = Math.round(band * Math.min(0.95, railDepth) + band * 0.05);
+  if (opts.debugGeom) console.log(src, JSON.stringify({ cx, cy, ix, iy, centerX, centerY, apL, apT, maskInset, W, H }));
+
+  // corner block with member extensions (as in photoAtlas)
+  const fadeSrcX = Math.round(fade * (bw / band)), fadeSrcY = Math.round(fade * (bh / band));
+  const cb = document.createElement('canvas');
+  cb.width = cb.height = band + fade;
+  const cbx = cb.getContext('2d');
+  cbx.imageSmoothingQuality = 'high';
+  cbx.drawImage(rc, cx, cy, bw + fadeSrcX, bh + fadeSrcY, 0, 0, band + fade, band + fade);
+
+  // edge builder: stretched rail + centered ornament + mirrored rail
+  const buildEdge = (vertical) => {
+    const len = vertical ? innerY : innerX;
+    const cross = vertical ? bw : bh;
+    const [c0, c1] = vertical ? centerY : centerX;
+    const railSrc0 = vertical ? iy : ix;
+    // huge corner scrolls can meet the cartouche head-on: keep the rail sample
+    // at least 24px, backing into the corner region if needed (fade blends it)
+    const railLen = Math.max(24, c0 - railSrc0);
+    const railStart = c0 - railLen;
+    const centerLen = Math.min(Math.round(len * 0.55), Math.round((c1 - c0) * (band / cross)));
+    const railSpan = Math.max(10, Math.round((len - centerLen) / 2));
+    const e = document.createElement('canvas');
+    e.width = vertical ? band : len; e.height = vertical ? len : band;
+    const ex2 = e.getContext('2d');
+    ex2.imageSmoothingQuality = 'high';
+    // Rails TILE, never stretch (9-slice practice: edges repeat; stretching
+    // smears carved detail). Mirror-tiled with round-fit: pick the tile count
+    // whose natural length is closest to filling the span, so each tile scales
+    // by only a few percent instead of the whole rail scaling by 2-3×.
+    const natural = railLen * (band / cross);
+    const nTiles = Math.max(1, Math.round(railSpan / natural));
+    const tileLen = railSpan / nTiles;
+    const drawRun = (mirror) => {
+      ex2.save();
+      if (mirror) {
+        if (vertical) { ex2.translate(0, len); ex2.scale(1, -1); }
+        else { ex2.translate(len, 0); ex2.scale(-1, 1); }
+      }
+      // rails run past the ornament position to len/2 — the centre block's
+      // alpha ramps must blend over real rail, not over emptiness
+      ex2.beginPath();
+      if (vertical) ex2.rect(0, 0, band, len / 2 + 1); else ex2.rect(0, 0, len / 2 + 1, band);
+      ex2.clip();
+      for (let i = 0; i * tileLen < len / 2 + tileLen; i++) {
+        const p0 = i * tileLen;
+        ex2.save();
+        if (i % 2) { // mirror alternate tiles so seams are continuous
+          if (vertical) { ex2.translate(0, p0 * 2 + tileLen); ex2.scale(1, -1); }
+          else { ex2.translate(p0 * 2 + tileLen, 0); ex2.scale(-1, 1); }
+        }
+        if (vertical) ex2.drawImage(rc, cx, railStart, bw, railLen, 0, p0, band, tileLen);
+        else ex2.drawImage(rc, railStart, cy, railLen, bh, p0, 0, tileLen, band);
+        ex2.restore();
+      }
+      ex2.restore();
+    };
+    drawRun(false); drawRun(true);
+    // center ornament, true proportions, straddling the middle (also hides the
+    // rail mirror seam); drawn with alpha-ramped ends so it melts into the rail
+    {
+      const cbW2 = vertical ? band : centerLen, cbH2 = vertical ? centerLen : band;
+      const cc = document.createElement('canvas'); cc.width = cbW2; cc.height = cbH2;
+      const ccx = cc.getContext('2d');
+      ccx.imageSmoothingQuality = 'high';
+      if (vertical) ccx.drawImage(rc, cx, c0, bw, c1 - c0, 0, 0, band, centerLen);
+      else ccx.drawImage(rc, c0, cy, c1 - c0, bh, 0, 0, centerLen, band);
+      const ramp = Math.min(18, centerLen * 0.12);
+      ccx.globalCompositeOperation = 'destination-in';
+      const gr2 = vertical ? ccx.createLinearGradient(0, 0, 0, centerLen) : ccx.createLinearGradient(0, 0, centerLen, 0);
+      gr2.addColorStop(0, 'rgba(0,0,0,0)');
+      gr2.addColorStop(ramp / centerLen, 'rgba(0,0,0,1)');
+      gr2.addColorStop(1 - ramp / centerLen, 'rgba(0,0,0,1)');
+      gr2.addColorStop(1, 'rgba(0,0,0,0)');
+      ccx.fillStyle = gr2;
+      ccx.fillRect(0, 0, cbW2, cbH2);
+      if (vertical) ex2.drawImage(cc, 0, Math.round((len - centerLen) / 2));
+      else ex2.drawImage(cc, Math.round((len - centerLen) / 2), 0);
+    }
+    // fade the ends over the corner extensions
+    ex2.globalCompositeOperation = 'destination-in';
+    const gr = vertical ? ex2.createLinearGradient(0, 0, 0, len) : ex2.createLinearGradient(0, 0, len, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(fade / len, 'rgba(0,0,0,1)');
+    gr.addColorStop(1 - fade / len, 'rgba(0,0,0,1)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ex2.fillStyle = gr;
+    ex2.fillRect(0, 0, e.width, e.height);
+    ex2.globalCompositeOperation = 'source-over';
+    return e;
+  };
+  const ebH = buildEdge(false), ebV = buildEdge(true);
+
+  const c = document.createElement('canvas'); c.width = atlasW; c.height = atlasH;
+  const x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(cb, 0, 0);
+  x.save(); x.translate(atlasW, 0); x.scale(-1, 1); x.drawImage(cb, 0, 0); x.restore();
+  x.save(); x.translate(0, atlasH); x.scale(1, -1); x.drawImage(cb, 0, 0); x.restore();
+  x.save(); x.translate(atlasW, atlasH); x.scale(-1, -1); x.drawImage(cb, 0, 0); x.restore();
+  x.drawImage(ebH, band, 0);
+  x.save(); x.translate(0, atlasH); x.scale(1, -1); x.drawImage(ebH, band, 0); x.restore();
+  x.drawImage(ebV, 0, band);
+  x.save(); x.translate(atlasW, 0); x.scale(-1, 1); x.drawImage(ebV, 0, band); x.restore();
+  x.clearRect(band, band, innerX, innerY);
+  // patina: translucent umber blotches + faint dust, clipped to the frame —
+  // the garage-sale film over the gilding
+  if (patina > 0) {
+    x.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 46; i++) {
+      const px2 = Math.random() * atlasW, py2 = Math.random() * atlasH;
+      const r = band * (0.25 + Math.random() * 0.7);
+      const dark = Math.random() < 0.72;
+      const a = patina * (dark ? 0.10 + Math.random() * 0.16 : 0.05 + Math.random() * 0.08);
+      const g = x.createRadialGradient(px2, py2, 0, px2, py2, r);
+      g.addColorStop(0, dark ? `rgba(52,38,20,${a})` : `rgba(226,214,188,${a})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g;
+      x.fillRect(px2 - r, py2 - r, 2 * r, 2 * r);
+    }
+    x.globalCompositeOperation = 'source-over';
+  }
+  return { canvas: c, band, w: atlasW, h: atlasH, maskInset };
+}
+
+// framed element for ornate atlases: the art is the element BACKGROUND, so it
+// shows through keyed-transparent notches of a curved aperture (canvas behind
+// the rabbet), and border-image: stretch matches the aspect-built atlas.
+function ornateFramed(artSrc, atlasObj, px, w, h) {
+  // Layered: art <img> sits UNDER a frame overlay, extending `overhang` px past
+  // the content box — exactly the inner-notch depth — so the canvas shows
+  // through curved-aperture notches, while outer scallop regions stay empty
+  // (the art never reaches them). No CSS masks needed; matrix3d-safe.
+  const el = document.createElement('div');
+  el.style.position = 'relative';
+  el.style.width = w + 'px'; el.style.height = h + 'px';
+  const overhang = Math.round(px * (1 - (atlasObj.maskInset ?? atlasObj.band * 0.9) / atlasObj.band));
+  const art = document.createElement('img');
+  art.src = artSrc;
+  art.style.position = 'absolute';
+  art.style.inset = (px - overhang) + 'px';
+  art.style.width = `calc(100% - ${2 * (px - overhang)}px)`;
+  art.style.height = `calc(100% - ${2 * (px - overhang)}px)`;
+  art.style.objectFit = 'cover';
+  const fr = document.createElement('div');
+  fr.style.position = 'absolute';
+  fr.style.inset = '0';
+  fr.style.border = `${px}px solid transparent`;
+  fr.style.borderImage = `url(${atlasObj.canvas.toDataURL('image/png')}) ${atlasObj.band} stretch`;
+  fr.style.pointerEvents = 'none';
+  el.appendChild(art); el.appendChild(fr);
+  el.style.filter = 'drop-shadow(0 3px 6px rgba(0,0,0,.3))';
+  return el;
+}
+
+// apply an atlas as border-image on an <img>
+function applyAtlasFrame(img, atlasObj, px) {
+  img.style.border = `${px}px solid transparent`;
+  img.style.borderImage = `url(${atlasObj.canvas.toDataURL('image/png')}) ${atlasObj.band} round`;
+  img.style.boxShadow = '0 3px 8px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.3)';
+}
+
+// ---------------------------------------------------------------- build page
+(async () => {
+  // A
+  for (const f of OLD_FRAMES) {
+    const im = artImg(ARTS[0], 240); applyOldFrame(im, f);
+    $('#rowA').appendChild(cell(im, f.name));
+  }
+
+  // B
+  for (const [name, profile] of Object.entries(PROFILES)) {
+    const atlas = proceduralAtlas({ profile, light: LIGHT, noise: name === 'black' ? 0.02 : 0.05 });
+    const im = artImg(ARTS[1], 230);
+    applyAtlasFrame(im, atlas, 16);
+    $('#rowB').appendChild(cell(im, name + ' (procedural)'));
+  }
+
+  // B2 — deep woods
+  Object.entries(DEEP_WOODS).forEach(([name, spec], i) => {
+    const atlas = proceduralAtlas({ profile: spec.profile, light: LIGHT, noise: spec.noise, streak: spec.streak });
+    const im = artImg(ARTS[i % ARTS.length], 210);
+    applyAtlasFrame(im, atlas, 15);
+    $('#rowB2').appendChild(cell(im, name));
+  });
+
+  // C — the real deal. Two cuts of the same photo: with the cream outer band,
+  // and full-gold (sliced to start at the gold ornament, like the reference).
+  // Geometry MEASURED from the photo (numpy edge scan): outer corner (506,472),
+  // inner aperture corner (980,948), edges flat → rot 0. Run capped at 320 px:
+  // past x≈1300 the linen brightens (tiled into dots) and the inner edge drifts.
+  const GEOM = { src: '/dev/frame-corner-gold.jpg', cx: 506, cy: 472, ix: 980, iy: 948, rot: 0, trim: 8, run: 320, runL: 650 };
+  const GEOM_GOLD = { ...GEOM, cx: 594, cy: 552, trim: 4 };
+  const gold = await photoAtlas(GEOM);
+  const fullGold = await photoAtlas(GEOM_GOLD);
+  // debug strip: atlas + corner sample + edge strip sample
+  const dbg = document.createElement('canvas'); dbg.width = dbg.height = 240;
+  dbg.getContext('2d').drawImage(gold.canvas, 0, 0, 240, 240);
+  $('#debug').appendChild(dbg);
+  const dbgC = document.createElement('canvas'); dbgC.width = dbgC.height = 120;
+  dbgC.getContext('2d').drawImage(gold.debug.corner, 0, 0, 120, 120);
+  $('#debug').appendChild(dbgC);
+  const dbgE = document.createElement('canvas');
+  dbgE.width = 480; dbgE.height = 120;
+  dbgE.getContext('2d').drawImage(gold.debug.edge, 0, 0, gold.debug.edge.width, gold.debug.edge.height, 0, 0, 480, 120);
+  $('#debug').appendChild(dbgE);
+  const dbgV = document.createElement('canvas');
+  dbgV.width = 120; dbgV.height = 480;
+  dbgV.getContext('2d').drawImage(gold.debug.edgeV, 0, 0, gold.debug.edgeV.width, gold.debug.edgeV.height, 0, 0, 120, 480);
+  $('#debug').appendChild(dbgV);
+
+  const sizes = [[ARTS[0], 250, 30, gold, 'cream + gilt'], [ARTS[1], 230, 26, fullGold, 'full gold'],
+                 [ARTS[2], 300, 38, fullGold, 'full gold'], [ARTS[3], 240, 30, gold, 'cream + gilt']];
+  for (const [src, w, px, atlas, name] of sizes) {
+    const im = artImg(src, w);
+    applyAtlasFrame(im, atlas, px);
+    $('#rowC').appendChild(cell(im, `${name} · ${px}px`));
+  }
+
+  // C2 — recolours on a dark wall
+  const silver = await photoAtlas({ ...GEOM_GOLD, filter: 'saturate(0.12) brightness(1.06)' });
+  const bronze = await photoAtlas({ ...GEOM_GOLD, filter: 'hue-rotate(-18deg) saturate(0.75) brightness(0.62)' });
+  for (const [atlas, name, src] of [[fullGold, 'full gold on dark', ARTS[3]], [silver, 'silvered', ARTS[1]], [bronze, 'dark bronze', ARTS[0]]]) {
+    const im = artImg(src, 240);
+    applyAtlasFrame(im, atlas, 28);
+    $('#rowC2').appendChild(cell(im, name));
+  }
+
+  // D — perspective
+  const pw = document.createElement('div'); pw.className = 'persp';
+  const pi = document.createElement('div'); pi.className = 'inner';
+  const im = artImg(ARTS[2], 320);
+  applyAtlasFrame(im, fullGold, 40);
+  pi.appendChild(im); pw.appendChild(pi);
+  $('#rowD').appendChild(cell(pw, 'ornate gilt under rotateY(26°) — border warps with the art'));
+
+  // E — the ornate collection: one entry per sourced frame photo, geometry
+  // measured per photo (outer corner cx/cy, inner corner ix/iy = a clean cut
+  // anywhere inside the band/mat — never into the artwork).
+  window.COLLECTION = [
+    { name: 'gilt + cream crackle', geom: GEOM },
+    { name: 'full gilt acanthus', geom: GEOM_GOLD },
+    { name: 'weathered silver-wood', geom: { src: '/dev/frames/px_19968239.jpg', cx: 330, cy: 166, ix: 578, iy: 396, rot: 0, trim: 10, run: 520, runL: 650 } },
+    { name: 'bronze + burlap mat', geom: { src: '/dev/frames/px_15247648.jpg', cx: 455, cy: 400, ix: 920, iy: 880, rot: 0, trim: 10, run: 520, runL: 650 } },
+    { name: 'copper + forest mat', geom: { src: '/dev/frames/px_24862696_flip.jpg', cx: 980, cy: 831, ix: 1930, iy: 1891, rot: 0, trim: 10, run: 520, runL: 650 } },
+    { name: 'carved gilt on red', geom: { src: '/dev/frames/un_i3GHId-Yfk8.jpg', cx: 656, cy: 1094, ix: 794, iy: 1232, rot: 0, trim: 5, run: 420, runL: 650 } },
+    { name: 'antique gilt + white mat', geom: { src: '/dev/frames/px_10397024.jpg', cx: 1112, cy: 428, ix: 2300, iy: 1400, rot: 0.5, trim: 8, run: 300, runL: 650 } },
+    { name: 'imperial gold', geom: { src: '/dev/frames/un_WVTlB9gTlsk.jpg', cx: 270, cy: 195, ix: 670, iy: 760, rot: 0, trim: 8, run: 420, runL: 650 } },
+    { name: 'antique patina', geom: { ...GEOM_GOLD, filter: 'sepia(0.35) saturate(1.45) brightness(0.88)' } },
+    { name: 'silvered acanthus', geom: { ...GEOM_GOLD, filter: 'saturate(0.12) brightness(1.06)' } },
+    { name: 'bronze crackle', geom: { ...GEOM, filter: 'hue-rotate(-18deg) saturate(0.75) brightness(0.62)' } },
+  ];
+  for (const entry of window.COLLECTION) {
+    try {
+      const a = await photoAtlas(entry.geom);
+      const im = artImg(ARTS[window.COLLECTION.indexOf(entry) % ARTS.length], 220);
+      applyAtlasFrame(im, a, 26);
+      $('#rowE').appendChild(cell(im, entry.name));
+      entry.atlas = a;
+    } catch (e) { console.error('collection entry failed', entry.name, e); }
+  }
+
+  // F — 5-part ornate (corner + centre cartouches, keyed silhouette, geometry
+  // auto-detected from the silhouette), built per aspect so ornaments keep
+  // their proportions at any art size. Sources: rawpixel CC0 (checkerboard bg).
+  // vintage golds — muted, browned, garage-sale patina, each a different tone
+  const F_FRAMES = [
+    ['antique gold cartouche', '/dev/frames/rp_1.jpg',
+      { filter: 'sepia(0.42) saturate(0.78) brightness(0.76) contrast(1.03) hue-rotate(-6deg)', patina: 0.55 }],
+    ['tarnished brass lace', '/dev/frames/rp_6.jpg',
+      { filter: 'saturate(0.5) brightness(0.68) sepia(0.3) hue-rotate(4deg)', patina: 0.65,
+        geom: { cx: 177, cy: 53, ix: 410, iy: 285, centerX: [556, 754], centerY: [545, 760], apL: 352, apT: 228 } }],
+    ['smoked baroque', '/dev/frames/rp_8.jpg',
+      { filter: 'saturate(0.8) brightness(0.9) sepia(0.15)', patina: 0.35 }],
+    ['old bronze rope', '/dev/frames/rp_2.jpg',
+      { filter: 'saturate(0.45) brightness(0.6) sepia(0.35) hue-rotate(-10deg)', patina: 0.5 }],
+    ['umber gilt floral', '/dev/frames/rp_7.jpg',
+      { filter: 'sepia(0.55) saturate(0.7) brightness(0.66) contrast(1.05)', patina: 0.6 }],
+    ['muted champagne', '/dev/frames/rp_5.jpg',
+      { filter: 'saturate(0.4) brightness(0.85) sepia(0.25) contrast(0.95)', patina: 0.45,
+        geom: { cx: 243, cy: 54, ix: 430, iy: 245, centerX: [568, 744], centerY: [520, 760], apL: 395, apT: 205 } }],
+  ];
+  // headline frame at three aspects to prove ornament-safe scaling
+  const fCases = [[ARTS[0], 340, 226, 36], [ARTS[2], 260, 260, 34], [ARTS[3], 220, 314, 32]];
+  for (const [src, w, h, px] of fCases) {
+    try {
+      const a = await photoAtlasOrnate({ src: F_FRAMES[0][1], aspect: w / h, ...F_FRAMES[0][2] });
+      $('#rowF').appendChild(cell(ornateFramed(src, a, px, w, h), `${F_FRAMES[0][0]} · ${w}×${h}`));
+    } catch (e) { console.error('rowF failed', e); }
+  }
+  // the rest of the ornate set, one aspect each
+  for (let i = 1; i < F_FRAMES.length; i++) {
+    try {
+      const a = await photoAtlasOrnate({ src: F_FRAMES[i][1], aspect: 1.28, ...F_FRAMES[i][2] });
+      $('#rowF').appendChild(cell(ornateFramed(ARTS[i % ARTS.length], a, 30, 285, 222), F_FRAMES[i][0]));
+    } catch (e) { console.error('rowF failed', F_FRAMES[i][0], e); }
+  }
+
+  // second wave — naturally tarnished/vintage sources, lighter treatments.
+  // (estate gold crest / tarnished bronze / old filigree / silver rope were cut:
+  // all-lace edges give the silhouette autodetect no rail baseline — need
+  // manual geom if wanted back.)
+  const F2 = [
+    ['colonial florets', '/dev/frames/rp_40.jpg', { filter: 'sepia(0.3) saturate(0.75) brightness(0.78)', patina: 0.5 }],
+    ['art nouveau gold', '/dev/frames/rp_46.jpg', { filter: 'sepia(0.35) saturate(0.7) brightness(0.72)', patina: 0.5 }],
+    ['tarnished silver repoussé', '/dev/frames/rp_54.jpg', { filter: 'saturate(0.8) brightness(0.95)', patina: 0.25 }],
+  ];
+  for (let i = 0; i < F2.length; i++) {
+    const [name, src, o] = F2[i];
+    try {
+      const a = await photoAtlasOrnate({ src, aspect: 1.28, ...o });
+      $('#rowF').appendChild(cell(ornateFramed(ARTS[i % ARTS.length], a, 30, 285, 222), name));
+    } catch (e) { console.error('rowF2 failed', name, e); }
+  }
+
+  document.title = 'frames lab — ready';
+  window.__ready = true;
+})().catch(e => { document.title = 'frames lab — ERROR'; document.body.insertAdjacentHTML('beforeend', `<pre>${e.stack}</pre>`); });
+</script>
+</body>
+</html>

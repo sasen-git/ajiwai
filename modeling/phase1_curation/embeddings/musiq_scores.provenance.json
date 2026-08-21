@@ -1,0 +1,28 @@
+{
+  "features": [
+    "musiq-koniq (technical IQA, pyiqa name 'musiq', score ~0-100, higher=better)",
+    "musiq-ava (aesthetic, score 1-10, higher=better)"
+  ],
+  "implementation": "pyiqa PyTorch port of official Google MUSIQ checkpoints (THIRD-PARTY PORT; official TF/JAX stack not installed on this box)",
+  "pyiqa_model_names": [
+    "musiq (pretrained=koniq10k)",
+    "musiq-ava (pretrained=ava)"
+  ],
+  "checkpoints_sha256": {
+    "musiq_ava_ckpt-e8d3f067.pth": "e8d3f0671965dfe4301a1f7a4aedc8f49be8fed33b82dd5d116a9eb3ce2bd16b",
+    "musiq_koniq_ckpt-e95806b9.pth": "e95806b9eae5f3814c410f574ba8e552362bd5bc63d758ed5b97860f5d6185aa"
+  },
+  "checkpoint_source": "https://huggingface.co/chaofengc/IQA-PyTorch-Weights",
+  "preprocessing": "pyiqa default: multi-scale ARP (longer side 224 + 384) + full-resolution patch branch; images > 4.0 MP downscaled (ARP, LANCZOS) to 4.0 MP before scoring (47 images affected) because the unbounded full-res branch OOMs on multi-MP outliers (35 MP max in cohort)",
+  "inference_dtype": "bf16 autocast (CPU, avx512_bf16); benchmarked score drift vs fp32 <=0.19 koniq (0-100 scale), <=0.02 ava (1-10 scale)",
+  "versions": {
+    "pyiqa": "0.1.16",
+    "torch": "2.13.0",
+    "numpy": "2.3.4",
+    "pillow": "11.3.0"
+  },
+  "n": 3606,
+  "n_resized": 47,
+  "failures": [],
+  "timestamp_unix": 1786923945
+}

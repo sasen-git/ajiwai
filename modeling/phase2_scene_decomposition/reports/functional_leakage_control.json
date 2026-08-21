@@ -1,0 +1,48 @@
+{
+ "n_rooms": 84,
+ "note": "kept rooms with both an artwork crop and a clean control crop",
+ "control_crop_shrink_mean": 0.97,
+ "art": {
+  "original": {
+   "n": 84,
+   "n_candidates": 84,
+   "top1": 0.1667,
+   "top5": 0.4167,
+   "top10": 0.5833,
+   "median_rank": 7.5,
+   "mrr": 0.29
+  },
+  "suppressed": {
+   "n": 84,
+   "n_candidates": 84,
+   "top1": 0.0833,
+   "top5": 0.2262,
+   "top10": 0.369,
+   "median_rank": 18.5,
+   "mrr": 0.1727
+  }
+ },
+ "control_nonart": {
+  "original": {
+   "n": 84,
+   "n_candidates": 84,
+   "top1": 0.4762,
+   "top5": 0.6429,
+   "top10": 0.7381,
+   "median_rank": 2.0,
+   "mrr": 0.5675
+  },
+  "suppressed": {
+   "n": 84,
+   "n_candidates": 84,
+   "top1": 0.5357,
+   "top5": 0.6667,
+   "top10": 0.7381,
+   "median_rank": 1.0,
+   "mrr": 0.6043
+  }
+ },
+ "chance_top1": 0.0119,
+ "suppressed_art_beats_control_pct": 0.1548,
+ "wilcoxon_art_vs_control_suppressed_p": 0.0
+}

@@ -1,0 +1,122 @@
+{
+ "kind": "frame-tones",
+ "tones": {
+  "u_15": {
+   "preset": "bright gold",
+   "tone": {
+    "sepia": 0.25,
+    "hue": 0,
+    "sat": 0.95,
+    "bright": 1
+   }
+  },
+  "u_16": {
+   "preset": "honey",
+   "tone": {
+    "sepia": 0.45,
+    "hue": -5,
+    "sat": 1.1,
+    "bright": 0.85
+   }
+  },
+  "u_17": {
+   "preset": "custom",
+   "tone": {
+    "sepia": 0,
+    "hue": 0,
+    "sat": 0.85,
+    "bright": 0.95
+   }
+  },
+  "rp_2": {
+   "preset": "antique gold",
+   "tone": {
+    "sepia": 0.35,
+    "hue": 0,
+    "sat": 0.75,
+    "bright": 0.8
+   }
+  },
+  "rp_6": {
+   "preset": "bright gold",
+   "tone": {
+    "sepia": 0.25,
+    "hue": 0,
+    "sat": 0.95,
+    "bright": 1
+   }
+  },
+  "rp_8": {
+   "preset": "bright gold",
+   "tone": {
+    "sepia": 0.25,
+    "hue": 0,
+    "sat": 0.95,
+    "bright": 1
+   }
+  },
+  "sw_001": {
+   "preset": "honey",
+   "tone": {
+    "sepia": 0.45,
+    "hue": -5,
+    "sat": 1.1,
+    "bright": 0.85
+   }
+  },
+  "sw_036": {
+   "preset": "honey",
+   "tone": {
+    "sepia": 0.45,
+    "hue": -5,
+    "sat": 1.1,
+    "bright": 0.85
+   }
+  },
+  "sw_037": {
+   "preset": "honey",
+   "tone": {
+    "sepia": 0.45,
+    "hue": -5,
+    "sat": 1.1,
+    "bright": 0.85
+   }
+  },
+  "sw_040": {
+   "preset": "mahogany",
+   "tone": {
+    "sepia": 0.5,
+    "hue": -18,
+    "sat": 1.1,
+    "bright": 0.45
+   }
+  },
+  "sw_049": {
+   "preset": "honey",
+   "tone": {
+    "sepia": 0.45,
+    "hue": -5,
+    "sat": 1.1,
+    "bright": 0.85
+   }
+  },
+  "sw_055": {
+   "preset": "antique gold",
+   "tone": {
+    "sepia": 0.35,
+    "hue": 0,
+    "sat": 0.75,
+    "bright": 0.8
+   }
+  },
+  "sw_064": {
+   "preset": "honey",
+   "tone": {
+    "sepia": 0.45,
+    "hue": -5,
+    "sat": 1.1,
+    "bright": 0.85
+   }
+  }
+ }
+}

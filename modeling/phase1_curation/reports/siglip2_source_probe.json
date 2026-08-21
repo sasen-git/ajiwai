@@ -1,0 +1,6 @@
+{
+  "probe": "linear (scaled) multinomial LR C=0.1 on embeddings",
+  "val_acc": 0.8688,
+  "test_acc": 0.8815,
+  "majority_source_baseline": 0.3719
+}

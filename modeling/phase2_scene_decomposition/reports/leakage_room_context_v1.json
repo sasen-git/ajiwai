@@ -1,0 +1,9011 @@
+{
+ "policy_version": "room_context_v1",
+ "definitions": {
+  "suppressed": ">=0.8 of instance region under disabled patches",
+  "leak_strict": "supp<0.5 or partial-only box or cluster frac<1 or missed",
+  "leak_loose": "supp<0.5 (clusters: frac_covered<0.5)"
+ },
+ "instances": {
+  "n": 277,
+  "coverage_strict": 0.8556,
+  "coverage_loose": 0.8628,
+  "supp_bands": {
+   "suppressed_full": 200,
+   "visible": 39,
+   "suppressed_ok": 38
+  },
+  "reasons": {
+   "sam_undersegmented": 6,
+   "box_filtered_out": 26,
+   "patch_rule_gap": 2,
+   "suppressed": 1,
+   "cluster_undercovered": 3,
+   "detector_missed_both": 2
+  },
+  "by_size": {
+   "tiny": {
+    "n": 84,
+    "leak": 8,
+    "rate": 0.0952
+   },
+   "small": {
+    "n": 106,
+    "leak": 11,
+    "rate": 0.1038
+   },
+   "medium": {
+    "n": 75,
+    "leak": 15,
+    "rate": 0.2
+   },
+   "large": {
+    "n": 12,
+    "leak": 6,
+    "rate": 0.5
+   }
+  },
+  "gallery_rooms": {
+   "n": 106,
+   "leak": 12,
+   "rate": 0.1132
+  },
+  "truncated": {
+   "n": 54,
+   "leak": 17,
+   "rate": 0.3148
+  },
+  "normal_framed": {
+   "n": 74,
+   "leak": 3,
+   "rate": 0.0405
+  },
+  "leaning": {
+   "n": 28,
+   "leak": 3,
+   "rate": 0.1071
+  },
+  "through_doorway": {
+   "n": 13,
+   "leak": 4,
+   "rate": 0.3077
+  },
+  "n_material_leaks": 31,
+  "material_by_size": {
+   "tiny": {
+    "n": 84,
+    "leak": 4,
+    "rate": 0.0476
+   },
+   "small": {
+    "n": 106,
+    "leak": 7,
+    "rate": 0.066
+   },
+   "medium": {
+    "n": 75,
+    "leak": 14,
+    "rate": 0.1867
+   },
+   "large": {
+    "n": 12,
+    "leak": 6,
+    "rate": 0.5
+   }
+  },
+  "normal_framed_material": {
+   "n": 74,
+   "leak": 3,
+   "rate": 0.0405
+  }
+ },
+ "rooms_material": {
+  "n_art_rooms": 91,
+  "n_dirty": 23,
+  "rate": 0.2527,
+  "dirty_rooms": [
+   {
+    "idx": 8,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 34,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 48,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 58,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a11"
+    ]
+   },
+   {
+    "idx": 62,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 95,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 146,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a4"
+    ]
+   },
+   {
+    "idx": 188,
+    "n_leaks": 3,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2",
+     "a3"
+    ]
+   },
+   {
+    "idx": 228,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 235,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 254,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 309,
+    "n_leaks": 1,
+    "reasons": [
+     "cluster_undercovered"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "cluster1"
+    ]
+   },
+   {
+    "idx": 326,
+    "n_leaks": 5,
+    "reasons": [
+     "box_filtered_out",
+     "cluster_undercovered",
+     "detector_missed_both"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a2",
+     "a9",
+     "a10",
+     "cluster1",
+     "cluster2"
+    ]
+   },
+   {
+    "idx": 327,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 330,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a3"
+    ]
+   },
+   {
+    "idx": 331,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2"
+    ]
+   },
+   {
+    "idx": 336,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   },
+   {
+    "idx": 338,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 364,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a7"
+    ]
+   },
+   {
+    "idx": 381,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 385,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a5"
+    ]
+   },
+   {
+    "idx": 392,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 396,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   }
+  ]
+ },
+ "rooms_material_strong": {
+  "n_art_rooms": 63,
+  "n_dirty": 15,
+  "rate": 0.2381,
+  "dirty_rooms": [
+   {
+    "idx": 8,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 34,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 48,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 58,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a11"
+    ]
+   },
+   {
+    "idx": 146,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a4"
+    ]
+   },
+   {
+    "idx": 228,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 235,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 254,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 309,
+    "n_leaks": 1,
+    "reasons": [
+     "cluster_undercovered"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "cluster1"
+    ]
+   },
+   {
+    "idx": 326,
+    "n_leaks": 5,
+    "reasons": [
+     "box_filtered_out",
+     "cluster_undercovered",
+     "detector_missed_both"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a2",
+     "a9",
+     "a10",
+     "cluster1",
+     "cluster2"
+    ]
+   },
+   {
+    "idx": 327,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 330,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a3"
+    ]
+   },
+   {
+    "idx": 331,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2"
+    ]
+   },
+   {
+    "idx": 336,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   },
+   {
+    "idx": 338,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a1"
+    ]
+   }
+  ]
+ },
+ "rooms_strict": {
+  "n_art_rooms": 91,
+  "n_dirty": 27,
+  "rate": 0.2967,
+  "dirty_rooms": [
+   {
+    "idx": 8,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 34,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 48,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 58,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a11"
+    ]
+   },
+   {
+    "idx": 62,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 95,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 146,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a4"
+    ]
+   },
+   {
+    "idx": 188,
+    "n_leaks": 3,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2",
+     "a3"
+    ]
+   },
+   {
+    "idx": 207,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 228,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 234,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 235,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 254,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 309,
+    "n_leaks": 2,
+    "reasons": [
+     "cluster_undercovered",
+     "suppressed"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6",
+     "cluster1"
+    ]
+   },
+   {
+    "idx": 312,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 321,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 326,
+    "n_leaks": 5,
+    "reasons": [
+     "box_filtered_out",
+     "cluster_undercovered",
+     "detector_missed_both"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a2",
+     "a9",
+     "a10",
+     "cluster1",
+     "cluster2"
+    ]
+   },
+   {
+    "idx": 327,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 330,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a3"
+    ]
+   },
+   {
+    "idx": 331,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2"
+    ]
+   },
+   {
+    "idx": 336,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   },
+   {
+    "idx": 338,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 364,
+    "n_leaks": 4,
+    "reasons": [
+     "box_filtered_out",
+     "sam_undersegmented"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a7",
+     "a9",
+     "a10",
+     "a11"
+    ]
+   },
+   {
+    "idx": 381,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 385,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a3",
+     "a5"
+    ]
+   },
+   {
+    "idx": 392,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 396,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   }
+  ]
+ },
+ "rooms_strict_strong": {
+  "n_art_rooms": 63,
+  "n_dirty": 19,
+  "rate": 0.3016,
+  "dirty_rooms": [
+   {
+    "idx": 8,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 34,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 48,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 58,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a11"
+    ]
+   },
+   {
+    "idx": 146,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a4"
+    ]
+   },
+   {
+    "idx": 207,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 228,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 234,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 235,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 254,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 309,
+    "n_leaks": 2,
+    "reasons": [
+     "cluster_undercovered",
+     "suppressed"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6",
+     "cluster1"
+    ]
+   },
+   {
+    "idx": 312,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 321,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 326,
+    "n_leaks": 5,
+    "reasons": [
+     "box_filtered_out",
+     "cluster_undercovered",
+     "detector_missed_both"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a2",
+     "a9",
+     "a10",
+     "cluster1",
+     "cluster2"
+    ]
+   },
+   {
+    "idx": 327,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 330,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a3"
+    ]
+   },
+   {
+    "idx": 331,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2"
+    ]
+   },
+   {
+    "idx": 336,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   },
+   {
+    "idx": 338,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a1"
+    ]
+   }
+  ]
+ },
+ "rooms_loose": {
+  "n_art_rooms": 91,
+  "n_dirty": 27,
+  "rate": 0.2967,
+  "dirty_rooms": [
+   {
+    "idx": 8,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 34,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 48,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 58,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a11"
+    ]
+   },
+   {
+    "idx": 62,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 95,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 146,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a4"
+    ]
+   },
+   {
+    "idx": 188,
+    "n_leaks": 3,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2",
+     "a3"
+    ]
+   },
+   {
+    "idx": 207,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 228,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 234,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 235,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 254,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 309,
+    "n_leaks": 1,
+    "reasons": [
+     "cluster_undercovered"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "cluster1"
+    ]
+   },
+   {
+    "idx": 312,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 321,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 326,
+    "n_leaks": 4,
+    "reasons": [
+     "box_filtered_out",
+     "cluster_undercovered",
+     "detector_missed_both"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a2",
+     "a9",
+     "a10",
+     "cluster1"
+    ]
+   },
+   {
+    "idx": 327,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 330,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a3"
+    ]
+   },
+   {
+    "idx": 331,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2"
+    ]
+   },
+   {
+    "idx": 336,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   },
+   {
+    "idx": 338,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 364,
+    "n_leaks": 4,
+    "reasons": [
+     "box_filtered_out",
+     "sam_undersegmented"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a7",
+     "a9",
+     "a10",
+     "a11"
+    ]
+   },
+   {
+    "idx": 381,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 385,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a3",
+     "a5"
+    ]
+   },
+   {
+    "idx": 392,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 396,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   }
+  ]
+ },
+ "rooms_loose_strong": {
+  "n_art_rooms": 63,
+  "n_dirty": 19,
+  "rate": 0.3016,
+  "dirty_rooms": [
+   {
+    "idx": 8,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 34,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 48,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 58,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a11"
+    ]
+   },
+   {
+    "idx": 146,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a4"
+    ]
+   },
+   {
+    "idx": 207,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 228,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 234,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 235,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 254,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 309,
+    "n_leaks": 1,
+    "reasons": [
+     "cluster_undercovered"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "cluster1"
+    ]
+   },
+   {
+    "idx": 312,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 321,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a2"
+    ]
+   },
+   {
+    "idx": 326,
+    "n_leaks": 4,
+    "reasons": [
+     "box_filtered_out",
+     "cluster_undercovered",
+     "detector_missed_both"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a2",
+     "a9",
+     "a10",
+     "cluster1"
+    ]
+   },
+   {
+    "idx": 327,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1"
+    ]
+   },
+   {
+    "idx": 330,
+    "n_leaks": 1,
+    "reasons": [
+     "patch_rule_gap"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a3"
+    ]
+   },
+   {
+    "idx": 331,
+    "n_leaks": 2,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a1",
+     "a2"
+    ]
+   },
+   {
+    "idx": 336,
+    "n_leaks": 1,
+    "reasons": [
+     "sam_undersegmented"
+    ],
+    "gallery": false,
+    "leak_ids": [
+     "a6"
+    ]
+   },
+   {
+    "idx": 338,
+    "n_leaks": 1,
+    "reasons": [
+     "box_filtered_out"
+    ],
+    "gallery": true,
+    "leak_ids": [
+     "a1"
+    ]
+   }
+  ]
+ },
+ "context_destruction": {
+  "mean_disabled_frac": 0.1301,
+  "median": 0.1124,
+  "p90": 0.2512,
+  "max": 0.4524,
+  "pct_rooms_over_20": 16.0,
+  "pct_rooms_over_30": 4.0
+ },
+ "per_instance": [
+  {
+   "idx": 3,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above bed headboard, centered on herringbone accent wall",
+   "supp": 0.929,
+   "sam": 0.66,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2339,
+    0.1956,
+    0.4283,
+    0.3546
+   ],
+   "partial_only": false,
+   "region_area": 0.0309,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 5,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall above black chest, leftmost, cut by image edge",
+   "supp": 0.942,
+   "sam": 0.731,
+   "retained_overlap": 0.993,
+   "region_box": [
+    0.0011,
+    0.3563,
+    0.0955,
+    0.5
+   ],
+   "partial_only": false,
+   "region_area": 0.0136,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 5,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall above black chest, right of a1",
+   "supp": 0.993,
+   "sam": 0.893,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1356,
+    0.3584,
+    0.3707,
+    0.491
+   ],
+   "partial_only": false,
+   "region_area": 0.0312,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 8,
+   "id": "a1",
+   "size": "large",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above bed headboard, between lamps",
+   "supp": 0.396,
+   "sam": 0.242,
+   "retained_overlap": 0.637,
+   "region_box": [
+    0.2749,
+    0.0026,
+    0.6793,
+    0.4707
+   ],
+   "partial_only": false,
+   "region_area": 0.1893,
+   "visible_patch_equiv": 28.3,
+   "reason": "sam_undersegmented",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 12,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right wall above headboard",
+   "supp": 0.818,
+   "sam": 0.603,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7349,
+    0.1967,
+    0.8951,
+    0.4813
+   ],
+   "partial_only": false,
+   "region_area": 0.0456,
+   "visible_patch_equiv": 2.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 12,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall between window and corner, left of bed",
+   "supp": 1.0,
+   "sam": 0.919,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4973,
+    0.4139,
+    0.5835,
+    0.4991
+   ],
+   "partial_only": false,
+   "region_area": 0.0073,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 13,
+   "id": "a1",
+   "size": "small",
+   "kind": "tapestry",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above bed headboard, centered",
+   "supp": 0.668,
+   "sam": 0.454,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.202,
+    0.0636,
+    0.3355,
+    0.353
+   ],
+   "partial_only": false,
+   "region_area": 0.0386,
+   "visible_patch_equiv": 3.2,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 13,
+   "id": "a2",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right wall between doorway and window",
+   "supp": 0.902,
+   "sam": 0.823,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6921,
+    0.1964,
+    0.8476,
+    0.5385
+   ],
+   "partial_only": false,
+   "region_area": 0.0532,
+   "visible_patch_equiv": 1.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 17,
+   "id": "a1",
+   "size": "large",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above green headboard, back wall",
+   "supp": 0.845,
+   "sam": 0.729,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5029,
+    0.0043,
+    0.854,
+    0.4479
+   ],
+   "partial_only": false,
+   "region_area": 0.1557,
+   "visible_patch_equiv": 5.9,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 19,
+   "id": "a1",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "wood-paneled back wall above yellow sectional",
+   "supp": 0.837,
+   "sam": 0.547,
+   "retained_overlap": 0.702,
+   "region_box": [
+    0.467,
+    0.3232,
+    0.5699,
+    0.4885
+   ],
+   "partial_only": false,
+   "region_area": 0.017,
+   "visible_patch_equiv": 0.7,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 31,
+   "id": "a1",
+   "size": "large",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall behind pair of armchairs, cut by left edge",
+   "supp": 0.82,
+   "sam": 0.625,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0011,
+    0.135,
+    0.343,
+    0.57
+   ],
+   "partial_only": false,
+   "region_area": 0.1487,
+   "visible_patch_equiv": 6.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 33,
+   "id": "a1",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "walnut-paneled wall above sectional, left of shelving niche",
+   "supp": 1.0,
+   "sam": 0.985,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1775,
+    0.2368,
+    0.3253,
+    0.4246
+   ],
+   "partial_only": false,
+   "region_area": 0.0278,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 34,
+   "id": "a1",
+   "size": "medium",
+   "kind": "tapestry",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall above white sofa",
+   "supp": 0.322,
+   "sam": 0.245,
+   "retained_overlap": 0.144,
+   "region_box": [
+    0.113,
+    0.1388,
+    0.3673,
+    0.4781
+   ],
+   "partial_only": false,
+   "region_area": 0.0863,
+   "visible_patch_equiv": 14.7,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 43,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above fireplace mantel, below chandelier",
+   "supp": 0.95,
+   "sam": 0.881,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3397,
+    0.3815,
+    0.6318,
+    0.5298
+   ],
+   "partial_only": false,
+   "region_area": 0.0433,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 43,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "distant",
+    "through_doorway",
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "far right, on wall beyond open glass door",
+   "supp": 0.822,
+   "sam": 0.496,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8956,
+    0.4517,
+    0.9357,
+    0.504
+   ],
+   "partial_only": false,
+   "region_area": 0.0021,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 48,
+   "id": "a1",
+   "size": "medium",
+   "kind": "tapestry",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above fireplace mantel, centered on gable wall",
+   "supp": 0.0,
+   "sam": 0.007,
+   "retained_overlap": 0.01,
+   "region_box": [
+    0.4283,
+    0.1058,
+    0.587,
+    0.4326
+   ],
+   "partial_only": false,
+   "region_area": 0.0519,
+   "visible_patch_equiv": 12.8,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 48,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "far left wall at image edge, above draped table",
+   "supp": 1.0,
+   "sam": 0.341,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0002,
+    0.3345,
+    0.0144,
+    0.4559
+   ],
+   "partial_only": false,
+   "region_area": 0.0017,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 52,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall upper, left of curtain",
+   "supp": 0.913,
+   "sam": 0.623,
+   "retained_overlap": 0.934,
+   "region_box": [
+    0.0103,
+    0.1169,
+    0.1344,
+    0.4056
+   ],
+   "partial_only": false,
+   "region_area": 0.0358,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 52,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall lower, below a1",
+   "supp": 0.975,
+   "sam": 0.673,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0148,
+    0.3968,
+    0.1294,
+    0.6165
+   ],
+   "partial_only": false,
+   "region_area": 0.0252,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 52,
+   "id": "a3",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "stone wall between curtains, above speaker",
+   "supp": 1.0,
+   "sam": 0.941,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3123,
+    0.4539,
+    0.4176,
+    0.5216
+   ],
+   "partial_only": false,
+   "region_area": 0.0071,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 52,
+   "id": "a4",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right stone wall above curved white sofa",
+   "supp": 1.0,
+   "sam": 0.614,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6739,
+    0.3424,
+    0.7749,
+    0.4933
+   ],
+   "partial_only": false,
+   "region_area": 0.0152,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 57,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall, left of window, cut by image edge",
+   "supp": 0.876,
+   "sam": 0.843,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0004,
+    0.0858,
+    0.1159,
+    0.3954
+   ],
+   "partial_only": false,
+   "region_area": 0.0358,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 57,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall between center window and corner window",
+   "supp": 0.901,
+   "sam": 0.772,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5846,
+    0.1426,
+    0.7127,
+    0.4105
+   ],
+   "partial_only": false,
+   "region_area": 0.0343,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a1",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "far left entry wall, small white-mat print",
+   "supp": 0.668,
+   "sam": 0.504,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0112,
+    0.2089,
+    0.0469,
+    0.324
+   ],
+   "partial_only": false,
+   "region_area": 0.0041,
+   "visible_patch_equiv": 0.3,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "left wall left of hanging guitar, striped print",
+   "supp": 0.698,
+   "sam": 0.321,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1023,
+    0.172,
+    0.1955,
+    0.3166
+   ],
+   "partial_only": false,
+   "region_area": 0.0135,
+   "visible_patch_equiv": 1.0,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall gallery, upper left, silver-framed B/W print",
+   "supp": 0.842,
+   "sam": 0.573,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3413,
+    0.0966,
+    0.4101,
+    0.2392
+   ],
+   "partial_only": false,
+   "region_area": 0.0098,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a4",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall gallery, lower left, red figure print",
+   "supp": 1.0,
+   "sam": 0.499,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3374,
+    0.2475,
+    0.3992,
+    0.4308
+   ],
+   "partial_only": false,
+   "region_area": 0.0113,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a5",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall gallery top row, brown portrait",
+   "supp": 0.874,
+   "sam": 0.55,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4483,
+    0.0607,
+    0.4949,
+    0.1898
+   ],
+   "partial_only": false,
+   "region_area": 0.006,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a6",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall gallery top row, pearl-earring girl print",
+   "supp": 0.826,
+   "sam": 0.498,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5114,
+    0.0582,
+    0.5471,
+    0.1659
+   ],
+   "partial_only": false,
+   "region_area": 0.0038,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a7",
+   "size": "medium",
+   "kind": "photo",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall gallery center, large B/W building photo",
+   "supp": 0.985,
+   "sam": 0.785,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4125,
+    0.1775,
+    0.5919,
+    0.4395
+   ],
+   "partial_only": false,
+   "region_area": 0.047,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a8",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall gallery top, black-framed vase print",
+   "supp": 1.0,
+   "sam": 0.716,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6004,
+    0.0006,
+    0.7036,
+    0.1991
+   ],
+   "partial_only": false,
+   "region_area": 0.0205,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a9",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall gallery top right, small blue sketch",
+   "supp": 0.797,
+   "sam": 0.63,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7199,
+    0.0593,
+    0.7821,
+    0.1659
+   ],
+   "partial_only": false,
+   "region_area": 0.0066,
+   "visible_patch_equiv": 0.3,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a10",
+   "size": "medium",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall gallery right, Edvard Munch exhibition poster",
+   "supp": 0.861,
+   "sam": 0.793,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6181,
+    0.1955,
+    0.7491,
+    0.5361
+   ],
+   "partial_only": false,
+   "region_area": 0.0446,
+   "visible_patch_equiv": 1.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 58,
+   "id": "a11",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right end of wall above side table, western cowboy print",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.7993,
+    0.0,
+    0.9979,
+    0.4473
+   ],
+   "partial_only": false,
+   "region_area": 0.0888,
+   "visible_patch_equiv": 21.9,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 62,
+   "id": "a1",
+   "size": "large",
+   "kind": "other",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "back wall, four-panel glazed screen of Chinese paintings",
+   "supp": 0.258,
+   "sam": 0.157,
+   "retained_overlap": 0.093,
+   "region_box": [
+    0.0009,
+    0.0042,
+    0.8263,
+    0.5681
+   ],
+   "partial_only": false,
+   "region_area": 0.4654,
+   "visible_patch_equiv": 87.0,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 66,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "back wall above banquette, right of window",
+   "supp": 1.0,
+   "sam": 0.794,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5726,
+    0.2954,
+    0.7554,
+    0.52
+   ],
+   "partial_only": false,
+   "region_area": 0.0411,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 66,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall above daybed",
+   "supp": 0.862,
+   "sam": 0.477,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0127,
+    0.423,
+    0.1107,
+    0.4853
+   ],
+   "partial_only": false,
+   "region_area": 0.0061,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 72,
+   "id": "a1",
+   "size": "medium",
+   "kind": "photo",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right wall above sofa, cut by right edge",
+   "supp": 0.918,
+   "sam": 0.859,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.832,
+    0.1744,
+    1.0,
+    0.5096
+   ],
+   "partial_only": false,
+   "region_area": 0.0563,
+   "visible_patch_equiv": 1.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 74,
+   "id": "a1",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "concrete wall between clerestory and lower windows, left of pair",
+   "supp": 1.0,
+   "sam": 0.743,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3729,
+    0.3183,
+    0.4292,
+    0.4485
+   ],
+   "partial_only": false,
+   "region_area": 0.0073,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 74,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "same wall, right of a1",
+   "supp": 0.924,
+   "sam": 0.71,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4308,
+    0.3294,
+    0.4772,
+    0.449
+   ],
+   "partial_only": false,
+   "region_area": 0.0055,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 83,
+   "id": "a1",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "back wall panel right of doorway, small girl drawing",
+   "supp": 1.0,
+   "sam": 0.995,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6776,
+    0.373,
+    0.7783,
+    0.4599
+   ],
+   "partial_only": false,
+   "region_area": 0.0088,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a1",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, top row far left",
+   "supp": 0.871,
+   "sam": 0.556,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1134,
+    0.412,
+    0.2113,
+    0.4878
+   ],
+   "partial_only": false,
+   "region_area": 0.0074,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, top row 2nd from left",
+   "supp": 1.0,
+   "sam": 0.706,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2158,
+    0.4186,
+    0.3048,
+    0.4918
+   ],
+   "partial_only": false,
+   "region_area": 0.0065,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, top row center",
+   "supp": 0.914,
+   "sam": 0.666,
+   "retained_overlap": 0.164,
+   "region_box": [
+    0.1083,
+    0.4474,
+    0.5346,
+    0.5651
+   ],
+   "partial_only": false,
+   "region_area": 0.0502,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, top row 4th from left",
+   "supp": 0.914,
+   "sam": 0.666,
+   "retained_overlap": 0.164,
+   "region_box": [
+    0.1083,
+    0.4474,
+    0.5346,
+    0.5651
+   ],
+   "partial_only": false,
+   "region_area": 0.0502,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a5",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, top row far right",
+   "supp": 0.914,
+   "sam": 0.666,
+   "retained_overlap": 0.164,
+   "region_box": [
+    0.1083,
+    0.4474,
+    0.5346,
+    0.5651
+   ],
+   "partial_only": false,
+   "region_area": 0.0502,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a6",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, bottom row far left",
+   "supp": 0.914,
+   "sam": 0.666,
+   "retained_overlap": 0.164,
+   "region_box": [
+    0.1083,
+    0.4474,
+    0.5346,
+    0.5651
+   ],
+   "partial_only": false,
+   "region_area": 0.0502,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a7",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, bottom row 2nd from left",
+   "supp": 0.914,
+   "sam": 0.666,
+   "retained_overlap": 0.164,
+   "region_box": [
+    0.1083,
+    0.4474,
+    0.5346,
+    0.5651
+   ],
+   "partial_only": false,
+   "region_area": 0.0502,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a8",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, bottom row center",
+   "supp": 0.914,
+   "sam": 0.666,
+   "retained_overlap": 0.164,
+   "region_box": [
+    0.1083,
+    0.4474,
+    0.5346,
+    0.5651
+   ],
+   "partial_only": false,
+   "region_area": 0.0502,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a9",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, bottom row 4th from left",
+   "supp": 0.914,
+   "sam": 0.666,
+   "retained_overlap": 0.164,
+   "region_box": [
+    0.1083,
+    0.4474,
+    0.5346,
+    0.5651
+   ],
+   "partial_only": false,
+   "region_area": 0.0502,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a10",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "grid above sofa, bottom row far right",
+   "supp": 0.914,
+   "sam": 0.666,
+   "retained_overlap": 0.164,
+   "region_box": [
+    0.1083,
+    0.4474,
+    0.5346,
+    0.5651
+   ],
+   "partial_only": false,
+   "region_area": 0.0502,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 88,
+   "id": "a11",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "right edge above console table",
+   "supp": 1.0,
+   "sam": 0.371,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.9515,
+    0.5434,
+    1.0,
+    0.5957
+   ],
+   "partial_only": false,
+   "region_area": 0.0025,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 94,
+   "id": "a1",
+   "size": "small",
+   "kind": "other",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall past opening, blue-orange abstract piece",
+   "supp": 1.0,
+   "sam": 0.839,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.042,
+    0.4169,
+    0.0911,
+    0.6159
+   ],
+   "partial_only": false,
+   "region_area": 0.0098,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 95,
+   "id": "a1",
+   "size": "medium",
+   "kind": "photo",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right wall above leather sofa, horse mane photo",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.6946,
+    0.249,
+    0.9966,
+    0.5246
+   ],
+   "partial_only": false,
+   "region_area": 0.0832,
+   "visible_patch_equiv": 21.0,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 103,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall above slipper chair, dark portrait",
+   "supp": 0.921,
+   "sam": 0.683,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4776,
+    0.2434,
+    0.6877,
+    0.4643
+   ],
+   "partial_only": false,
+   "region_area": 0.0464,
+   "visible_patch_equiv": 0.9,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 112,
+   "id": "a1",
+   "size": "medium",
+   "kind": "poster",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "above sofa far left, large ballet poster",
+   "supp": 0.986,
+   "sam": 0.788,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0889,
+    0.0008,
+    0.3455,
+    0.3477
+   ],
+   "partial_only": false,
+   "region_area": 0.089,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 112,
+   "id": "a2",
+   "size": "small",
+   "kind": "photo",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "above sofa top center, b/w portrait photo",
+   "supp": 1.0,
+   "sam": 0.913,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3746,
+    0.0,
+    0.5161,
+    0.1496
+   ],
+   "partial_only": false,
+   "region_area": 0.0212,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 112,
+   "id": "a3",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "above sofa top right, ornate gold frame with skull image",
+   "supp": 0.908,
+   "sam": 0.692,
+   "retained_overlap": 0.315,
+   "region_box": [
+    0.0819,
+    0.0024,
+    0.7511,
+    0.4221
+   ],
+   "partial_only": false,
+   "region_area": 0.2809,
+   "visible_patch_equiv": 6.6,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 112,
+   "id": "a4",
+   "size": "medium",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "above sofa center, Le Yaouanc exhibition poster",
+   "supp": 0.987,
+   "sam": 0.842,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3597,
+    0.1484,
+    0.5271,
+    0.4129
+   ],
+   "partial_only": false,
+   "region_area": 0.0443,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 112,
+   "id": "a5",
+   "size": "small",
+   "kind": "photo",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "above sofa lower right, b/w photo of woman",
+   "supp": 0.924,
+   "sam": 0.807,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.555,
+    0.2457,
+    0.7253,
+    0.3861
+   ],
+   "partial_only": false,
+   "region_area": 0.0239,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 113,
+   "id": "a1",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back right wall behind console, cellist painting",
+   "supp": 0.941,
+   "sam": 0.639,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7033,
+    0.3905,
+    0.847,
+    0.5853
+   ],
+   "partial_only": false,
+   "region_area": 0.028,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 115,
+   "id": "a1",
+   "size": "medium",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa, left panel of industrial photo diptych",
+   "supp": 0.885,
+   "sam": 0.721,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2844,
+    0.0549,
+    0.4522,
+    0.2499
+   ],
+   "partial_only": false,
+   "region_area": 0.0327,
+   "visible_patch_equiv": 1.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 115,
+   "id": "a2",
+   "size": "medium",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa, right panel of industrial photo diptych",
+   "supp": 0.95,
+   "sam": 0.684,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5474,
+    0.0573,
+    0.742,
+    0.2463
+   ],
+   "partial_only": false,
+   "region_area": 0.0368,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 115,
+   "id": "a3",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall upper, small framed b/w photo",
+   "supp": 0.903,
+   "sam": 0.554,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0334,
+    0.053,
+    0.1028,
+    0.1936
+   ],
+   "partial_only": false,
+   "region_area": 0.0098,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 115,
+   "id": "a4",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall lower, framed print above credenza",
+   "supp": 0.866,
+   "sam": 0.551,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0239,
+    0.2245,
+    0.1107,
+    0.3879
+   ],
+   "partial_only": false,
+   "region_area": 0.0142,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 117,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall left of sideboard, framed sketch",
+   "supp": 0.984,
+   "sam": 0.794,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2114,
+    0.3054,
+    0.2957,
+    0.4515
+   ],
+   "partial_only": false,
+   "region_area": 0.0123,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 117,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall above sideboard, colorful abstract",
+   "supp": 0.98,
+   "sam": 0.824,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4022,
+    0.2263,
+    0.5405,
+    0.4497
+   ],
+   "partial_only": false,
+   "region_area": 0.0309,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 120,
+   "id": "a1",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall left pair, dark portrait print",
+   "supp": 0.573,
+   "sam": 0.493,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2001,
+    0.1416,
+    0.249,
+    0.2473
+   ],
+   "partial_only": false,
+   "region_area": 0.0052,
+   "visible_patch_equiv": 0.5,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 120,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall left pair, pink portrait print",
+   "supp": 0.72,
+   "sam": 0.644,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2642,
+    0.1421,
+    0.3332,
+    0.2489
+   ],
+   "partial_only": false,
+   "region_area": 0.0074,
+   "visible_patch_equiv": 0.5,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 120,
+   "id": "a3",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sideboard center, botanical still life",
+   "supp": 0.961,
+   "sam": 0.861,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3673,
+    0.0661,
+    0.6153,
+    0.3722
+   ],
+   "partial_only": false,
+   "region_area": 0.0759,
+   "visible_patch_equiv": 0.7,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 120,
+   "id": "a4",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall right of center, white-orange abstract",
+   "supp": 0.983,
+   "sam": 0.791,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6472,
+    0.0719,
+    0.7875,
+    0.3683
+   ],
+   "partial_only": false,
+   "region_area": 0.0416,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 126,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall centered above bench, beige minimal work",
+   "supp": 0.988,
+   "sam": 0.806,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3522,
+    0.2926,
+    0.7221,
+    0.541
+   ],
+   "partial_only": false,
+   "region_area": 0.0919,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 130,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above low bookcase, tall dark abstract",
+   "supp": 0.899,
+   "sam": 0.826,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3746,
+    0.0268,
+    0.6471,
+    0.491
+   ],
+   "partial_only": false,
+   "region_area": 0.1265,
+   "visible_patch_equiv": 3.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 130,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "upper right, small print with dark blob",
+   "supp": 1.0,
+   "sam": 0.991,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7241,
+    0.0558,
+    0.8676,
+    0.1914
+   ],
+   "partial_only": false,
+   "region_area": 0.0195,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 130,
+   "id": "a3",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right of tall piece, black-blue-beige abstract canvas",
+   "supp": 1.0,
+   "sam": 0.871,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6824,
+    0.2318,
+    0.9185,
+    0.5172
+   ],
+   "partial_only": false,
+   "region_area": 0.0674,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 131,
+   "id": "a1",
+   "size": "small",
+   "kind": "photo",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa far left, child portrait photo",
+   "supp": 0.586,
+   "sam": 0.528,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0002,
+    0.2349,
+    0.1349,
+    0.5137
+   ],
+   "partial_only": false,
+   "region_area": 0.0376,
+   "visible_patch_equiv": 4.0,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 131,
+   "id": "a2",
+   "size": "medium",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa center, child portrait photo",
+   "supp": 0.942,
+   "sam": 0.763,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1491,
+    0.2683,
+    0.3392,
+    0.5077
+   ],
+   "partial_only": false,
+   "region_area": 0.0455,
+   "visible_patch_equiv": 0.7,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 131,
+   "id": "a3",
+   "size": "small",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa right, child portrait photo",
+   "supp": 0.946,
+   "sam": 0.462,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3469,
+    0.3019,
+    0.4797,
+    0.4985
+   ],
+   "partial_only": false,
+   "region_area": 0.0261,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 131,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "distant",
+    "through_doorway"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "far room back wall past opening, dark framed piece",
+   "supp": 0.998,
+   "sam": 0.593,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7023,
+    0.3748,
+    0.8006,
+    0.4743
+   ],
+   "partial_only": false,
+   "region_area": 0.0098,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 139,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall, huge orange-black abstract",
+   "supp": 0.988,
+   "sam": 0.887,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0,
+    0.132,
+    0.25,
+    0.5575
+   ],
+   "partial_only": false,
+   "region_area": 0.1064,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 139,
+   "id": "a2",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "center wall above bench, orange-red-navy abstract",
+   "supp": 0.997,
+   "sam": 0.948,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3756,
+    0.2196,
+    0.5855,
+    0.4504
+   ],
+   "partial_only": false,
+   "region_area": 0.0484,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 140,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall above dining table, abstract painting",
+   "supp": 0.884,
+   "sam": 0.89,
+   "retained_overlap": 0.899,
+   "region_box": [
+    0.3453,
+    0.3271,
+    0.6611,
+    0.6682
+   ],
+   "partial_only": false,
+   "region_area": 0.1077,
+   "visible_patch_equiv": 3.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 146,
+   "id": "a1",
+   "size": "large",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above shelf-radiator wall, green Craft painting",
+   "supp": 0.212,
+   "sam": 0.137,
+   "retained_overlap": 0.427,
+   "region_box": [
+    0.1353,
+    0.1179,
+    0.6345,
+    0.4457
+   ],
+   "partial_only": false,
+   "region_area": 0.1636,
+   "visible_patch_equiv": 32.5,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 146,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right of green canvas, upper small mosaic piece",
+   "supp": 1.0,
+   "sam": 0.415,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7548,
+    0.2948,
+    0.8283,
+    0.3546
+   ],
+   "partial_only": false,
+   "region_area": 0.0044,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 146,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right of green canvas, lower small mosaic piece",
+   "supp": 0.83,
+   "sam": 0.402,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7597,
+    0.3587,
+    0.8305,
+    0.4149
+   ],
+   "partial_only": false,
+   "region_area": 0.004,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 146,
+   "id": "a4",
+   "size": "medium",
+   "kind": "other",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "far right behind sofa, tall dark scratched panel",
+   "supp": 0.077,
+   "sam": 0.033,
+   "retained_overlap": 0.044,
+   "region_box": [
+    0.8208,
+    0.0413,
+    0.9953,
+    0.4909
+   ],
+   "partial_only": false,
+   "region_area": 0.0785,
+   "visible_patch_equiv": 18.2,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 147,
+   "id": "a1",
+   "size": "medium",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above headboard with picture light, tennis photo",
+   "supp": 0.579,
+   "sam": 0.33,
+   "retained_overlap": 0.995,
+   "region_box": [
+    0.279,
+    0.1518,
+    0.6887,
+    0.3784
+   ],
+   "partial_only": false,
+   "region_area": 0.0928,
+   "visible_patch_equiv": 9.9,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 151,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa center, large silhouette abstract",
+   "supp": 0.965,
+   "sam": 0.82,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.415,
+    0.1609,
+    0.8025,
+    0.5152
+   ],
+   "partial_only": false,
+   "region_area": 0.1373,
+   "visible_patch_equiv": 1.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 151,
+   "id": "a2",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall behind sofa arm, architectural abstract",
+   "supp": 0.816,
+   "sam": 0.564,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0626,
+    0.291,
+    0.3546,
+    0.5824
+   ],
+   "partial_only": false,
+   "region_area": 0.0851,
+   "visible_patch_equiv": 3.9,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 151,
+   "id": "a3",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right edge above sculpture, dark framed piece",
+   "supp": 0.931,
+   "sam": 0.772,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8682,
+    0.252,
+    0.9988,
+    0.4133
+   ],
+   "partial_only": false,
+   "region_area": 0.0211,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 155,
+   "id": "a1",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "adobe wall above sofa, textured landscape canvas",
+   "supp": 0.95,
+   "sam": 0.878,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3137,
+    0.2979,
+    0.7521,
+    0.55
+   ],
+   "partial_only": false,
+   "region_area": 0.1105,
+   "visible_patch_equiv": 1.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 158,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa left, 'Flower Market Lima' poster",
+   "supp": 0.938,
+   "sam": 0.707,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0807,
+    0.1128,
+    0.2767,
+    0.3798
+   ],
+   "partial_only": false,
+   "region_area": 0.0523,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 158,
+   "id": "a2",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa right, 'Fruit Market Mumbai' poster",
+   "supp": 0.932,
+   "sam": 0.694,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3104,
+    0.1668,
+    0.4572,
+    0.3857
+   ],
+   "partial_only": false,
+   "region_area": 0.0321,
+   "visible_patch_equiv": 0.6,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 158,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "atop shelf unit right of sofa, behind plant",
+   "supp": 1.0,
+   "sam": 0.433,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6311,
+    0.3686,
+    0.6932,
+    0.4402
+   ],
+   "partial_only": false,
+   "region_area": 0.0044,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 160,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left edge above fireplace mantel, botanical print",
+   "supp": 0.676,
+   "sam": 0.694,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0014,
+    0.2443,
+    0.1004,
+    0.4091
+   ],
+   "partial_only": false,
+   "region_area": 0.0163,
+   "visible_patch_equiv": 1.3,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 160,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "upper mid left wall, botanical print",
+   "supp": 0.747,
+   "sam": 0.454,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.34,
+    0.2961,
+    0.4114,
+    0.374
+   ],
+   "partial_only": false,
+   "region_area": 0.0056,
+   "visible_patch_equiv": 0.3,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 160,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall below-left of a2, botanical print",
+   "supp": 1.0,
+   "sam": 0.704,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.24,
+    0.3382,
+    0.3196,
+    0.417
+   ],
+   "partial_only": false,
+   "region_area": 0.0063,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 160,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall below-right of a2, smallest botanical",
+   "supp": 0.952,
+   "sam": 0.606,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3443,
+    0.3879,
+    0.3919,
+    0.4364
+   ],
+   "partial_only": false,
+   "region_area": 0.0023,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 163,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "top-left of bed wall, BW abstract",
+   "supp": 0.869,
+   "sam": 0.575,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1789,
+    0.179,
+    0.3054,
+    0.2668
+   ],
+   "partial_only": false,
+   "region_area": 0.0111,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 163,
+   "id": "a2",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "top-center above bed, dark portrait of woman",
+   "supp": 0.977,
+   "sam": 0.535,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3827,
+    0.1862,
+    0.6251,
+    0.3704
+   ],
+   "partial_only": false,
+   "region_area": 0.0447,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 163,
+   "id": "a3",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "top-right above bed, orange/red abstract",
+   "supp": 0.95,
+   "sam": 0.848,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6499,
+    0.2319,
+    0.8996,
+    0.4358
+   ],
+   "partial_only": false,
+   "region_area": 0.0509,
+   "visible_patch_equiv": 0.6,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 163,
+   "id": "a4",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "mid-left above headboard, pastel abstract",
+   "supp": 0.979,
+   "sam": 0.836,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1339,
+    0.2891,
+    0.3338,
+    0.4482
+   ],
+   "partial_only": false,
+   "region_area": 0.0318,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 163,
+   "id": "a5",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "center above headboard below portrait, figures with orange",
+   "supp": 0.923,
+   "sam": 0.72,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3933,
+    0.3861,
+    0.6341,
+    0.4975
+   ],
+   "partial_only": false,
+   "region_area": 0.0268,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 163,
+   "id": "a6",
+   "size": "tiny",
+   "kind": "photo",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "lower-left of cluster, small framed photo",
+   "supp": 1.0,
+   "sam": 0.469,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1816,
+    0.4648,
+    0.2601,
+    0.4984
+   ],
+   "partial_only": false,
+   "region_area": 0.0026,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 163,
+   "id": "a7",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "lower-left of cluster right of a6, small white print",
+   "supp": 1.0,
+   "sam": 0.427,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2849,
+    0.4551,
+    0.3651,
+    0.4962
+   ],
+   "partial_only": false,
+   "region_area": 0.0033,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 163,
+   "id": "a8",
+   "size": "tiny",
+   "kind": "photo",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "lower-right of cluster near lamp, small framed photo",
+   "supp": 1.0,
+   "sam": 0.483,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6676,
+    0.4565,
+    0.7326,
+    0.4991
+   ],
+   "partial_only": false,
+   "region_area": 0.0028,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 181,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall above console, large pale minimal canvas",
+   "supp": 0.961,
+   "sam": 0.852,
+   "retained_overlap": 0.997,
+   "region_box": [
+    0.0022,
+    0.2819,
+    0.2695,
+    0.5798
+   ],
+   "partial_only": false,
+   "region_area": 0.0796,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 184,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "above toilet, botanical sketch in dark red frame",
+   "supp": 0.804,
+   "sam": 0.595,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5596,
+    0.1351,
+    0.744,
+    0.3318
+   ],
+   "partial_only": false,
+   "region_area": 0.0363,
+   "visible_patch_equiv": 1.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 188,
+   "id": "a1",
+   "size": "medium",
+   "kind": "other",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "back wall above fireplace, huge framed palm-tree scenic panel",
+   "supp": 0.295,
+   "sam": 0.214,
+   "retained_overlap": 0.179,
+   "region_box": [
+    0.2677,
+    0.2627,
+    0.6325,
+    0.5636
+   ],
+   "partial_only": false,
+   "region_area": 0.1098,
+   "visible_patch_equiv": 19.1,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 188,
+   "id": "a2",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "on mantel center, pink/brown abstract leaning on panel",
+   "supp": 0.295,
+   "sam": 0.214,
+   "retained_overlap": 0.179,
+   "region_box": [
+    0.2677,
+    0.2627,
+    0.6325,
+    0.5636
+   ],
+   "partial_only": false,
+   "region_area": 0.1098,
+   "visible_patch_equiv": 19.1,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 188,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "on mantel right of a2, dark framed piece leaning",
+   "supp": 0.295,
+   "sam": 0.214,
+   "retained_overlap": 0.179,
+   "region_box": [
+    0.2677,
+    0.2627,
+    0.6325,
+    0.5636
+   ],
+   "partial_only": false,
+   "region_area": 0.1098,
+   "visible_patch_equiv": 19.1,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 190,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right wall panel right of arched windows, abstract swirl painting",
+   "supp": 1.0,
+   "sam": 0.813,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7635,
+    0.35,
+    0.9041,
+    0.5222
+   ],
+   "partial_only": false,
+   "region_area": 0.0242,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 204,
+   "id": "a1",
+   "size": "large",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall above side table, pink/red abstract",
+   "supp": 0.941,
+   "sam": 0.806,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1842,
+    0.0345,
+    0.4816,
+    0.5198
+   ],
+   "partial_only": false,
+   "region_area": 0.1443,
+   "visible_patch_equiv": 2.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 204,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "below a1 behind side table, magpies painting oak frame",
+   "supp": 0.771,
+   "sam": 0.653,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1685,
+    0.5512,
+    0.3563,
+    0.7446
+   ],
+   "partial_only": false,
+   "region_area": 0.0363,
+   "visible_patch_equiv": 2.1,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 204,
+   "id": "a3",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above bed right side, pale abstract canvas",
+   "supp": 0.852,
+   "sam": 0.703,
+   "retained_overlap": 0.986,
+   "region_box": [
+    0.694,
+    0.0083,
+    0.9957,
+    0.4667
+   ],
+   "partial_only": false,
+   "region_area": 0.1383,
+   "visible_patch_equiv": 5.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 204,
+   "id": "a4",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "on side table behind soft sculpture, thin-framed picture",
+   "supp": 0.814,
+   "sam": 0.359,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4328,
+    0.64,
+    0.5606,
+    0.741
+   ],
+   "partial_only": false,
+   "region_area": 0.0129,
+   "visible_patch_equiv": 0.6,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 206,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right of rattan headboard above stool, pink worm print",
+   "supp": 0.978,
+   "sam": 0.769,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5907,
+    0.4083,
+    0.9362,
+    0.6034
+   ],
+   "partial_only": false,
+   "region_area": 0.0674,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 207,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "center-right wall between beds above chair, framed igloo illustration",
+   "supp": 0.97,
+   "sam": 0.726,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5542,
+    0.2134,
+    0.6879,
+    0.404
+   ],
+   "partial_only": false,
+   "region_area": 0.0255,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 207,
+   "id": "a2",
+   "size": "small",
+   "kind": "poster",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right edge above right bed, unframed fox print",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.884,
+    0.519,
+    0.9323,
+    0.714
+   ],
+   "partial_only": false,
+   "region_area": 0.0094,
+   "visible_patch_equiv": 2.4,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": false
+  },
+  {
+   "idx": 208,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right white wall beside bed nook, ochre figures painting",
+   "supp": 0.996,
+   "sam": 0.861,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7295,
+    0.0,
+    1.0,
+    0.511
+   ],
+   "partial_only": false,
+   "region_area": 0.1382,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 212,
+   "id": "a1",
+   "size": "large",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "top-left above bed, yellow bird/lizard painting",
+   "supp": 1.0,
+   "sam": 0.903,
+   "retained_overlap": 0.999,
+   "region_box": [
+    0.0044,
+    0.0029,
+    0.3333,
+    0.4302
+   ],
+   "partial_only": false,
+   "region_area": 0.1405,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 215,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above daybed left, stone drawing in oak frame",
+   "supp": 0.995,
+   "sam": 0.843,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4596,
+    0.2828,
+    0.6485,
+    0.5045
+   ],
+   "partial_only": false,
+   "region_area": 0.0419,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 215,
+   "id": "a2",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above daybed right, taller stone drawing in oak frame",
+   "supp": 0.951,
+   "sam": 0.8,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7419,
+    0.2654,
+    0.9932,
+    0.5174
+   ],
+   "partial_only": false,
+   "region_area": 0.0633,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 219,
+   "id": "a1",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right wall above grey sofa, purple/orange moth canvas",
+   "supp": 0.86,
+   "sam": 0.605,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.834,
+    0.153,
+    0.9046,
+    0.5404
+   ],
+   "partial_only": false,
+   "region_area": 0.0274,
+   "visible_patch_equiv": 1.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 224,
+   "id": "a1",
+   "size": "large",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "center wall above dining table, two birds on blue",
+   "supp": 0.991,
+   "sam": 0.853,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2325,
+    0.1841,
+    0.6689,
+    0.5168
+   ],
+   "partial_only": false,
+   "region_area": 0.1452,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 228,
+   "id": "a1",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "corner wall between windows above Wassily chair, orange figures",
+   "supp": 0.371,
+   "sam": 0.268,
+   "retained_overlap": 0.744,
+   "region_box": [
+    0.3087,
+    0.1166,
+    0.6557,
+    0.488
+   ],
+   "partial_only": false,
+   "region_area": 0.1289,
+   "visible_patch_equiv": 20.4,
+   "reason": "patch_rule_gap",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 230,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "wall left of center above console, Palazuelo red poster",
+   "supp": 0.945,
+   "sam": 0.774,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3134,
+    0.2356,
+    0.4166,
+    0.4987
+   ],
+   "partial_only": false,
+   "region_area": 0.0272,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 230,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "top center of wall cluster, gilt-framed abstract",
+   "supp": 1.0,
+   "sam": 0.805,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4295,
+    0.2196,
+    0.4916,
+    0.3485
+   ],
+   "partial_only": false,
+   "region_area": 0.008,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 230,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "below a2, grey still-life print",
+   "supp": 1.0,
+   "sam": 0.756,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4446,
+    0.3511,
+    0.5024,
+    0.4479
+   ],
+   "partial_only": false,
+   "region_area": 0.0056,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 230,
+   "id": "a4",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right of cluster, houses painting wide grey frame",
+   "supp": 1.0,
+   "sam": 0.839,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5386,
+    0.2067,
+    0.7025,
+    0.486
+   ],
+   "partial_only": false,
+   "region_area": 0.0458,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 230,
+   "id": "a5",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "on console left-center, landscape painting propped",
+   "supp": 0.864,
+   "sam": 0.585,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3611,
+    0.5495,
+    0.4501,
+    0.6669
+   ],
+   "partial_only": false,
+   "region_area": 0.0104,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 230,
+   "id": "a6",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "on console right of vase, house-photo card propped",
+   "supp": 0.942,
+   "sam": 0.426,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5817,
+    0.5855,
+    0.7109,
+    0.6717
+   ],
+   "partial_only": false,
+   "region_area": 0.0111,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 230,
+   "id": "a7",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "on console behind succulent pot, pale print propped",
+   "supp": 0.942,
+   "sam": 0.426,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5817,
+    0.5855,
+    0.7109,
+    0.6717
+   ],
+   "partial_only": false,
+   "region_area": 0.0111,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a1",
+   "size": "small",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery top row far left, Bauhaus poster beside window",
+   "supp": 0.858,
+   "sam": 0.596,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1086,
+    0.2247,
+    0.1622,
+    0.4033
+   ],
+   "partial_only": false,
+   "region_area": 0.0096,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a2",
+   "size": "small",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery top row 2nd, black/white abstract shapes poster",
+   "supp": 1.0,
+   "sam": 0.575,
+   "retained_overlap": 0.995,
+   "region_box": [
+    0.1677,
+    0.2515,
+    0.2097,
+    0.4077
+   ],
+   "partial_only": false,
+   "region_area": 0.0066,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a3",
+   "size": "small",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery top row 3rd, red Rothko Chillida poster",
+   "supp": 1.0,
+   "sam": 0.756,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2333,
+    0.2708,
+    0.2913,
+    0.4085
+   ],
+   "partial_only": false,
+   "region_area": 0.008,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a4",
+   "size": "small",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery top row 4th, yellow beta poster",
+   "supp": 1.0,
+   "sam": 0.622,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2993,
+    0.273,
+    0.3572,
+    0.4079
+   ],
+   "partial_only": false,
+   "region_area": 0.0078,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a5",
+   "size": "small",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery top row far right, orange abstract poster",
+   "supp": 1.0,
+   "sam": 0.708,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3674,
+    0.2745,
+    0.4222,
+    0.4096
+   ],
+   "partial_only": false,
+   "region_area": 0.0074,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a6",
+   "size": "small",
+   "kind": "poster",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery bottom row far left, orange poster behind palm",
+   "supp": 0.532,
+   "sam": 0.47,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1087,
+    0.4145,
+    0.1635,
+    0.5753
+   ],
+   "partial_only": false,
+   "region_area": 0.0088,
+   "visible_patch_equiv": 1.0,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a7",
+   "size": "small",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery bottom row 2nd, Stay Focused Make It Happen poster",
+   "supp": 0.591,
+   "sam": 0.441,
+   "retained_overlap": 0.973,
+   "region_box": [
+    0.1677,
+    0.4179,
+    0.2102,
+    0.5569
+   ],
+   "partial_only": false,
+   "region_area": 0.0059,
+   "visible_patch_equiv": 0.6,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a8",
+   "size": "small",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery bottom row 3rd, yellow poster with black birds",
+   "supp": 0.972,
+   "sam": 0.775,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2343,
+    0.4214,
+    0.2902,
+    0.5566
+   ],
+   "partial_only": false,
+   "region_area": 0.0076,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a9",
+   "size": "small",
+   "kind": "poster",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery bottom row 4th, red/pink poster behind fern",
+   "supp": 1.0,
+   "sam": 0.615,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3004,
+    0.4234,
+    0.3574,
+    0.5593
+   ],
+   "partial_only": false,
+   "region_area": 0.0077,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a10",
+   "size": "small",
+   "kind": "poster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "gallery bottom row far right, white poster with black lines",
+   "supp": 1.0,
+   "sam": 0.763,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3696,
+    0.4246,
+    0.4246,
+    0.5584
+   ],
+   "partial_only": false,
+   "region_area": 0.0074,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 233,
+   "id": "a11",
+   "size": "small",
+   "kind": "photo",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "above fireplace, center chimney breast, BW tree-avenue photo",
+   "supp": 0.917,
+   "sam": 0.803,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4855,
+    0.3018,
+    0.5706,
+    0.5179
+   ],
+   "partial_only": false,
+   "region_area": 0.0184,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 234,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall, framed abstract green/pink print",
+   "supp": 0.862,
+   "sam": 0.605,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0109,
+    0.0952,
+    0.128,
+    0.3678
+   ],
+   "partial_only": false,
+   "region_area": 0.0319,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 234,
+   "id": "a2",
+   "size": "small",
+   "kind": "tapestry",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left of chimney breast, cream macrame/woven hanging",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.2234,
+    0.2261,
+    0.2974,
+    0.4087
+   ],
+   "partial_only": false,
+   "region_area": 0.0135,
+   "visible_patch_equiv": 3.3,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": false
+  },
+  {
+   "idx": 234,
+   "id": "a3",
+   "size": "small",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above mantel, framed aerial pink-lake photo",
+   "supp": 1.0,
+   "sam": 0.802,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3823,
+    0.1591,
+    0.571,
+    0.372
+   ],
+   "partial_only": false,
+   "region_area": 0.0402,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 234,
+   "id": "a4",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right wall left of window, blue print with white figures",
+   "supp": 0.781,
+   "sam": 0.613,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8179,
+    0.1078,
+    0.9049,
+    0.4045
+   ],
+   "partial_only": false,
+   "region_area": 0.0258,
+   "visible_patch_equiv": 1.4,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 235,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "on white brick wall above hearth bench, right of window, pastel abstra",
+   "supp": 0.166,
+   "sam": 0.097,
+   "retained_overlap": 0.276,
+   "region_box": [
+    0.4453,
+    0.1252,
+    0.7544,
+    0.5118
+   ],
+   "partial_only": false,
+   "region_area": 0.1195,
+   "visible_patch_equiv": 25.1,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 242,
+   "id": "a1",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall left of center, above chairs, BW faces line-art canvas",
+   "supp": 0.923,
+   "sam": 0.731,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.254,
+    0.3025,
+    0.383,
+    0.5241
+   ],
+   "partial_only": false,
+   "region_area": 0.0286,
+   "visible_patch_equiv": 0.6,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 242,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall center above table, framed butterfly print",
+   "supp": 0.955,
+   "sam": 0.784,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4246,
+    0.246,
+    0.5473,
+    0.5558
+   ],
+   "partial_only": false,
+   "region_area": 0.038,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 242,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "other",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall right of butterfly, black palette-shaped wall piece",
+   "supp": 0.518,
+   "sam": 0.366,
+   "retained_overlap": 0.255,
+   "region_box": [
+    0.2423,
+    0.2283,
+    0.8744,
+    0.5632
+   ],
+   "partial_only": false,
+   "region_area": 0.2117,
+   "visible_patch_equiv": 25.7,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 242,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "other",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall below a3, blue/white palette-shaped wall piece",
+   "supp": 0.518,
+   "sam": 0.366,
+   "retained_overlap": 0.255,
+   "region_box": [
+    0.2423,
+    0.2283,
+    0.8744,
+    0.5632
+   ],
+   "partial_only": false,
+   "region_area": 0.2117,
+   "visible_patch_equiv": 25.7,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 242,
+   "id": "a5",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right wall right of door, angel/winged figure painting in carved frame",
+   "supp": 0.943,
+   "sam": 0.629,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7783,
+    0.2835,
+    0.8619,
+    0.4616
+   ],
+   "partial_only": false,
+   "region_area": 0.0149,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 242,
+   "id": "a6",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "far right edge, print with figures leaning by gold mirror",
+   "supp": 0.622,
+   "sam": 0.49,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.894,
+    0.6529,
+    0.9368,
+    0.7532
+   ],
+   "partial_only": false,
+   "region_area": 0.0043,
+   "visible_patch_equiv": 0.4,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 254,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above yellow sofa, three seated figures painting, timber float frame",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.4121,
+    0.1688,
+    0.8423,
+    0.4228
+   ],
+   "partial_only": false,
+   "region_area": 0.1093,
+   "visible_patch_equiv": 27.5,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 254,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "through_doorway",
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "hallway wall seen through left doorway, framed aerial beach print",
+   "supp": 1.0,
+   "sam": 0.885,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0795,
+    0.2648,
+    0.1796,
+    0.5144
+   ],
+   "partial_only": false,
+   "region_area": 0.025,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 258,
+   "id": "a1",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above sofa, centered on back wall, white crumpled-textile relief canva",
+   "supp": 0.966,
+   "sam": 0.881,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4877,
+    0.1959,
+    0.9807,
+    0.4985
+   ],
+   "partial_only": false,
+   "region_area": 0.1492,
+   "visible_patch_equiv": 1.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 264,
+   "id": "a1",
+   "size": "small",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right panel, picture ledge above bed, wood-framed BW mountain photo",
+   "supp": 0.803,
+   "sam": 0.585,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8605,
+    0.271,
+    0.9298,
+    0.5329
+   ],
+   "partial_only": false,
+   "region_area": 0.0181,
+   "visible_patch_equiv": 0.9,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 264,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right panel, picture ledge right of a1, small white-framed blue print",
+   "supp": 0.947,
+   "sam": 0.533,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.9342,
+    0.3178,
+    0.9805,
+    0.4945
+   ],
+   "partial_only": false,
+   "region_area": 0.0082,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 265,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "above bed left, wood-framed sepia street-scene drawing",
+   "supp": 0.932,
+   "sam": 0.706,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2208,
+    0.3828,
+    0.4698,
+    0.5049
+   ],
+   "partial_only": false,
+   "region_area": 0.0304,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 265,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "above bedside table, below-right of a1, small blue interior painting",
+   "supp": 1.0,
+   "sam": 0.679,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.437,
+    0.5636,
+    0.5529,
+    0.6972
+   ],
+   "partial_only": false,
+   "region_area": 0.0155,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 274,
+   "id": "a1",
+   "size": "medium",
+   "kind": "poster",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "brick wall left of bed, large framed Mean Streets movie poster",
+   "supp": 1.0,
+   "sam": 0.837,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3634,
+    0.2892,
+    0.6234,
+    0.5391
+   ],
+   "partial_only": false,
+   "region_area": 0.065,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 274,
+   "id": "a2",
+   "size": "small",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "brick wall above bed head, wood-framed tree/garden photo",
+   "supp": 1.0,
+   "sam": 0.785,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7162,
+    0.3647,
+    0.9284,
+    0.5202
+   ],
+   "partial_only": false,
+   "region_area": 0.033,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 276,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "above bed, timber-framed cream/peach swirl print",
+   "supp": 1.0,
+   "sam": 0.971,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5366,
+    0.1981,
+    0.7481,
+    0.4136
+   ],
+   "partial_only": false,
+   "region_area": 0.0456,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 278,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall above sofa, blue-framed green/blue abstract print",
+   "supp": 0.914,
+   "sam": 0.71,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0002,
+    0.2435,
+    0.0993,
+    0.4833
+   ],
+   "partial_only": false,
+   "region_area": 0.0238,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 295,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "above blue sofa on diagonal-boarded wall, landscape painting in dark o",
+   "supp": 0.984,
+   "sam": 0.87,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4801,
+    0.4042,
+    0.6795,
+    0.5602
+   ],
+   "partial_only": false,
+   "region_area": 0.0311,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 304,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above bed, right wall, green reclining-nude painting",
+   "supp": 0.873,
+   "sam": 0.8,
+   "retained_overlap": 0.994,
+   "region_box": [
+    0.6659,
+    0.2146,
+    0.996,
+    0.6167
+   ],
+   "partial_only": false,
+   "region_area": 0.1327,
+   "visible_patch_equiv": 4.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 308,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above fireplace mantel, gold-framed ink figure drawing",
+   "supp": 0.871,
+   "sam": 0.749,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1091,
+    0.1239,
+    0.3046,
+    0.4569
+   ],
+   "partial_only": false,
+   "region_area": 0.0651,
+   "visible_patch_equiv": 2.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a1",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "upper left wall above bed, white mixed-media panel with orange figure ",
+   "supp": 0.849,
+   "sam": 0.745,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0691,
+    0.0672,
+    0.3795,
+    0.3408
+   ],
+   "partial_only": false,
+   "region_area": 0.0849,
+   "visible_patch_equiv": 3.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a2",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "behind bed head, wide framed ochre abstract on map-like ground",
+   "supp": 0.925,
+   "sam": 0.501,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0,
+    0.3445,
+    0.4102,
+    0.5201
+   ],
+   "partial_only": false,
+   "region_area": 0.072,
+   "visible_patch_equiv": 1.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a3",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right of window, tall orange pastel face portrait panel",
+   "supp": 0.931,
+   "sam": 0.778,
+   "retained_overlap": 0.912,
+   "region_box": [
+    0.5895,
+    0.0405,
+    0.8233,
+    0.4444
+   ],
+   "partial_only": false,
+   "region_area": 0.0944,
+   "visible_patch_equiv": 1.6,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a4",
+   "size": "small",
+   "kind": "photo",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "on wardrobe face upper right, round BW photo portrait",
+   "supp": 1.0,
+   "sam": 0.929,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8072,
+    0.1105,
+    0.9785,
+    0.2696
+   ],
+   "partial_only": false,
+   "region_area": 0.0273,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a5",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "on wardrobe face below a4, ochre painted portrait board",
+   "supp": 1.0,
+   "sam": 0.968,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8211,
+    0.2711,
+    0.9728,
+    0.4513
+   ],
+   "partial_only": false,
+   "region_area": 0.0273,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a6",
+   "size": "medium",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "center foreground, canvas back leaning against armchair",
+   "supp": 0.913,
+   "sam": 0.697,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6726,
+    0.6038,
+    0.7784,
+    0.9394
+   ],
+   "partial_only": true,
+   "region_area": 0.0355,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": true,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a7",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right, green/yellow pastel painting leaning at desk",
+   "supp": 0.795,
+   "sam": 0.6,
+   "retained_overlap": 0.946,
+   "region_box": [
+    0.7505,
+    0.5077,
+    1.0,
+    0.9665
+   ],
+   "partial_only": false,
+   "region_area": 0.1145,
+   "visible_patch_equiv": 5.9,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a8",
+   "size": "medium",
+   "kind": "leaning",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "bottom right corner, pine-framed painting with red figure leaning",
+   "supp": 0.597,
+   "sam": 0.471,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8616,
+    0.6443,
+    1.0,
+    1.0
+   ],
+   "partial_only": false,
+   "region_area": 0.0492,
+   "visible_patch_equiv": 5.0,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "a9",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right of armchair, wood-framed work leaning, edge-on",
+   "supp": 0.913,
+   "sam": 0.697,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6726,
+    0.6038,
+    0.7784,
+    0.9394
+   ],
+   "partial_only": false,
+   "region_area": 0.0355,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 309,
+   "id": "cluster1",
+   "size": "medium",
+   "kind": "cluster",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "bottom-left foreground, stack of leaning framed canvases",
+   "supp": null,
+   "reason": "cluster_undercovered",
+   "visible_patch_equiv": null,
+   "leak_strict": true,
+   "leak_loose": true,
+   "frac_covered": 0,
+   "leak_material": true
+  },
+  {
+   "idx": 312,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "on red velvet hanging above headboard, gold-framed very dark portrait",
+   "supp": 0.901,
+   "sam": 0.759,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0094,
+    0.2131,
+    0.3254,
+    0.4976
+   ],
+   "partial_only": false,
+   "region_area": 0.0899,
+   "visible_patch_equiv": 2.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 312,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "far right edge beside corner cupboard, gilt frame sliver",
+   "supp": 0.0,
+   "sam": 0.101,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.9892,
+    0.3085,
+    1.0,
+    0.4826
+   ],
+   "partial_only": false,
+   "region_area": 0.0019,
+   "visible_patch_equiv": 0.5,
+   "reason": "sam_undersegmented",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a1",
+   "size": "medium",
+   "kind": "other",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "top of back wall, long folk-art board of repeated heads",
+   "supp": 0.801,
+   "sam": 0.566,
+   "retained_overlap": 0.129,
+   "region_box": [
+    0.0079,
+    0.0784,
+    0.8629,
+    0.5147
+   ],
+   "partial_only": false,
+   "region_area": 0.373,
+   "visible_patch_equiv": 18.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "top left corner, white-framed jar drawing",
+   "supp": 0.801,
+   "sam": 0.566,
+   "retained_overlap": 0.129,
+   "region_box": [
+    0.0079,
+    0.0784,
+    0.8629,
+    0.5147
+   ],
+   "partial_only": false,
+   "region_area": 0.373,
+   "visible_patch_equiv": 18.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "left edge below a2, red-framed BW drawing",
+   "supp": 0.801,
+   "sam": 0.566,
+   "retained_overlap": 0.129,
+   "region_box": [
+    0.0079,
+    0.0784,
+    0.8629,
+    0.5147
+   ],
+   "partial_only": false,
+   "region_area": 0.373,
+   "visible_patch_equiv": 18.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "photo",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall upper left, framed BW three-face photo strip",
+   "supp": 0.937,
+   "sam": 0.574,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.08,
+    0.1383,
+    0.2587,
+    0.1867
+   ],
+   "partial_only": false,
+   "region_area": 0.0086,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a5",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall left, folk portrait of two figures on blue, maroon frame",
+   "supp": 1.0,
+   "sam": 0.846,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0808,
+    0.1929,
+    0.2625,
+    0.3496
+   ],
+   "partial_only": false,
+   "region_area": 0.0285,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a6",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall center, portrait of woman in red glasses with dog",
+   "supp": 0.917,
+   "sam": 0.75,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2789,
+    0.1475,
+    0.4346,
+    0.2725
+   ],
+   "partial_only": false,
+   "region_area": 0.0195,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a7",
+   "size": "small",
+   "kind": "photo",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall center below a6, wood-framed street/bus photo",
+   "supp": 0.801,
+   "sam": 0.566,
+   "retained_overlap": 0.129,
+   "region_box": [
+    0.0079,
+    0.0784,
+    0.8629,
+    0.5147
+   ],
+   "partial_only": false,
+   "region_area": 0.373,
+   "visible_patch_equiv": 18.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a8",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "back wall right of mask, three Hasidic men drawing, red mat",
+   "supp": 0.975,
+   "sam": 0.767,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5324,
+    0.1671,
+    0.7397,
+    0.3344
+   ],
+   "partial_only": false,
+   "region_area": 0.0347,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a9",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right end of back wall top, small white-framed figure print",
+   "supp": 0.801,
+   "sam": 0.566,
+   "retained_overlap": 0.129,
+   "region_box": [
+    0.0079,
+    0.0784,
+    0.8629,
+    0.5147
+   ],
+   "partial_only": false,
+   "region_area": 0.373,
+   "visible_patch_equiv": 18.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a10",
+   "size": "tiny",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right end of back wall, small yellow-edged figure painting",
+   "supp": 0.845,
+   "sam": 0.515,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.797,
+    0.2537,
+    0.8567,
+    0.331
+   ],
+   "partial_only": false,
+   "region_area": 0.0046,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a11",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right end of back wall below a10, framed plaque with portrait and text",
+   "supp": 0.801,
+   "sam": 0.566,
+   "retained_overlap": 0.129,
+   "region_box": [
+    0.0079,
+    0.0784,
+    0.8629,
+    0.5147
+   ],
+   "partial_only": false,
+   "region_area": 0.373,
+   "visible_patch_equiv": 18.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a12",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "top right corner on near wall, framed reddish piece",
+   "supp": 0.994,
+   "sam": 0.825,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.882,
+    0.0043,
+    1.0,
+    0.2648
+   ],
+   "partial_only": false,
+   "region_area": 0.0307,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a13",
+   "size": "medium",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "leaning on sideboard left, large Basquiat-style crowned-figures drawin",
+   "supp": 0.936,
+   "sam": 0.762,
+   "retained_overlap": 0.979,
+   "region_box": [
+    0.0267,
+    0.3535,
+    0.3462,
+    0.5038
+   ],
+   "partial_only": false,
+   "region_area": 0.048,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a14",
+   "size": "medium",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "leaning on sideboard center, large framed photo of hands holding food",
+   "supp": 0.935,
+   "sam": 0.694,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3403,
+    0.3623,
+    0.6572,
+    0.5148
+   ],
+   "partial_only": false,
+   "region_area": 0.0483,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a15",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "leaning on sideboard right, framed BW scribble drawing",
+   "supp": 0.801,
+   "sam": 0.566,
+   "retained_overlap": 0.129,
+   "region_box": [
+    0.0079,
+    0.0784,
+    0.8629,
+    0.5147
+   ],
+   "partial_only": false,
+   "region_area": 0.373,
+   "visible_patch_equiv": 18.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 314,
+   "id": "a16",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "on sideboard in front of a13/a14, tiny red-framed picture",
+   "supp": 0.801,
+   "sam": 0.566,
+   "retained_overlap": 0.129,
+   "region_box": [
+    0.0079,
+    0.0784,
+    0.8629,
+    0.5147
+   ],
+   "partial_only": false,
+   "region_area": 0.373,
+   "visible_patch_equiv": 18.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 318,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above pink sofa, center of damask-covered wall",
+   "supp": 0.996,
+   "sam": 0.908,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.475,
+    0.0351,
+    0.6287,
+    0.4633
+   ],
+   "partial_only": false,
+   "region_area": 0.0658,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 321,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "through_doorway"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above desk in alcove, on gold damask wall",
+   "supp": 0.835,
+   "sam": 0.842,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4149,
+    0.3186,
+    0.6607,
+    0.5556
+   ],
+   "partial_only": false,
+   "region_area": 0.0583,
+   "visible_patch_equiv": 2.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 321,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "distant",
+    "through_doorway"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left panelling of alcove, beside curtain",
+   "supp": 0.0,
+   "sam": 0.007,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.2896,
+    0.5396,
+    0.3083,
+    0.5773
+   ],
+   "partial_only": false,
+   "region_area": 0.0007,
+   "visible_patch_equiv": 0.2,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "upper left corner, above left door",
+   "supp": 0.784,
+   "sam": 0.617,
+   "retained_overlap": 0.949,
+   "region_box": [
+    0.0014,
+    0.0702,
+    0.0918,
+    0.3219
+   ],
+   "partial_only": false,
+   "region_area": 0.0228,
+   "visible_patch_equiv": 1.2,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "a2",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "left of double doorway, framed patterned textile panel",
+   "supp": 0.0,
+   "sam": 0.003,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.1236,
+    0.1639,
+    0.3433,
+    0.5199
+   ],
+   "partial_only": false,
+   "region_area": 0.0782,
+   "visible_patch_equiv": 19.3,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 326,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "left of left-side cabinet, bird print",
+   "supp": 0.859,
+   "sam": 0.286,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1393,
+    0.5312,
+    0.1826,
+    0.6208
+   ],
+   "partial_only": false,
+   "region_area": 0.0039,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right of left-side cabinet, above chair, bird print",
+   "supp": 0.841,
+   "sam": 0.436,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2829,
+    0.5353,
+    0.3336,
+    0.6268
+   ],
+   "partial_only": false,
+   "region_area": 0.0046,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "a5",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right of double doorway, chinoiserie scenic panel",
+   "supp": 0.985,
+   "sam": 0.868,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6905,
+    0.1723,
+    0.9004,
+    0.5241
+   ],
+   "partial_only": false,
+   "region_area": 0.0738,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "a6",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "left of right-side cabinet, bird print",
+   "supp": 0.738,
+   "sam": 0.694,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6926,
+    0.5371,
+    0.7443,
+    0.6281
+   ],
+   "partial_only": false,
+   "region_area": 0.0047,
+   "visible_patch_equiv": 0.3,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "a7",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right of right-side cabinet, bird print",
+   "supp": 0.776,
+   "sam": 0.666,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8398,
+    0.5381,
+    0.8923,
+    0.6334
+   ],
+   "partial_only": false,
+   "region_area": 0.005,
+   "visible_patch_equiv": 0.3,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "a8",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "top right corner, gilt portrait",
+   "supp": 0.771,
+   "sam": 0.693,
+   "retained_overlap": 0.945,
+   "region_box": [
+    0.9304,
+    0.111,
+    0.9976,
+    0.403
+   ],
+   "partial_only": false,
+   "region_area": 0.0196,
+   "visible_patch_equiv": 1.1,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "a9",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right edge below corner portrait",
+   "supp": 0.0,
+   "reason": "detector_missed_both",
+   "visible_patch_equiv": null,
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 326,
+   "id": "a10",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "far right behind lamp",
+   "supp": 0.0,
+   "reason": "detector_missed_both",
+   "visible_patch_equiv": null,
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 326,
+   "id": "a11",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "through_doorway",
+    "distant"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "far room through doorway, gilt portrait over mantel",
+   "supp": 1.0,
+   "sam": 0.698,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4885,
+    0.4045,
+    0.5706,
+    0.5227
+   ],
+   "partial_only": false,
+   "region_area": 0.0097,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 326,
+   "id": "cluster1",
+   "size": "tiny",
+   "kind": "cluster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "far room through doorway, small frames left of fireplace",
+   "supp": null,
+   "reason": "cluster_undercovered",
+   "visible_patch_equiv": null,
+   "leak_strict": true,
+   "leak_loose": true,
+   "frac_covered": 0.4,
+   "leak_material": true
+  },
+  {
+   "idx": 326,
+   "id": "cluster2",
+   "size": "tiny",
+   "kind": "cluster",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "far room through doorway, small frames right of fireplace",
+   "supp": null,
+   "reason": "cluster_undercovered",
+   "visible_patch_equiv": null,
+   "leak_strict": true,
+   "leak_loose": false,
+   "frac_covered": 0.8,
+   "leak_material": true
+  },
+  {
+   "idx": 327,
+   "id": "a1",
+   "size": "large",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "back wall, spanning above furniture, harpist scene",
+   "supp": 0.0,
+   "sam": 0.002,
+   "retained_overlap": 0.001,
+   "region_box": [
+    0.0772,
+    0.1537,
+    0.8717,
+    0.5442
+   ],
+   "partial_only": false,
+   "region_area": 0.3103,
+   "visible_patch_equiv": 78.2,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 330,
+   "id": "a1",
+   "size": "large",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "above sofa, center, geometric textile collage",
+   "supp": 0.991,
+   "sam": 0.874,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.236,
+    0.2915,
+    0.7419,
+    0.5713
+   ],
+   "partial_only": false,
+   "region_area": 0.1416,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 330,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "upper left, gilt-framed classical figures",
+   "supp": 1.0,
+   "sam": 0.844,
+   "retained_overlap": 0.974,
+   "region_box": [
+    0.002,
+    0.2637,
+    0.2041,
+    0.4184
+   ],
+   "partial_only": false,
+   "region_area": 0.0313,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 330,
+   "id": "a3",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "left, black-framed face painting behind plant",
+   "supp": 0.452,
+   "sam": 0.309,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0017,
+    0.4379,
+    0.2026,
+    0.6023
+   ],
+   "partial_only": false,
+   "region_area": 0.033,
+   "visible_patch_equiv": 4.5,
+   "reason": "patch_rule_gap",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 330,
+   "id": "a4",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "upper right, bear drawing on blue, black frame",
+   "supp": 1.0,
+   "sam": 0.803,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8016,
+    0.2343,
+    1.0,
+    0.3782
+   ],
+   "partial_only": false,
+   "region_area": 0.0285,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 330,
+   "id": "a5",
+   "size": "medium",
+   "kind": "leaning",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "right of sofa, old-master nude, propped",
+   "supp": 0.918,
+   "sam": 0.772,
+   "retained_overlap": 0.987,
+   "region_box": [
+    0.7476,
+    0.3864,
+    0.9963,
+    0.6293
+   ],
+   "partial_only": false,
+   "region_area": 0.0604,
+   "visible_patch_equiv": 1.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 331,
+   "id": "a1",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above blue sofa, black textured relief panel",
+   "supp": 0.04,
+   "sam": 0.025,
+   "retained_overlap": 0.112,
+   "region_box": [
+    0.4055,
+    0.2129,
+    0.6354,
+    0.4956
+   ],
+   "partial_only": false,
+   "region_area": 0.065,
+   "visible_patch_equiv": 15.7,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 331,
+   "id": "a2",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "far left wall, pale yellow monochrome canvas",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.0006,
+    0.197,
+    0.0957,
+    0.4885
+   ],
+   "partial_only": false,
+   "region_area": 0.0277,
+   "visible_patch_equiv": 7.0,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 336,
+   "id": "a1",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above carved cabinet, gilt Victorian portrait of man",
+   "supp": 0.942,
+   "sam": 0.81,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2167,
+    0.1395,
+    0.4704,
+    0.5986
+   ],
+   "partial_only": false,
+   "region_area": 0.1165,
+   "visible_patch_equiv": 1.7,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 336,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left arched alcove, framed abstract figure painting",
+   "supp": 1.0,
+   "sam": 0.985,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0132,
+    0.2858,
+    0.1602,
+    0.5571
+   ],
+   "partial_only": false,
+   "region_area": 0.0399,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 336,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right of portrait, upper small abstract canvas",
+   "supp": 0.814,
+   "sam": 0.58,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5313,
+    0.2129,
+    0.5893,
+    0.3322
+   ],
+   "partial_only": false,
+   "region_area": 0.0069,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 336,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right of portrait, lower small dark canvas",
+   "supp": 0.782,
+   "sam": 0.616,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5311,
+    0.385,
+    0.5923,
+    0.5056
+   ],
+   "partial_only": false,
+   "region_area": 0.0074,
+   "visible_patch_equiv": 0.4,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 336,
+   "id": "a5",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "floor right of cabinet, arched gilt frame propped",
+   "supp": 0.865,
+   "sam": 0.261,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4153,
+    0.6362,
+    0.4579,
+    0.9069
+   ],
+   "partial_only": false,
+   "region_area": 0.0115,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 336,
+   "id": "a6",
+   "size": "small",
+   "kind": "other",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "far right edge on sideboard, dark patterned panel",
+   "supp": 0.207,
+   "sam": 0.146,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8786,
+    0.1424,
+    0.9999,
+    0.6091
+   ],
+   "partial_only": false,
+   "region_area": 0.0566,
+   "visible_patch_equiv": 11.1,
+   "reason": "sam_undersegmented",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 338,
+   "id": "a1",
+   "size": "large",
+   "kind": "unframed_canvas",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "left foreground wall, colorful abstract painting",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.0023,
+    0.0046,
+    0.2085,
+    0.9924
+   ],
+   "partial_only": false,
+   "region_area": 0.2037,
+   "visible_patch_equiv": 50.3,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 338,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "on sofa-back ledge, leftmost black-framed text drawing",
+   "supp": 0.733,
+   "sam": 0.563,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3343,
+    0.4453,
+    0.4012,
+    0.5738
+   ],
+   "partial_only": false,
+   "region_area": 0.0086,
+   "visible_patch_equiv": 0.6,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 338,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "ledge, second black-framed drawing (bones)",
+   "supp": 0.738,
+   "sam": 0.694,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4062,
+    0.4494,
+    0.4655,
+    0.5614
+   ],
+   "partial_only": false,
+   "region_area": 0.0066,
+   "visible_patch_equiv": 0.4,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 338,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "ledge, colorful scribble drawing on white",
+   "supp": 0.793,
+   "sam": 0.712,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4879,
+    0.471,
+    0.5406,
+    0.5561
+   ],
+   "partial_only": false,
+   "region_area": 0.0045,
+   "visible_patch_equiv": 0.2,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 338,
+   "id": "a5",
+   "size": "small",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "ledge, tall white-framed black swirl drawing",
+   "supp": 0.897,
+   "sam": 0.775,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5437,
+    0.3846,
+    0.6209,
+    0.5562
+   ],
+   "partial_only": false,
+   "region_area": 0.0132,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 338,
+   "id": "a6",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": true,
+   "label": "strong",
+   "loc": "ledge, yellow print with black figure",
+   "supp": 0.906,
+   "sam": 0.657,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6159,
+    0.4271,
+    0.682,
+    0.55
+   ],
+   "partial_only": false,
+   "region_area": 0.0081,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 338,
+   "id": "a7",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "strong",
+   "loc": "ledge, rightmost name-tag print, partly hidden",
+   "supp": 0.777,
+   "sam": 0.315,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6785,
+    0.4881,
+    0.7045,
+    0.5529
+   ],
+   "partial_only": false,
+   "region_area": 0.0017,
+   "visible_patch_equiv": 0.1,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 341,
+   "id": "a1",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above white sofa, expressionist volcano/house canvas",
+   "supp": 0.946,
+   "sam": 0.83,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.1764,
+    0.0994,
+    0.4682,
+    0.5773
+   ],
+   "partial_only": false,
+   "region_area": 0.1395,
+   "visible_patch_equiv": 1.9,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 341,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right edge beside curtain, gold-framed abstract",
+   "supp": 1.0,
+   "sam": 0.58,
+   "retained_overlap": 0.961,
+   "region_box": [
+    0.9664,
+    0.3843,
+    0.9996,
+    0.5392
+   ],
+   "partial_only": false,
+   "region_area": 0.0051,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 342,
+   "id": "a1",
+   "size": "medium",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "above desk, black pop-art corkscrew canvas",
+   "supp": 0.877,
+   "sam": 0.782,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3486,
+    0.3537,
+    0.6312,
+    0.5977
+   ],
+   "partial_only": false,
+   "region_area": 0.069,
+   "visible_patch_equiv": 2.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 342,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "other",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right wall above bookshelf, faint white panel",
+   "supp": 1.0,
+   "sam": 0.714,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8922,
+    0.4874,
+    0.9795,
+    0.5645
+   ],
+   "partial_only": false,
+   "region_area": 0.0067,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 356,
+   "id": "a1",
+   "size": "medium",
+   "kind": "tapestry",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "left wall above daybed, house-motif textile hanging",
+   "supp": 0.914,
+   "sam": 0.761,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0502,
+    0.1514,
+    0.2021,
+    0.5047
+   ],
+   "partial_only": false,
+   "region_area": 0.0537,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 356,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "strong",
+   "loc": "right wall, small framed portrait",
+   "supp": 0.65,
+   "sam": 0.682,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7694,
+    0.2576,
+    0.8003,
+    0.3846
+   ],
+   "partial_only": false,
+   "region_area": 0.0039,
+   "visible_patch_equiv": 0.3,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "red wall, upper left of door, botanical watercolor",
+   "supp": 0.838,
+   "sam": 0.702,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.3549,
+    0.2986,
+    0.4641,
+    0.42
+   ],
+   "partial_only": false,
+   "region_area": 0.0133,
+   "visible_patch_equiv": 0.5,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "red wall, top center, cockatoo watercolor",
+   "supp": 0.868,
+   "sam": 0.639,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.528,
+    0.2944,
+    0.6327,
+    0.406
+   ],
+   "partial_only": false,
+   "region_area": 0.0117,
+   "visible_patch_equiv": 0.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "red wall, right of cockatoo, behind curtain",
+   "supp": 0.898,
+   "sam": 0.513,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6474,
+    0.3517,
+    0.6974,
+    0.4287
+   ],
+   "partial_only": false,
+   "region_area": 0.0039,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a4",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": true,
+   "label": "reject",
+   "loc": "red wall, middle, flowers-in-vase watercolor",
+   "supp": 0.925,
+   "sam": 0.729,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5178,
+    0.4122,
+    0.6304,
+    0.486
+   ],
+   "partial_only": false,
+   "region_area": 0.0083,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a5",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "red wall, gilt frame right of flowers, behind lamp",
+   "supp": 0.784,
+   "sam": 0.431,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6469,
+    0.4478,
+    0.6874,
+    0.4808
+   ],
+   "partial_only": false,
+   "region_area": 0.0013,
+   "visible_patch_equiv": 0.1,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a6",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "red wall above chest, portrait of man in pink",
+   "supp": 0.93,
+   "sam": 0.473,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5196,
+    0.5003,
+    0.6289,
+    0.6103
+   ],
+   "partial_only": false,
+   "region_area": 0.012,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a7",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "top left corner, behind bedpost and sconce",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.0012,
+    0.1646,
+    0.123,
+    0.3987
+   ],
+   "partial_only": false,
+   "region_area": 0.0285,
+   "visible_patch_equiv": 7.0,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 364,
+   "id": "a8",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "through_doorway"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "yellow hallway wall, upper framed figure sketch",
+   "supp": 0.701,
+   "sam": 0.29,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.059,
+    0.4347,
+    0.1075,
+    0.4903
+   ],
+   "partial_only": false,
+   "region_area": 0.0027,
+   "visible_patch_equiv": 0.2,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a9",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "through_doorway"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "yellow hallway wall, middle framed sketch",
+   "supp": 0.0,
+   "sam": 0.178,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0561,
+    0.504,
+    0.0949,
+    0.5599
+   ],
+   "partial_only": false,
+   "region_area": 0.0022,
+   "visible_patch_equiv": 0.5,
+   "reason": "sam_undersegmented",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a10",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "through_doorway"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "yellow hallway wall, lower framed sketch",
+   "supp": 0.49,
+   "sam": 0.24,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0544,
+    0.5741,
+    0.0964,
+    0.6317
+   ],
+   "partial_only": false,
+   "region_area": 0.0024,
+   "visible_patch_equiv": 0.3,
+   "reason": "sam_undersegmented",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a11",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated",
+    "through_doorway"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "left image edge in hallway, large glazed drawing",
+   "supp": 0.458,
+   "sam": 0.223,
+   "retained_overlap": 0.052,
+   "region_box": [
+    0.0002,
+    0.4329,
+    0.0529,
+    0.6367
+   ],
+   "partial_only": false,
+   "region_area": 0.0107,
+   "visible_patch_equiv": 1.4,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": false
+  },
+  {
+   "idx": 364,
+   "id": "a12",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": true,
+   "label": "reject",
+   "loc": "behind bed headboard, green/blue painting, gilt frame",
+   "supp": 0.635,
+   "sam": 0.518,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.8337,
+    0.3727,
+    0.9863,
+    0.647
+   ],
+   "partial_only": false,
+   "region_area": 0.0419,
+   "visible_patch_equiv": 3.8,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 373,
+   "id": "a1",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated",
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right edge wall, dark framed picture behind curtain",
+   "supp": 1.0,
+   "sam": 0.829,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.9243,
+    0.2953,
+    0.998,
+    0.4153
+   ],
+   "partial_only": false,
+   "region_area": 0.0088,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 376,
+   "id": "a1",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "pier between glass doors, chartreuse square canvas",
+   "supp": 0.941,
+   "sam": 0.748,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5606,
+    0.4235,
+    0.6453,
+    0.5753
+   ],
+   "partial_only": false,
+   "region_area": 0.0129,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 376,
+   "id": "a2",
+   "size": "tiny",
+   "kind": "other",
+   "flags": [
+    "through_doorway"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "through right doorway, left calligraphic script work",
+   "supp": 0.772,
+   "sam": 0.576,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7114,
+    0.421,
+    0.7825,
+    0.5473
+   ],
+   "partial_only": false,
+   "region_area": 0.009,
+   "visible_patch_equiv": 0.5,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 376,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "other",
+   "flags": [
+    "through_doorway"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "through right doorway, right calligraphic script work",
+   "supp": 0.77,
+   "sam": 0.626,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.7842,
+    0.4193,
+    0.8258,
+    0.5121
+   ],
+   "partial_only": false,
+   "region_area": 0.0039,
+   "visible_patch_equiv": 0.2,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 377,
+   "id": "a1",
+   "size": "tiny",
+   "kind": "photo",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "on table against panelled wall, framed equestrian photo",
+   "supp": 0.809,
+   "sam": 0.476,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.358,
+    0.6082,
+    0.4597,
+    0.6769
+   ],
+   "partial_only": false,
+   "region_area": 0.007,
+   "visible_patch_equiv": 0.3,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 381,
+   "id": "a1",
+   "size": "large",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "behind sofa, wall-filling Ensor carnival painting",
+   "supp": 0.013,
+   "sam": 0.007,
+   "retained_overlap": 0.016,
+   "region_box": [
+    0.258,
+    0.0,
+    0.9574,
+    0.5719
+   ],
+   "partial_only": false,
+   "region_area": 0.4,
+   "visible_patch_equiv": 97.5,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 381,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left blue-damask wall, top framed etching",
+   "supp": 1.0,
+   "sam": 0.787,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0002,
+    0.2165,
+    0.1284,
+    0.3905
+   ],
+   "partial_only": false,
+   "region_area": 0.0223,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 381,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall, middle gilt-framed landscape",
+   "supp": 1.0,
+   "sam": 0.756,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0007,
+    0.3968,
+    0.1196,
+    0.4718
+   ],
+   "partial_only": false,
+   "region_area": 0.0089,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 381,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall, bottom framed marine etching",
+   "supp": 0.738,
+   "sam": 0.528,
+   "retained_overlap": 0.98,
+   "region_box": [
+    0.0,
+    0.4849,
+    0.1043,
+    0.535
+   ],
+   "partial_only": false,
+   "region_area": 0.0052,
+   "visible_patch_equiv": 0.3,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 381,
+   "id": "a5",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right, gilt-framed print propped on piano",
+   "supp": 1.0,
+   "sam": 0.615,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.9279,
+    0.4442,
+    0.9991,
+    0.5301
+   ],
+   "partial_only": false,
+   "region_area": 0.0061,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 385,
+   "id": "a1",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left purple wall, top, dark abstract textile in frame",
+   "supp": 0.993,
+   "sam": 0.728,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0171,
+    0.0705,
+    0.1381,
+    0.209
+   ],
+   "partial_only": false,
+   "region_area": 0.0168,
+   "visible_patch_equiv": 0.0,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 385,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left purple wall, below a1, gold textured panel",
+   "supp": 0.868,
+   "sam": 0.689,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0187,
+    0.2125,
+    0.1253,
+    0.4269
+   ],
+   "partial_only": false,
+   "region_area": 0.0229,
+   "visible_patch_equiv": 0.8,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 385,
+   "id": "a3",
+   "size": "small",
+   "kind": "tapestry",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "mounted above doorway, barkcloth textile panel",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.2299,
+    0.0604,
+    0.4062,
+    0.1279
+   ],
+   "partial_only": false,
+   "region_area": 0.0119,
+   "visible_patch_equiv": 3.0,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": false
+  },
+  {
+   "idx": 385,
+   "id": "a4",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "above wooden cabinet, gilt-framed striped work behind mask",
+   "supp": 0.859,
+   "sam": 0.623,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.5275,
+    0.0688,
+    0.7027,
+    0.2473
+   ],
+   "partial_only": false,
+   "region_area": 0.0313,
+   "visible_patch_equiv": 1.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 385,
+   "id": "a5",
+   "size": "medium",
+   "kind": "photo",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right wall, grid of hand photographs",
+   "supp": 0.161,
+   "sam": 0.129,
+   "retained_overlap": 0.208,
+   "region_box": [
+    0.861,
+    0.0026,
+    0.9988,
+    0.5405
+   ],
+   "partial_only": false,
+   "region_area": 0.0741,
+   "visible_patch_equiv": 15.7,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 385,
+   "id": "a6",
+   "size": "tiny",
+   "kind": "other",
+   "flags": [
+    "through_doorway"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "through doorway, textured panel on black hallway wall",
+   "supp": 0.648,
+   "sam": 0.261,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.2592,
+    0.3063,
+    0.312,
+    0.3931
+   ],
+   "partial_only": false,
+   "region_area": 0.0046,
+   "visible_patch_equiv": 0.4,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 392,
+   "id": "a1",
+   "size": "medium",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "on mantel against chimney breast, framed portrait textile",
+   "supp": 0.941,
+   "sam": 0.755,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4889,
+    0.2688,
+    0.8862,
+    0.5062
+   ],
+   "partial_only": false,
+   "region_area": 0.0943,
+   "visible_patch_equiv": 1.4,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 392,
+   "id": "a2",
+   "size": "medium",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "upper left wall, gold/black framed drawing",
+   "supp": 0.441,
+   "sam": 0.158,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0,
+    0.1109,
+    0.2604,
+    0.3612
+   ],
+   "partial_only": false,
+   "region_area": 0.0652,
+   "visible_patch_equiv": 9.0,
+   "reason": "sam_undersegmented",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  },
+  {
+   "idx": 392,
+   "id": "a3",
+   "size": "small",
+   "kind": "framed",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left wall below a2, dark-framed print",
+   "supp": 0.98,
+   "sam": 0.962,
+   "retained_overlap": 0.995,
+   "region_box": [
+    0.001,
+    0.3708,
+    0.157,
+    0.5167
+   ],
+   "partial_only": false,
+   "region_area": 0.0228,
+   "visible_patch_equiv": 0.1,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 396,
+   "id": "a1",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "left of window, Magritte pipe painting",
+   "supp": 0.921,
+   "sam": 0.452,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.0733,
+    0.2374,
+    0.246,
+    0.4046
+   ],
+   "partial_only": false,
+   "region_area": 0.0289,
+   "visible_patch_equiv": 0.6,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 396,
+   "id": "a2",
+   "size": "small",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "corner pier, tall framed dotted abstract",
+   "supp": 0.651,
+   "sam": 0.351,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4698,
+    0.0836,
+    0.5162,
+    0.2732
+   ],
+   "partial_only": false,
+   "region_area": 0.0088,
+   "visible_patch_equiv": 0.8,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 396,
+   "id": "a3",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "corner pier below a2, white-matted framed print",
+   "supp": 0.832,
+   "sam": 0.556,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4375,
+    0.2897,
+    0.4789,
+    0.4014
+   ],
+   "partial_only": false,
+   "region_area": 0.0046,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 396,
+   "id": "a4",
+   "size": "tiny",
+   "kind": "framed",
+   "flags": [
+    "occluded"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "corner pier, frame behind lamp shade",
+   "supp": 0.728,
+   "sam": 0.43,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.4921,
+    0.3537,
+    0.5264,
+    0.4529
+   ],
+   "partial_only": false,
+   "region_area": 0.0034,
+   "visible_patch_equiv": 0.2,
+   "reason": "partially_suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 396,
+   "id": "a5",
+   "size": "tiny",
+   "kind": "leaning",
+   "flags": [],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right end of mantel, framed portrait propped",
+   "supp": 0.899,
+   "sam": 0.525,
+   "retained_overlap": 1.0,
+   "region_box": [
+    0.6703,
+    0.3654,
+    0.7516,
+    0.4532
+   ],
+   "partial_only": false,
+   "region_area": 0.0071,
+   "visible_patch_equiv": 0.2,
+   "reason": "suppressed",
+   "leak_strict": false,
+   "leak_loose": false,
+   "leak_material": false
+  },
+  {
+   "idx": 396,
+   "id": "a6",
+   "size": "small",
+   "kind": "unframed_canvas",
+   "flags": [
+    "truncated"
+   ],
+   "gallery": false,
+   "label": "reject",
+   "loc": "right image edge, pale figurative canvas",
+   "supp": 0.0,
+   "sam": 0.0,
+   "retained_overlap": 0.0,
+   "region_box": [
+    0.9326,
+    0.1104,
+    0.9974,
+    0.525
+   ],
+   "partial_only": false,
+   "region_area": 0.0269,
+   "visible_patch_equiv": 6.8,
+   "reason": "box_filtered_out",
+   "leak_strict": true,
+   "leak_loose": true,
+   "leak_material": true
+  }
+ ]
+}

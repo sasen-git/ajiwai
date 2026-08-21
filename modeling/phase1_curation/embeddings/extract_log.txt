@@ -1,0 +1,51 @@
+Using `use_fast=True` but `torchvision` is not available. Falling back to the slow image processor.
+`torch_dtype` is deprecated! Use `dtype` instead!
+cohort=3606 embedding=3606 (start=0)
+model loaded in 19.7s, revision=cc24074f717b612951c2dead130904ab9b65a81e
+  80/3606  1.28 img/s  eta 46 min
+  160/3606  1.27 img/s  eta 45 min
+  240/3606  1.31 img/s  eta 43 min
+  320/3606  1.41 img/s  eta 39 min
+  400/3606  1.47 img/s  eta 36 min
+  480/3606  1.52 img/s  eta 34 min
+  560/3606  1.58 img/s  eta 32 min
+  640/3606  1.64 img/s  eta 30 min
+  720/3606  1.69 img/s  eta 28 min
+  800/3606  1.73 img/s  eta 27 min
+  880/3606  1.78 img/s  eta 26 min
+  960/3606  1.83 img/s  eta 24 min
+  1040/3606  1.86 img/s  eta 23 min
+  1120/3606  1.90 img/s  eta 22 min
+  1200/3606  1.93 img/s  eta 21 min
+  1280/3606  1.95 img/s  eta 20 min
+  1360/3606  1.97 img/s  eta 19 min
+  1440/3606  1.99 img/s  eta 18 min
+  1520/3606  2.00 img/s  eta 17 min
+  1600/3606  2.00 img/s  eta 17 min
+  1680/3606  2.02 img/s  eta 16 min
+  1760/3606  2.02 img/s  eta 15 min
+  1840/3606  2.02 img/s  eta 15 min
+  1920/3606  2.04 img/s  eta 14 min
+  2000/3606  2.05 img/s  eta 13 min
+  2080/3606  2.06 img/s  eta 12 min
+  2160/3606  2.07 img/s  eta 12 min
+  2240/3606  2.09 img/s  eta 11 min
+  2320/3606  2.10 img/s  eta 10 min
+  2400/3606  2.11 img/s  eta 10 min
+  2480/3606  2.13 img/s  eta 9 min
+  2560/3606  2.13 img/s  eta 8 min
+  2640/3606  2.14 img/s  eta 8 min
+  2720/3606  2.14 img/s  eta 7 min
+  2800/3606  2.14 img/s  eta 6 min
+  2880/3606  2.14 img/s  eta 6 min
+  2960/3606  2.15 img/s  eta 5 min
+  3040/3606  2.16 img/s  eta 4 min
+  3120/3606  2.17 img/s  eta 4 min
+  3200/3606  2.18 img/s  eta 3 min
+  3280/3606  2.17 img/s  eta 2 min
+  3360/3606  2.17 img/s  eta 2 min
+  3440/3606  2.17 img/s  eta 1 min
+  3520/3606  2.17 img/s  eta 1 min
+  3600/3606  2.14 img/s  eta 0 min
+  3606/3606  2.14 img/s  eta 0 min
+saved (3606, 1152) -> siglip2_so400m_naflex.npz | failures=0

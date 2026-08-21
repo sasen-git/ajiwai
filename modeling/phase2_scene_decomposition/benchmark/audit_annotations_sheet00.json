@@ -1,0 +1,22 @@
+[
+{"idx": 0, "art_present": "u", "n_art": "0", "flags": ["tiny_art"], "note": "dark wall, needs full-res check"},
+{"idx": 1, "art_present": "n", "n_art": "0", "flags": ["mural"], "note": "botanical mural wallpaper only"},
+{"idx": 2, "art_present": "y", "n_art": "2-3", "flags": ["partial_art"], "note": "BW photos above bed"},
+{"idx": 3, "art_present": "y", "n_art": "1", "flags": [], "note": "abstract on white brick"},
+{"idx": 4, "art_present": "y", "n_art": "1", "flags": ["tiny_art"], "note": "framed piece high left; wall plates"},
+{"idx": 5, "art_present": "y", "n_art": "2-3", "flags": ["mural"], "note": "2 yellow prints + floral mural"},
+{"idx": 6, "art_present": "y", "n_art": "2-3", "flags": [], "note": "landscape above bed + small frame"},
+{"idx": 7, "art_present": "y", "n_art": "4-6", "flags": ["gallery_wall"], "note": "kids prints above dresser"},
+{"idx": 8, "art_present": "y", "n_art": "1", "flags": [], "note": "large lion painting"},
+{"idx": 9, "art_present": "y", "n_art": "1", "flags": [], "note": "dark painting left of bed"},
+{"idx": 10, "art_present": "y", "n_art": "2-3", "flags": [], "note": "framed art both walls"},
+{"idx": 11, "art_present": "y", "n_art": "1", "flags": [], "note": "white relief canvas"},
+{"idx": 12, "art_present": "y", "n_art": "2-3", "flags": [], "note": "teal painting + small red frame"},
+{"idx": 13, "art_present": "y", "n_art": "2-3", "flags": [], "note": "textile above bed + pale abstract"},
+{"idx": 14, "art_present": "y", "n_art": "2-3", "flags": ["tiny_art"], "note": "small frames near window"},
+{"idx": 15, "art_present": "y", "n_art": "1", "flags": [], "note": "abstract panel above sideboard"},
+{"idx": 16, "art_present": "y", "n_art": "1", "flags": [], "note": "V poster at desk"},
+{"idx": 17, "art_present": "y", "n_art": "1", "flags": [], "note": "large wave painting"},
+{"idx": 18, "art_present": "y", "n_art": "2-3", "flags": [], "note": "warm abstract triptych"},
+{"idx": 19, "art_present": "y", "n_art": "1", "flags": [], "note": "colorful piece right wall"}
+]

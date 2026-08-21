@@ -1,0 +1,111 @@
+import { currentUser, json } from '../lib/session.js';
+import { createCheckoutSession, StripeError } from '../lib/stripe.js';
+
+// Single-item checkout for a one-of-one artwork. The reservation + partial
+// unique index guarantee two buyers can't both purchase the same original.
+// A verified webhook — never this response — is what marks an order paid.
+const RESERVATION_MINUTES = 15;
+const DEFAULT_FEE_BPS = 1000; // 10% platform commission
+
+export async function onRequestPost(context) {
+  const user = await currentUser(context);
+  if (!user) return json({ error: 'sign in to buy' }, 401);
+  let body = {};
+  try { body = await context.request.json(); } catch { /* handled below */ }
+  const db = context.env.DB;
+  const now = Date.now();
+  const origin = new URL(context.request.url).origin;
+
+  const art = await db.prepare(
+    `SELECT a.*, u.artist_display AS artist_name FROM artworks a
+     JOIN users u ON u.id = a.artist_id WHERE a.id = ?`)
+    .bind(String(body.artworkId ?? '')).first();
+  if (!art || art.status !== 'live') return json({ error: 'this piece isn’t available' }, 409);
+  if (art.artist_id === user.id) return json({ error: 'that’s your own listing' }, 400);
+  if (!art.price_cents) return json({ error: 'this piece has no price set' }, 409);
+
+  if (!context.env.STRIPE_SECRET_KEY) {
+    await db.prepare(
+      'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
+      .bind(null, 'checkout_attempt_unconfigured',
+        JSON.stringify({ artworkId: art.id, userId: user.id }), now).run();
+    return json({
+      error: 'payments_not_configured',
+      message: 'Checkout isn’t live yet — Stripe keys are pending. Your interest was noted.',
+    }, 501);
+  }
+
+  // Payout gate: the artist must be able to receive funds. (Admin approval also
+  // enforces this before a listing goes live; re-checked here as the authority.)
+  const ca = await db.prepare('SELECT * FROM connected_accounts WHERE user_id = ?')
+    .bind(art.artist_id).first();
+  if (!ca || ca.transfers_status !== 'active') {
+    return json({
+      error: 'artist_not_payout_ready',
+      message: 'This piece isn’t quite ready for checkout — the artist is finishing payout setup.',
+    }, 409);
+  }
+
+  // Sweep stale holds, then take the single active slot. The partial unique
+  // index makes double-booking a one-of-one impossible at the database level.
+  await db.prepare(
+    `UPDATE checkout_reservations SET status = 'expired'
+     WHERE artwork_id = ? AND status = 'active' AND expires_at < ?`)
+    .bind(art.id, now).run();
+  const reservationId = crypto.randomUUID();
+  try {
+    await db.prepare(
+      `INSERT INTO checkout_reservations (id, artwork_id, user_id, status, expires_at, created_at)
+       VALUES (?,?,?,?,?,?)`)
+      .bind(reservationId, art.id, user.id, 'active',
+        now + RESERVATION_MINUTES * 60 * 1000, now).run();
+  } catch {
+    return json({ error: 'someone else is checking out this piece — try again shortly' }, 409);
+  }
+
+  // Create the order up front so the webhook has an id to confirm against.
+  const orderId = crypto.randomUUID();
+  const feeBps = Number(context.env.PLATFORM_FEE_BPS) || DEFAULT_FEE_BPS;
+  const feeCents = Math.round((art.price_cents * feeBps) / 10000);
+  const snapshot = JSON.stringify({
+    title: art.title, price_cents: art.price_cents, currency: art.currency,
+    width_cm: art.width_cm, height_cm: art.height_cm, artist_name: art.artist_name,
+  });
+  await db.prepare(
+    `INSERT INTO orders
+       (id, buyer_id, artist_id, artwork_id, artwork_snapshot, order_status, payment_status,
+        total_cents, currency, application_fee_cents, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(orderId, user.id, art.artist_id, art.id, snapshot,
+      'pending_checkout', 'processing', art.price_cents, art.currency || 'USD',
+      feeCents, now, now).run();
+
+  try {
+    const session = await createCheckoutSession(context.env, {
+      currency: art.currency, name: art.title || 'Artwork',
+      unitAmount: art.price_cents, feeCents, destination: ca.stripe_account_id,
+      orderId,
+      successUrl: `${origin}/?checkout=success&order=${orderId}`,
+      cancelUrl: `${origin}/?checkout=cancel&order=${orderId}`,
+    });
+    await db.prepare('UPDATE orders SET stripe_session_id = ?, updated_at = ? WHERE id = ?')
+      .bind(session.id, Date.now(), orderId).run();
+    await db.prepare(
+      'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
+      .bind(orderId, 'checkout_session_created',
+        JSON.stringify({ sessionId: session.id, feeCents, destination: ca.stripe_account_id }), Date.now()).run();
+    return json({ url: session.url });
+  } catch (e) {
+    // roll back so the piece frees up immediately
+    await db.prepare("UPDATE checkout_reservations SET status = 'released' WHERE id = ?")
+      .bind(reservationId).run();
+    await db.prepare(
+      "UPDATE orders SET order_status = 'cancelled', payment_status = 'canceled', updated_at = ? WHERE id = ?")
+      .bind(Date.now(), orderId).run();
+    await db.prepare(
+      'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
+      .bind(orderId, 'checkout_session_failed', JSON.stringify({ message: e.message }), Date.now()).run();
+    const status = e instanceof StripeError ? e.status : 502;
+    return json({ error: 'checkout_failed', message: 'Checkout couldn’t start — no charge was made. Please try again.' }, status);
+  }
+}

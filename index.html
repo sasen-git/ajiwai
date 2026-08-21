@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ajiwai · art that fits your space</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="css/header.css?v=2">
+<style>
+  @font-face { font-family: 'Romla'; src: url('css/fonts/Romla.ttf') format('truetype'); font-display: block; }
+  @font-face { font-family: 'SortsMillGoudy'; src: url('css/fonts/SortsMillGoudy.ttf') format('truetype'); font-display: swap; }
+  :root {
+    --bg: #f9f9f9; --ink: #1a1a1a; --muted: #7f7f7f; --line: #e1e1e1;
+    --blue: #0000f6; --green: #1fa063;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: Georgia, 'Times New Roman', serif;
+    overflow-x: hidden; min-height: 100vh; height: 100vh;
+    display: flex; flex-direction: column; }
+
+  /* header + nav: css/header.css, shared with /app and /about */
+  .site-header h1 { cursor: pointer; }
+  #account-name { cursor: pointer; }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+  /* demo sign-in nudge: grey curved arrow, twinkling text */
+  #signin-hint { position: fixed; top: 60px; right: 38px; z-index: 60;
+    display: flex; align-items: flex-end; gap: .5rem; pointer-events: none;
+    opacity: 0; transform: translateY(7px); transition: opacity .8s ease, transform .8s ease; }
+  #signin-hint.show { opacity: 1; transform: translateY(0); }
+  #signin-hint .sh-textwrap { position: relative; display: inline-block; margin-bottom: 6px; }
+  #signin-hint .sh-text { font-size: .9rem; font-style: italic; white-space: nowrap; color: #3a3a3a; }
+  #signin-hint .sh-arrow { width: 108px; height: 58px; overflow: visible; }
+  #signin-hint .sh-arrow path { fill: none; stroke: #bcbcbc; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; }
+  #signin-hint .sparkle { position: absolute; color: #bcbcbc; line-height: 1;
+    opacity: 0; animation: sh-twinkle 2.3s ease-in-out infinite; }
+  #signin-hint .s1 { top: -10px; left: 2px; font-size: .62rem; animation-delay: .2s; }
+  #signin-hint .s2 { top: -8px; right: 4px; font-size: .8rem; animation-delay: 1s; }
+  #signin-hint .s3 { bottom: -11px; left: 38%; font-size: .56rem; animation-delay: 1.6s; }
+  @keyframes sh-twinkle { 0%, 100% { opacity: 0; transform: scale(.5); }
+    50% { opacity: .9; transform: scale(1); } }
+
+  .hero-head { max-width: 1200px; margin: 1.6rem auto 0; padding: 0 3rem;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem;
+    width: 100%; }
+  .hero-head h1 { font-family: 'SortsMillGoudy', Georgia, serif; font-weight: 400; font-size: 3.7rem;
+    line-height: 1.08; letter-spacing: 0; }
+  .hero-head p { color: var(--muted); max-width: 34ch; font-size: 1rem; line-height: 1.5;
+    padding-bottom: .4rem; }
+  .hero-head p .blue { color: var(--blue); }
+  .hero-head .free-line { display: block; margin-top: .55rem; font-style: italic;
+    font-size: .9rem; }
+
+  /* ------- carousel ------- */
+  #car-viewport { overflow: hidden; margin-top: auto; padding: 1rem 0 5vh;
+    transition: opacity .6s ease;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+  #car-viewport.dim { opacity: .14; }
+  #car-track { display: flex; gap: 26px; width: max-content; will-change: transform; }
+  .tile { height: 300px; flex: none; overflow: hidden; background: #ececec;
+    position: relative; cursor: pointer; }
+  .tile img { height: 100%; width: auto; display: block; opacity: 0; transform: translateY(10px);
+    transition: opacity .9s ease, transform .9s ease; }
+  .tile img.in { opacity: 1; transform: none; }
+  .tile.hidden { visibility: hidden; }
+
+  /* ------- stage ------- */
+  #stage { position: fixed; inset: 0; z-index: 20; display: none; pointer-events: none; }
+  @media (max-width: 820px) {
+    /* photo left, analysis right — the desktop shape at phone scale, sized so
+       the carousel stays on screen underneath it */
+    /* tuned so the whole analysis fits the strip without scrolling: a rail that
+       scrolls by a few pixels shears the top label in half, which looks broken */
+    /* the rail clips whatever runs past the strip; fade it so a part-shown row
+       reads as "more below" rather than a line sliced in half */
+    #rail { -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 86%, transparent 100%); }
+    #rail .anno { margin-bottom: .26rem; }
+    #rail h5 { font-size: .55rem; letter-spacing: .09em; margin-bottom: .12rem; }
+    #rail .val { font-size: .78rem; line-height: 1.12; }
+    #rail .val.small { font-size: .68rem; }
+    #rail .mini-cap { font-size: .52rem; letter-spacing: .07em; margin-top: .12rem; }
+    #rail .chips { gap: 3px; }
+    #rail .chips span { width: 13px; height: 13px; }
+    #rail .chips.acc span { width: 11px; height: 11px; }
+    /* NB: a second @media (max-width: 820px) block further down restates the
+       header padding and wordmark size, so the two rules that used to sit here
+       never actually applied. The header now comes from css/header.css. */
+    /* Do NOT hide this while a demo runs. #car-viewport uses margin-top:auto, so
+       removing the note underneath it lets the carousel slide down mid-demo. It
+       stays in the flow; the attribution stays on screen too. */
+    /* The hero never resizes when the demo opens. Resizing it meant the stage
+       measured a heading that was still mid-transition, which is how the photo
+       ended up overlapping the paragraph on a real phone. Stable text, stable
+       measurement, and nothing jumps under the reader. */
+    /* the desktop dim (.14) all but erases it on a small screen; keep it clearly
+       present so there is something to tap through to the next room */
+    #car-viewport.dim { opacity: .4; }
+  }
+  #stage.on { display: block; }
+  #stage-inner { position: absolute; }        /* sized/positioned in JS */
+  #photo { position: absolute; background: #ddd; transform-origin: top left;
+    box-shadow: 0 18px 60px rgba(0,0,0,.16); pointer-events: auto; }
+  #ph-base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #art-overlays img { position: absolute; display: block; }
+
+  /* green scan line: auto during the demo, replays on photo hover */
+  #photo::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0;
+    width: 1px; background: var(--green); box-shadow: 0 0 12px rgba(31,160,99,.55);
+    opacity: 0; pointer-events: none; z-index: 5; }
+  #photo:hover::after, #photo.scanning::after { animation: scan-sweep 1.1s ease; }
+  @keyframes scan-sweep { 0% { opacity: .65; left: 0; } 85% { opacity: .65; }
+    100% { opacity: 0; left: calc(100% - 1px); } }
+  #sel { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .dims-pill { position: absolute; background: rgba(26,26,26,.78); color: #f2f2f2;
+    font-size: 12px; padding: 3px 9px; border-radius: 20px; opacity: 0;
+    transition: opacity .3s; transform: translateX(-50%); white-space: nowrap; }
+  #fcursor { position: absolute; left: 0; top: 0; width: 26px; height: 26px; opacity: 0;
+    margin: -13px 0 0 -13px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+
+  #leads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #leads path { fill: none; stroke: var(--blue); stroke-width: 1; }
+  #leads circle { fill: var(--blue); }
+
+  #rail { position: absolute; width: 280px; }   /* JS widens this when stacked */
+
+  /* image credit under the expanded card: present but quiet */
+  #credit-line { position: absolute; font-size: .68rem; line-height: 1.45; color: #9a9a9a;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    pointer-events: auto;   /* the stage itself is pointer-events:none */
+    opacity: 0; transition: opacity .5s ease .25s; }
+  #credit-line.in { opacity: 1; }
+  #credit-line a { color: #8b8b8b; text-decoration: underline;
+    text-decoration-color: rgba(0,0,0,.18); text-underline-offset: 2px; }
+  #credit-line a:hover { color: #444; }
+
+  /* one sweeping note for all hero imagery */
+  .hero-note { text-align: center; color: #b5b5b5; font-size: .82rem; font-style: italic;
+    padding: 0 2rem 1.1rem; transition: opacity .6s ease; }
+  body:has(#stage.on) .hero-note { opacity: 0; }   /* dims with the carousel while a card is open */
+  .anno { margin-bottom: 1.1rem; opacity: 0; transform: translateX(8px);
+    transition: opacity .45s ease, transform .45s ease; }
+  .anno.in { opacity: 1; transform: none; }
+  .anno h5 { font-size: .68rem; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--blue); font-weight: 400; margin-bottom: .45rem; }
+  .anno .val { font-size: 1.05rem; color: var(--blue); }
+  .chips { display: flex; gap: 6px; }
+  .chips span { width: 22px; height: 22px; border: 1px solid rgba(26,26,26,.14);
+    transform: scaleX(0); transform-origin: left center; transition: transform .35s cubic-bezier(.2,.8,.3,1); }
+  .chips span.in { transform: none; }
+  .chips.acc span, .chips.art span { width: 18px; height: 18px; }
+  .chips.acc span { border-radius: 50%; }
+  .mini-cap { display: block; font-size: .6rem; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--muted); margin: .45rem 0 .25rem; }
+  .val.small { font-size: .92rem; }
+
+  .mstrip { margin-bottom: .9rem; opacity: 0; transform: translateY(8px);
+    transition: opacity .4s ease, transform .4s ease; }
+  /* double search: two compact strips side by side */
+  #strips.duo { display: flex; gap: 10px; }
+  #strips.duo .win { width: 135px; height: 64px; }
+  #strips.duo .th { width: 52px; height: 52px; }
+  #strips.duo .cap { font-size: .58rem; letter-spacing: .08em; white-space: nowrap; }
+  .mstrip.in { opacity: 1; transform: none; }
+  .mstrip .cap { font-size: .68rem; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--blue); margin-bottom: .45rem; min-height: 1em; }
+  .mstrip .cap b { color: var(--green); font-weight: 400; }
+  .win { width: 280px; height: 76px; overflow: hidden; border: 1px solid var(--line);
+    background: #fff; position: relative; }
+  .mtrack { display: flex; gap: 8px; padding: 5px; width: max-content; will-change: transform; }
+  .mtrack.blur { filter: blur(1.2px); }
+  .mtrack .th { width: 74px; height: 64px; flex: none; background: #fff; position: relative; }
+  .mtrack .th img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .th.hit { animation: hitflash 1.1s ease 2; }
+  .th.hit::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--green); }
+  @keyframes hitflash { 0%,100% { box-shadow: 0 0 0 0 rgba(31,160,99,0); }
+    45% { box-shadow: 0 0 0 4px rgba(31,160,99,.35); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile img { transition: none; opacity: 1; transform: none; }
+  }
+  @media (max-width: 900px) {
+    .hero-head { margin: 2.5rem auto 1.5rem; flex-direction: column; align-items: flex-start; }
+    .hero-head h1 { font-size: 2.3rem; }
+    .tile { height: 200px; }
+  }
+  /* --- mobile gate: desktop-only for now (same block as /app) --- */
+  #mobile-gate { display: none; position: fixed; inset: 0; z-index: 9999; background: #fff;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    padding: 2rem; box-sizing: border-box; }
+  #mobile-gate .mg-logo { font-family: 'Romla', Georgia, serif; font-size: 2.9rem;
+    color: var(--blue, #0000f6); letter-spacing: .02em; }
+  #mobile-gate .mg-text { margin-top: 1.1rem; color: #4a4a4a; font-size: 1.02rem; line-height: 1.6;
+    max-width: 19rem; }
+  #mobile-gate .mg-text b { color: #222; }
+  #mobile-gate .mg-soon { margin-top: 1.6rem; font-size: .72rem; letter-spacing: .14em;
+    text-transform: uppercase; color: #b3b3b3; }
+
+  /* ---------------------------------------------------------- mobile ---- */
+  @media (max-width: 820px) {
+    /* the arrow points at a desktop header position; on a phone it lands on top
+       of the nav. It was only hidden under 640px, which missed most phones. */
+    #signin-hint { display: none !important; }
+    /* one full-width column: the desktop layout is a two-up split with a 34ch
+       measure, which on a phone reads as a narrow strip pinned to the left */
+    /* The note sits below the carousel and eats into the strip the popup can
+       use, so keep it small. This must come AFTER the base .hero-note rule
+       further up the stylesheet, or that one wins on source order. */
+    .hero-note { font-size: .6rem; line-height: 1.32; margin-top: .15rem;
+      padding: 0 1.3rem; }
+    /* the credit wraps rather than ellipsing; it is width-constrained in JS so
+       it can never sit over the analysis column */
+    #credit-line { font-size: .57rem; line-height: 1.35; white-space: normal;
+      text-overflow: clip; overflow: hidden; }
+    /* A shorter carousel is what pays for the spacing above. This has to live
+       in THIS block: the earlier 820px block is followed by a 900px block whose
+       `.tile { height: 200px }` would otherwise win on source order. */
+    .tile { height: 62px; }
+    #car-viewport { padding: .2rem 0 .25rem; }
+    /* breathing room between each beat: sign-in, headline, blurb, tagline */
+    .hero-head { margin: .75rem auto .5rem; padding: 0 1.15rem; display: block; }
+    /* one unbroken line — the <br> is for the desktop two-up measure */
+    .hero-head h1 { font-size: 1.26rem; line-height: 1.2; max-width: none;
+      white-space: nowrap; margin-bottom: 1.25rem; }
+    .hero-head h1 br { display: none; }
+    .hero-head p { font-size: .85rem; line-height: 1.45; max-width: none;
+      margin-top: 0; padding-bottom: 0; }
+    .hero-head .free-line { display: block; margin-top: 1.75rem; font-size: .8rem; }
+    main, .wrap, section { padding-left: 1rem; padding-right: 1rem; }
+    input, select, textarea { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="mobile-gate" aria-hidden="true">
+  <div class="mg-logo">ajiwai</div>
+  <p class="mg-text">Not mobile-friendly just yet, but <b>coming soon</b>.<br>
+    For now, ajiwai is best experienced on desktop.</p>
+  <div class="mg-soon">see you on a bigger screen</div>
+</div>
+<script>
+// UA-detected phones get the gate even in "desktop site" mode; the CSS
+// max-width rule catches everything else before first paint.
+// The landing page is fully responsive, so nothing is gated here. Match My Room
+// is the only desktop-only surface and /app explains that in place.
+</script>
+
+<header class="site-header">
+  <h1 id="site-logo" title="Home">ajiwai</h1>
+  <div class="header-right">
+    <nav class="tabs">
+      <button class="tab" data-tab="gallery" type="button">Explore</button>
+      <button class="tab" data-tab="match" type="button">Match My Room</button>
+      <button class="tab" data-tab="taste" type="button">Tastemaker</button>
+      <a class="tab" href="/about" style="text-decoration: none;">About</a>
+    </nav>
+    <div id="account">
+      <button id="saved-btn" class="ghost-btn" type="button" title="Saved" hidden>♥ saved</button>
+      <button id="orders-btn" class="ghost-btn" type="button" hidden>orders</button>
+      <button id="studio-btn" class="ghost-btn" type="button" hidden>studio</button>
+      <button id="admin-btn" class="ghost-btn" type="button" title="Analytics &amp; moderation" hidden>backstage</button>
+      <button id="signin-btn" class="ghost-btn" type="button" hidden>sign in</button>
+      <span id="account-name" hidden></span>
+      <button id="notif-btn" class="ghost-btn" type="button" title="Notifications"
+        aria-label="Notifications" hidden>
+        <svg class="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3.6c-3.2 0-5.5 2.4-5.5 5.5 0 3.8-.9 5.5-1.8 6.5-.4.5-.1 1.2.6 1.2h13.4c.7 0 1-.7.6-1.2-.9-1-1.8-2.7-1.8-6.5 0-3.1-2.3-5.5-5.5-5.5Z"/>
+          <path d="M12 3.6V2.3"/>
+          <path d="M10.3 19.4a1.9 1.9 0 0 0 3.4 0"/>
+        </svg>
+        <span class="bell-dot" aria-hidden="true"></span>
+      </button>
+      <button id="settings-btn" class="ghost-btn" type="button" title="Settings" hidden>⚙</button>
+      <button id="signout-btn" class="ghost-btn" type="button" hidden>sign out</button>
+    </div>
+  </div>
+</header>
+
+<div id="signin-hint" aria-hidden="true">
+  <span class="sh-textwrap">
+    <span class="sh-text">Try a demo sign-in!</span>
+    <span class="sparkle s1">✦</span>
+    <span class="sparkle s2">✦</span>
+    <span class="sparkle s3">✦</span>
+  </span>
+  <svg class="sh-arrow" viewBox="0 0 108 58">
+    <path d="M7 45 C 40 43, 72 37, 100 10"/>
+    <path d="M89 11 C 93 10.5, 97 10, 100 10 C 99.6 13.5, 99 17, 98 20.5"/>
+  </svg>
+</div>
+
+<div class="hero-head">
+  <h1>Every room already <br>knows its art.</h1>
+  <p><span class="blue">Ajiwai</span> reads your room’s palette, mood, and proportions, then matches it with original work from independent artists.
+    <span class="free-line">Free to find. Free to be found.</span></p>
+</div>
+
+<div id="car-viewport"><div id="car-track"></div></div>
+<p class="hero-note">Interiors above are credited photographs shown for illustration; the analysis is a scripted demonstration, not live results.</p>
+
+<div id="stage">
+  <div id="stage-inner">
+    <div id="photo">
+      <img id="ph-base" alt="">
+      <div id="art-overlays"></div>
+      <svg id="sel"></svg>
+      <div id="fcursor">
+        <svg viewBox="0 0 26 26" width="26" height="26">
+          <g stroke="#fff" stroke-width="4"><path d="M13 1v9M13 16v9M1 13h9M16 13h9"/></g>
+          <g stroke="#1a1a1a" stroke-width="1.6"><path d="M13 1v9M13 16v9M1 13h9M16 13h9"/></g>
+        </svg>
+      </div>
+    </div>
+    <div id="credit-line"></div>
+    <svg id="leads"></svg>
+    <aside id="rail">
+      <div class="anno" id="an-pal"><h5>Palette</h5><div class="chips"></div>
+        <span class="mini-cap">accent tones</span><div class="chips acc"></div></div>
+      <div class="anno" id="an-sty"><h5>Room style</h5><div class="val"></div></div>
+      <div class="anno" id="an-bus"><h5>Busyness</h5><div class="val"></div></div>
+      <div class="anno" id="an-need"><h5>Piece needed</h5><div class="val"></div>
+        <span class="mini-cap">frame suggested</span><div class="val small" id="frame-val"></div>
+        <span class="mini-cap">suggested palette for art</span><div class="chips art"></div></div>
+      <div id="strips"></div>
+    </aside>
+  </div>
+</div>
+
+<script type="module">
+const Q = new URLSearchParams(location.search);
+const SPEED = +Q.get('speed') || 1;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ms = v => v / SPEED;
+const easeIO = p => p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;
+const easeOutQuint = p => 1 - Math.pow(1 - p, 5);
+
+// every wait in a demo run is cancel-aware, so hovering another room can
+// unwind the active sequence at its next step
+class Cancelled extends Error {}
+let cancelCur = { v: false };
+const sleep = t => {
+  const c = cancelCur;
+  return new Promise((res, rej) =>
+    setTimeout(() => c.v ? rej(new Cancelled()) : res(), ms(t)));
+};
+const cwait = p => {
+  const c = cancelCur;
+  return Promise.resolve(p).then(r => {
+    if (c.v) throw new Cancelled();
+    return r;
+  });
+};
+function tween(dur, fn, ease = easeIO) {
+  const c = cancelCur;
+  return new Promise((res, rej) => {
+    const t0 = performance.now(), d = Math.max(1, ms(dur));
+    (function step(now) {
+      if (c.v) return rej(new Cancelled());
+      const p = Math.min(1, (now - t0) / d);
+      fn(ease(p));
+      p < 1 ? requestAnimationFrame(step) : res();
+    })(t0);
+  });
+}
+function rawFade(el, from, to, dur) {          // not cancellable: used by teardown
+  return new Promise(res => {
+    const t0 = performance.now();
+    (function step(now) {
+      const p = Math.min(1, (now - t0) / dur);
+      el.style.opacity = from + (to - from) * p;
+      p < 1 ? requestAnimationFrame(step) : res();
+    })(t0);
+  });
+}
+const setPhase = p => { window.__phase = p; };
+setPhase('loading');
+
+const DATA = await (await fetch('hero/hero-data.json?v=' + Date.now())).json();
+const A = n => `hero/assets/${n}`;
+
+// page-level presentation data per choreographed room
+const PAGE = {
+  midcentury: { dims: ['≈ 105 × 140 cm'], match: [97],
+    need: 'Statement piece', frame: 'Thin black',
+    anchors: [[.46,.24],[.62,.60],[.88,.78]] },
+  eclectic:   { dims: ['≈ 195 × 150 cm'], match: [96],
+    need: 'Oversized anchor', frame: 'Not necessary',
+    anchors: [[.45,.22],[.65,.62],[.80,.82]] },
+  moody:      { dims: ['≈ 120 × 185 cm'], match: [98],
+    need: 'Tonal portrait', frame: 'Ornate, antique',
+    anchors: [[.44,.30],[.55,.62],[.88,.72]] },
+  bedroom:    { dims: ['≈ 90 × 60 cm', '≈ 75 × 80 cm'], match: [97, 94],
+    need: 'Expressive pair', frame: 'Not necessary',
+    anchors: [[.80,.40],[.50,.80],[.62,.87]] },
+  img3:    { dims: ['≈ 90 × 70 cm'], match: [97],
+    need: 'Playful abstract', frame: 'Thin black',
+    anchors: [[.45,.28],[.62,.60],[.80,.82]] },
+  Photo2:  { dims: ['≈ 60 × 80 cm'], match: [96],
+    need: 'Vintage portrait', frame: 'Slim dark wood',
+    anchors: [[.30,.32],[.55,.62],[.78,.82]] },
+  img5:    { dims: ['≈ 75 × 105 cm'], match: [96],
+    need: 'Figurative pop', frame: 'Slim gold',
+    anchors: [[.42,.24],[.30,.55],[.72,.75]] },
+  img10:   { dims: ['≈ 65 × 25 cm'], match: [97],
+    need: 'Small landscape', frame: 'Ornate gold',
+    anchors: [[.45,.22],[.28,.58],[.62,.80]] },
+  img6:    { dims: ['≈ 120 × 100 cm'], match: [97],
+    need: 'Large photograph', frame: 'Thin, warm · white border',
+    anchors: [[.45,.55],[.30,.72],[.78,.80]] },
+  img8:    { dims: ['≈ 55 × 75 cm'], match: [98],
+    need: 'Serene landscape', frame: 'Thin brass',
+    anchors: [[.30,.30],[.62,.62],[.50,.82]] },
+  img4:    { dims: ['≈ 75 × 95 cm'], match: [94],
+    need: 'Textural wood piece', frame: 'Not necessary',
+    anchors: [[.62,.30],[.45,.62],[.72,.82]] },
+  img9:    { dims: ['≈ 120 × 155 cm'], match: [95],
+    need: 'Expressive canvas', frame: 'Not necessary',
+    anchors: [[.25,.30],[.42,.62],[.68,.82]] },
+  Photo1_: { dims: ['≈ 120 × 120 cm'], match: [95],
+    need: 'Earthy abstract', frame: 'Not necessary',
+    anchors: [[.78,.24],[.30,.58],[.62,.80]] },
+  img7:    { dims: ['≈ 90 × 190 cm'], match: [95],
+    need: 'Quiet abstract', frame: 'Not necessary',
+    anchors: [[.18,.30],[.35,.62],[.60,.80]] },
+  img11:   { dims: ['≈ 65 × 65 cm'], match: [96],
+    need: 'Graphic portrait', frame: 'Thin oak',
+    anchors: [[.36,.81],[.80,.45],[.62,.63]] },
+};
+
+// filler rooms run the analysis show only (no removed-art pair to match with)
+const MINI = {
+  Photo1_: { style: 'Warm modernist', busyness: 'Medium' },
+  Photo2:  { style: 'Vintage sunroom', busyness: 'High' },
+  img3:    { style: 'Scandi rustic', busyness: 'Low' },
+  img4:    { style: 'Japandi', busyness: 'Medium' },
+  img5:    { style: 'Contemporary playful', busyness: 'Medium' },
+  img6:    { style: 'Warm minimal', busyness: 'Low' },
+  img7:    { style: 'Soft modern', busyness: 'Medium' },
+  img8:    { style: 'Mediterranean calm', busyness: 'Low' },
+  img9:    { style: 'Moody contemporary', busyness: 'Medium' },
+  img10:   { style: 'Rustic modern', busyness: 'Medium' },
+  img11:   { style: 'Utility eclectic', busyness: 'Medium' },
+};
+const MINI_ANCHORS = [[.45,.28],[.62,.60],[.80,.82]];
+
+// ---------- carousel ----------
+const track = document.getElementById('car-track');
+const viewport = document.getElementById('car-viewport');
+const demoRooms = DATA.rooms;                      // 4 rooms in demo order
+const order = [];                                  // interleave filler + demo tiles
+const fill = [...DATA.filler];
+const perGap = Math.floor(fill.length / demoRooms.length);
+demoRooms.forEach((room, i) => {
+  order.push(...fill.splice(0, perGap + (i === 0 ? fill.length % demoRooms.length : 0))
+    .map(f => ({ tile: f.tile, mini: f.id })));
+  order.push({ tile: room.tile, demo: room.id });
+});
+
+function buildTiles() {
+  for (let copy = 0; copy < 2; copy++)
+    for (const t of order) {
+      const d = document.createElement('div');
+      d.className = 'tile';
+      if (t.demo) d.dataset.demo = t.demo;
+      else d.dataset.mini = t.mini;
+      const img = new Image();
+      img.src = A(t.tile);
+      img.onload = () => setTimeout(() => img.classList.add('in'), Math.random() * 500);
+      d.appendChild(img);
+      track.appendChild(d);
+    }
+}
+buildTiles();
+
+const roomById = id =>
+  demoRooms.find(r => r.id === id) || DATA.filler.find(f => f.id === id);
+
+const BASE = REDUCED ? 0 : 72;
+let x = 0, carSpeed = BASE, halfW = 0, running = false, last = performance.now();
+let cooldownUntil = 0;   // wall-clock guard for hover re-triggers
+let armX = -1e9;         // belt must travel past this before the next auto demo
+let booted = false;      // no auto demos until tiles are measured and placed
+function measure() { halfW = track.scrollWidth / 2 + 13; }
+addEventListener('resize', measure);
+
+// jump-start near a chosen demo for testing: ?demo=midcentury
+function jumpTo(id) {
+  measure();
+  const tile = track.querySelector(`[data-demo="${id}"]`);
+  if (!tile) return;
+  x = tile.offsetLeft + tile.offsetWidth / 2 - innerWidth / 2 - 260; // 260px before center
+}
+
+(function loop(now) {
+  const dt = Math.min(50, now - last); last = now;
+  if (!running && carSpeed > 0) {
+    x += carSpeed * SPEED * dt / 1000;
+    if (halfW && x > halfW) { x -= halfW; armX -= halfW; }
+    track.style.transform = `translateX(${-x}px)`;
+    if (booted && x >= armX) {
+      const cx = innerWidth / 2;
+      for (const tile of track.querySelectorAll('[data-demo]')) {
+        const r = tile.getBoundingClientRect();
+        const c = r.left + r.width / 2;
+        if (c > cx - 32 && c < cx + 32) { requestDemo(tile.dataset.demo); break; }
+      }
+    }
+  }
+  requestAnimationFrame(loop);
+})(last);
+
+// hovering a demo tile opens that room: immediately when idle, and even
+// mid-demo it aborts the current run and switches. The idle cooldown only
+// guards against tiles sliding under a stationary pointer as the belt resumes
+// (while a demo runs the belt is frozen, so hover there is always deliberate).
+track.addEventListener('pointerover', e => {
+  const t = e.target.closest('[data-demo], [data-mini]');
+  if (!t || REDUCED) return;
+  const id = t.dataset.demo || t.dataset.mini;
+  if (!running && performance.now() < cooldownUntil) return;
+  if (running && window.__room === id) return;
+  requestDemo(id);
+});
+
+let switchSeq = 0;
+async function requestDemo(id) {
+  // The headline is set in SortsMillGoudy with font-display:swap, so it reflows
+  // TALLER when the webfont lands. Measuring the hero before that put the photo
+  // on top of the paragraph on a real phone, where the font arrives over the
+  // network rather than instantly from disk. Wait for it once.
+  try { await document.fonts.ready; } catch { /* older browsers: measure as-is */ }
+  // serialize switches: rapid hovers during the fade window used to launch
+  // two demos at once, doubling every overlay on stage
+  const my = ++switchSeq;
+  if (running) {
+    if (window.__room === id) return;
+    cancelCur.v = true;                       // unwind the active run
+    if (stage.classList.contains('on')) await rawFade(stage, 1, 0, 220);
+    if (my !== switchSeq) return;             // superseded mid-fade
+    teardown();
+  } else running = true;
+  if (my !== switchSeq) return;
+  runDemo(id);
+}
+
+function teardown() {
+  clearOverlays();
+  photo.classList.remove('scanning');
+  photo.style.transition = ''; photo.style.transform = 'none';
+  if (lastTile) { lastTile.classList.remove('hidden'); lastTile = null; }
+  stage.classList.remove('on');
+  creditEl.classList.remove('in');
+  stage.style.opacity = '';
+  leads.style.opacity = rail.style.opacity = sel.style.opacity = 1;
+}
+
+// of this room's two duplicate belt copies, the one nearest viewport center
+function nearestTile(id) {
+  let best = null, bd = Infinity;
+  for (const t of track.querySelectorAll(`[data-demo="${id}"], [data-mini="${id}"]`)) {
+    const r = t.getBoundingClientRect();
+    const d = Math.abs(r.left + r.width / 2 - innerWidth / 2);
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+
+// glide the belt so the chosen room sits dead center
+async function centerTile(id) {
+  // renormalize so the glide can't run off the duplicated track's edges
+  x = ((x % halfW) + halfW) % halfW;
+  if (x < innerWidth) x += halfW;
+  track.style.transform = `translateX(${-x}px)`;
+  const tile = nearestTile(id);
+  const r = tile.getBoundingClientRect();
+  const delta = r.left + r.width / 2 - innerWidth / 2;
+  const x0 = x;
+  await tween(700, p => {
+    x = x0 + delta * p;
+    track.style.transform = `translateX(${-x}px)`;
+  }, easeOutQuint);
+  return tile;
+}
+
+// boot once every tile image has real dimensions. window 'load' is a trap
+// here: the module starts with a top-level await, so with a warm cache the
+// load event can fire before any listener would be registered.
+(async function boot() {
+  await Promise.all([...track.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+  measure();
+  for (const r of demoRooms)
+    [r.empty, ...r.arts, ...r.overlays.map(o => o.img)].forEach(n => { new Image().src = A(n); });
+  DATA.decoys.forEach(n => { new Image().src = A(n); });
+  if (Q.get('demo')) {
+    jumpTo(Q.get('demo'));
+  } else {
+    // let the carousel breathe first: opening demo tile ~3s from center
+    const first = nearestTile(demoRooms[0].id);
+    if (first) {
+      const r = first.getBoundingClientRect();
+      x += r.left + r.width / 2 - innerWidth / 2 - 220;
+      x = ((x % halfW) + halfW) % halfW;
+    }
+    armX = x + BASE * 2.5;
+  }
+  booted = true;
+  setPhase('carousel');
+  // the demo sign-in nudge is for signed-out visitors only
+  whoami.then((user) => {
+    if (!user) setTimeout(() =>
+      document.getElementById('signin-hint').classList.add('show'), ms(1600));
+  });
+})();
+
+// the logo is the way home, and this page is home
+document.getElementById('site-logo').addEventListener('click',
+  () => { location.href = location.pathname; });
+document.querySelectorAll('.tab[data-tab]').forEach(t =>
+  t.addEventListener('click', () => { location.href = '/app?tab=' + t.dataset.tab; }));
+
+// header account area mirrors the app: username and role buttons when
+// signed in, the sign-in nudge only when signed out
+const go = (url) => () => { location.href = url; };
+document.getElementById('saved-btn').addEventListener('click', go('/app?tab=saved'));
+document.getElementById('orders-btn').addEventListener('click', go('/app?tab=orders'));
+document.getElementById('studio-btn').addEventListener('click', go('/app?tab=studio'));
+document.getElementById('admin-btn').addEventListener('click', go('/app?tab=admin'));
+document.getElementById('account-name').addEventListener('click', go('/app?tab=profile'));
+document.getElementById('settings-btn').addEventListener('click', go('/app?tab=settings'));
+document.getElementById('notif-btn').addEventListener('click', go('/app?notifications=1'));
+document.getElementById('signin-btn').addEventListener('click', go('/app?signin=1'));
+document.getElementById('signout-btn').addEventListener('click', async () => {
+  if (sessionStorage.getItem('ajw_demo') === '1') { sessionStorage.removeItem('ajw_demo'); location.reload(); return; }
+  await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  location.reload();
+});
+const whoami = fetch('/api/me').then(r => r.ok ? r.json() : { user: null })
+  .then(d => d.user).catch(() => null);
+whoami.then((user) => {
+  let demo = false;
+  if (!user && sessionStorage.getItem('ajw_demo') === '1') {
+    demo = true; // the demo view follows the visitor across pages
+    user = { name: 'Vincent van Gogh', roles: ['artist'] };
+  }
+  const show = (id, on) => { document.getElementById(id).hidden = !on; };
+  show('signin-btn', !user);
+  show('saved-btn', !!user);
+  show('orders-btn', !!user && !demo);
+  show('studio-btn', !!user && (user.roles || []).includes('artist'));
+  show('admin-btn', !!user?.isAdmin);
+  show('settings-btn', !!user);
+  show('signout-btn', !!user);
+  // The bell lives here too so the row does not change shape between pages, but
+  // the panel is /app's — this one is a doorway, not a copy of it.
+  show('notif-btn', !!user);
+  if (user && !demo) {
+    fetch('/api/notifications').then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d) return;
+      const b = document.getElementById('notif-btn');
+      b.classList.toggle('has-unread', d.unread > 0);
+      b.title = d.unread ? `${d.unread} new` : 'Notifications';
+    }).catch(() => { /* the header still works without a count */ });
+  }
+  const an = document.getElementById('account-name');
+  an.hidden = !user;
+  if (user) { an.textContent = user.name || user.email || ''; if (demo) an.title = 'demo view'; }
+});
+
+// ---------- stage machinery ----------
+const stage = document.getElementById('stage');
+const inner = document.getElementById('stage-inner');
+const photo = document.getElementById('photo');
+const phBase = document.getElementById('ph-base');
+const ovBox = document.getElementById('art-overlays');
+const sel = document.getElementById('sel');
+const cursor = document.getElementById('fcursor');
+const leads = document.getElementById('leads');
+const rail = document.getElementById('rail');
+const stripsBox = document.getElementById('strips');
+const creditEl = document.getElementById('credit-line');
+const svgNS = 'http://www.w3.org/2000/svg';
+
+// Below this width the 280px rail cannot sit beside the photo, so the analysis
+// stacks underneath it instead. Without this the old maths went negative on a
+// phone (390 - 280 - 56 - 96) and the rail landed on top of the hero text.
+const STACK_BELOW = 820;
+const stacked = () => innerWidth < STACK_BELOW;
+
+function layoutStage(aspect) {
+  const railW = 280, gap = 56;
+  // the stage lives strictly below the hero heading, never over it
+  const headBottom = document.querySelector('.hero-head').getBoundingClientRect().bottom;
+  // on mobile this gap is tuned to match the one above the headline
+  const top = headBottom + (innerWidth < STACK_BELOW ? 26 : 16);
+
+  if (stacked()) {
+    const pad = 14, gap = 10;
+    const colW = innerWidth - pad * 2;
+    // Same shape as desktop, just small: photo on the left, analysis beside it.
+    // The stage has to end above the carousel, which sits pinned to the bottom
+    // of the viewport, so the strip between the hero and the carousel is the
+    // entire budget.
+    const carTop = document.getElementById('car-viewport').getBoundingClientRect().top;
+    const CREDIT_H = 28;   // two lines at .57rem, reserved so it cannot spill
+    const availH = Math.max(96, (carTop > top ? carTop : innerHeight) - top - CREDIT_H - 10);
+    const maxW = colW * 0.54;                       // leave the rail a readable half
+    let W = Math.min(maxW, availH * aspect);        // fit both bounds, keep the ratio
+    let H = W / aspect;
+    const railW = Math.max(120, colW - W - gap);
+    inner.style.left = pad + 'px'; inner.style.top = top + 'px';
+    inner.style.width = colW + 'px'; inner.style.height = Math.max(H, availH) + 'px';
+    photo.style.left = '0px'; photo.style.top = '0px';
+    photo.style.width = W + 'px'; photo.style.height = H + 'px';
+    rail.style.left = (W + gap) + 'px'; rail.style.top = '0px';
+    rail.style.width = railW + 'px';
+    // The analysis is taller than the strip above the carousel, so bound it and
+    // let the rail scroll itself. Scrolling the RAIL (not the stage) keeps the
+    // photo and the carousel exactly where they are.
+    rail.style.maxHeight = availH + 'px';
+    rail.style.overflowY = 'auto';
+    rail.style.overflowX = 'hidden';   // belt and braces: never shear the labels
+    rail.scrollTop = 0;
+    // The credit must never run through the analysis. The rail is bounded by
+    // availH, so it can only reach into the band beside the credit when the
+    // photo is SHORTER than that (a landscape room). In that case keep the
+    // credit to the image's own width and let it wrap underneath; when the photo
+    // fills the strip the rail cannot be lower, so the credit may span across.
+    const creditCanSpan = H >= availH - 2;
+    creditEl.style.left = '0px'; creditEl.style.top = (H + 8) + 'px';
+    creditEl.style.width = (creditCanSpan ? colW : W) + 'px';
+    creditEl.style.maxHeight = Math.max(CREDIT_H, availH - H + CREDIT_H - 4) + 'px';
+    stage.style.top = ''; stage.style.bottom = '';
+    stage.scrollTop = 0;
+    return { W, H, railX: W + gap, isStacked: true, photoLeft: 0 };
+  }
+
+  stage.style.top = ''; stage.style.bottom = '';
+  rail.style.maxHeight = ''; rail.style.overflowY = ''; rail.style.overflowX = '';
+  rail.style.width = railW + 'px';
+  let H = Math.min(innerHeight - top - 50, 620);   /* one credit line below the card */
+  let W = H * aspect;
+  const maxW = innerWidth - railW - gap - 96;
+  if (W > maxW) { W = maxW; H = W / aspect; }
+  const groupW = W + gap + railW;
+  const left = Math.max(24, (innerWidth - groupW) / 2);
+  inner.style.left = left + 'px'; inner.style.top = top + 'px';
+  inner.style.width = groupW + 'px'; inner.style.height = H + 'px';
+  photo.style.left = '0px'; photo.style.top = '0px';
+  photo.style.width = W + 'px'; photo.style.height = H + 'px';
+  rail.style.left = (W + gap) + 'px'; rail.style.top = '0px';
+  creditEl.style.left = '0px'; creditEl.style.top = (H + 9) + 'px';
+  creditEl.style.maxHeight = '';
+  creditEl.style.width = groupW + 'px';   /* may run under the rail: that space is empty */
+  return { W, H, railX: W + gap, isStacked: false };
+}
+
+function clearOverlays() {
+  sel.innerHTML = ''; leads.innerHTML = ''; stripsBox.innerHTML = ''; ovBox.innerHTML = '';
+  photo.querySelectorAll('.dims-pill').forEach(e => e.remove());
+  cursor.style.opacity = 0;
+  for (const el of rail.querySelectorAll('.anno')) el.classList.remove('in');
+  rail.querySelectorAll('.chips').forEach(c => { c.innerHTML = ''; });
+}
+
+// the artwork overlays sit on the bare base image; fading them is the
+// only thing that ever changes inside the photo, so the room can't shift
+function setArtOpacity(v) { for (const img of ovBox.children) img.style.opacity = v; }
+
+async function runDemo(id) {
+  running = true;
+  window.__room = id;
+  cancelCur = { v: false };
+  try {
+    await demoSeq(id);
+  } catch (e) {
+    if (!(e instanceof Cancelled)) console.error(e);
+    // on cancel: requestDemo already tore down and is starting the next room
+  }
+}
+
+let lastTile = null;
+async function demoSeq(id) {
+  const room = roomById(id);
+  const mini = !room.rects;                 // filler: analysis only, no matching
+  const page = PAGE[room.id];
+  setPhase('centering');
+  carSpeed = 0;
+  const tileEl = await centerTile(id);
+  lastTile = tileEl;
+
+  // ---- FLIP expand: tile -> stage photo
+  clearOverlays();
+  phBase.src = A(mini ? room.tile : room.empty);
+  for (const o of room.overlays || []) {
+    const img = new Image();
+    img.src = A(o.img);
+    img.style.left = o.rect[0] * 100 + '%'; img.style.top = o.rect[1] * 100 + '%';
+    img.style.width = o.rect[2] * 100 + '%'; img.style.height = o.rect[3] * 100 + '%';
+    ovBox.appendChild(img);
+  }
+  await cwait(Promise.all([phBase, ...ovBox.children].map(i => i.decode())).catch(() => {}));
+  // Mark the stage live BEFORE measuring. The stacked layout shrinks the hero
+  // copy via body:has(#stage.on), and measuring first reserved room for the
+  // full-size heading — leaving an ~80px gap above the photo. Both run in the
+  // same task, so nothing is painted in between and there is no flash.
+  stage.classList.add('on');
+  void document.body.offsetHeight;                  // flush the shrunk layout
+  const { W, H, railX, photoLeft = 0 } = layoutStage(room.aspect);
+  const tr = tileEl.getBoundingClientRect();
+  const ir = inner.getBoundingClientRect();
+  tileEl.classList.add('hidden');
+  viewport.classList.add('dim');
+  if (room.credit) {
+    const links = (room.credit.links || [])
+      .map(([label, url]) => `<a href="${url}" target="_blank" rel="noopener">${label}</a>`)
+      .join(' · ');
+    creditEl.innerHTML = `${room.credit.t}${links ? ' · ' + links : ''}`;
+    creditEl.title = room.credit.full || room.credit.t;
+    requestAnimationFrame(() => creditEl.classList.add('in'));
+  } else creditEl.innerHTML = '';
+  const dx = tr.left - ir.left, dy = tr.top - ir.top, s = tr.height / H;
+  photo.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
+  photo.getBoundingClientRect();
+  photo.style.transition = `transform ${ms(950)}ms cubic-bezier(.3,.7,0,1)`;
+  photo.style.transform = 'none';
+  // the art vanishes the instant the photo starts growing: by the time the
+  // card has any size, it already reads as the bare room
+  if (!mini) tween(200, p => setArtOpacity(1 - p)).catch(() => {});
+  await sleep(970);
+  photo.style.transition = '';
+  setPhase('expanded');
+  await sleep(150);
+  setPhase('empty');
+
+  // ---- green scan sweep over the bare room
+  photo.classList.add('scanning');
+  await sleep(1150);
+  photo.classList.remove('scanning');
+
+  // ---- annotations: leader lines with one joint, then labels.
+  // "piece needed" gets no line: the selection rect is about to point there
+  const anchors = mini ? MINI_ANCHORS : page.anchors;
+  const annos = [
+    { el: document.getElementById('an-pal'), a: anchors[0] },
+    { el: document.getElementById('an-sty'), a: anchors[1] },
+    { el: document.getElementById('an-bus'), a: anchors[2] },
+  ];
+  if (!mini) annos.push({ el: document.getElementById('an-need'), a: null });
+  document.getElementById('an-need').style.display = mini ? 'none' : '';
+  document.querySelector('#an-sty .val').textContent = mini ? MINI[id].style : room.style;
+  document.querySelector('#an-bus .val').textContent = mini ? MINI[id].busyness : room.busyness;
+  const fillChips = (csel, colors) => colors.forEach(c => {
+    const s = document.createElement('span'); s.style.background = c;
+    document.querySelector(csel).appendChild(s);
+  });
+  fillChips('#an-pal .chips:not(.acc)', room.palette);
+  fillChips('#an-pal .chips.acc', room.accents);
+  if (!mini) {
+    document.querySelector('#an-need .val').textContent = page.need;
+    document.getElementById('frame-val').textContent = page.frame;
+    fillChips('#an-need .chips.art', room.artPalette);
+  }
+
+  for (const { el, a } of annos) {
+    if (!a) {
+      el.classList.add('in');
+      el.querySelectorAll('.chips span').forEach((c, i) =>
+        setTimeout(() => c.classList.add('in'), ms(90 * i)));
+      await sleep(230);
+      continue;
+    }
+    const lr = el.getBoundingClientRect(), pr = inner.getBoundingClientRect();
+    const ey = lr.top - pr.top + 10;                       // label first-line y
+    const ax = a[0] * W, ay = a[1] * H;
+    const jx = W + Math.min(26, (railX - W) * 0.6);        // joint just off the photo
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', `M${ax},${ay} L${jx},${ey} L${railX - 6},${ey}`);
+    const dot = document.createElementNS(svgNS, 'circle');
+    dot.setAttribute('cx', ax); dot.setAttribute('cy', ay); dot.setAttribute('r', 2.5);
+    leads.append(dot, path);
+    const len = path.getTotalLength();
+    path.style.strokeDasharray = len;
+    path.style.strokeDashoffset = len;
+    await tween(420, (t) => { path.style.strokeDashoffset = len * (1 - t); }, easeOutQuint);
+    el.classList.add('in');
+    el.querySelectorAll('.chips span').forEach((c, i) =>
+      setTimeout(() => c.classList.add('in'), ms(90 * i)));
+    // Keep the newest annotation in view inside the rail. scrollIntoView() is
+    // not usable here: its `inline` axis defaults to 'nearest' too, and it was
+    // scrolling the rail SIDEWAYS, shearing the first letter off every label.
+    // Vertical only, and only when the row is actually out of view.
+    if (stacked()) {
+      const rr = rail.getBoundingClientRect(), er = el.getBoundingClientRect();
+      if (er.bottom > rr.bottom + 3) rail.scrollTop += er.bottom - rr.bottom + 3;
+      else if (er.top < rr.top - 3) rail.scrollTop -= rr.top - er.top + 3;
+    }
+    await sleep(230);
+  }
+  setPhase('annotated');
+  await sleep(650);
+
+  if (mini) {
+    // analysis only: hold the read, then fold back into the belt
+    setPhase('restored');
+    await sleep(1700);
+  } else {
+
+  // ---- cursor draws selection rect(s), match-tool style
+  const rects = [];
+  for (let i = 0; i < room.rects.length; i++) {
+    const [rx, ry, rw, rh] = room.rects[i];
+    const x0 = rx * W, y0 = ry * H, x1 = (rx + rw) * W, y1 = (ry + rh) * H;
+    if (i === 0) {
+      cursor.style.transform = `translate(${W * .58}px, ${H * .88}px)`;
+      cursor.style.opacity = 1; await sleep(220);
+    }
+    const c0 = getCursorXY();
+    await tween(i === 0 ? 640 : 520, p => setCursor(c0[0] + (x0 - c0[0]) * p, c0[1] + (y0 - c0[1]) * p));
+    await pressCursor();
+
+    const g = document.createElementNS(svgNS, 'g');
+    const mask = document.createElementNS(svgNS, 'path');
+    mask.setAttribute('fill', 'rgba(26,26,26,.18)'); mask.setAttribute('fill-rule', 'evenodd');
+    const rect = document.createElementNS(svgNS, 'rect');
+    rect.setAttribute('fill', 'none'); rect.setAttribute('stroke', '#eaeaea');
+    rect.setAttribute('stroke-width', 2); rect.setAttribute('stroke-dasharray', '8 6');
+    rect.style.filter = 'drop-shadow(0 0 3px rgba(0,0,0,.55))';
+    g.append(mask, rect); sel.appendChild(g);
+    await tween(950, p => {
+      const cx = x0 + (x1 - x0) * p, cy = y0 + (y1 - y0) * p;
+      setCursor(cx, cy);
+      rect.setAttribute('x', x0); rect.setAttribute('y', y0);
+      rect.setAttribute('width', Math.max(0, cx - x0));
+      rect.setAttribute('height', Math.max(0, cy - y0));
+      mask.setAttribute('d',
+        `M0,0H${W}V${H}H0Z M${x0},${y0}H${cx}V${cy}H${x0}Z`);
+    });
+    for (const [hx, hy] of [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]) {
+      const h = document.createElementNS(svgNS, 'rect');
+      h.setAttribute('x', hx - 4); h.setAttribute('y', hy - 4);
+      h.setAttribute('width', 8); h.setAttribute('height', 8);
+      h.setAttribute('fill', '#fff'); h.setAttribute('stroke', 'rgba(0,0,0,.35)');
+      g.appendChild(h);
+    }
+    const pill = document.createElement('div');
+    pill.className = 'dims-pill'; pill.textContent = page.dims[i];
+    pill.style.left = ((x0 + x1) / 2) + 'px'; pill.style.top = (y1 + 10) + 'px';
+    photo.appendChild(pill);
+    requestAnimationFrame(() => pill.style.opacity = 1);
+    rects.push({ rect, g });
+    await sleep(260);
+  }
+  cursor.style.opacity = 0;
+  setPhase('selected');
+
+  // ---- match strips spin (all simultaneously), land staggered
+  stripsBox.classList.toggle('duo', room.rects.length > 1);
+  const spins = room.rects.map((_, i) => buildStrip(room, page, i));
+  setPhase('spinning');
+  await Promise.all(spins.map((s, i) => s.run(2400 + i * 500)));
+  setPhase('matched');
+  await sleep(500);
+
+  // ---- payoff: the green outline collapses onto the painting's actual
+  // perspective quad while the artwork fades back onto the wall
+  const quads = room.quads || page.quads || room.rects.map(([x, y, w, h]) =>
+    [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
+  const polys = rects.map(({ g }, i) => {
+    g.remove();                                   // dashed rect, mask, handles
+    const poly = document.createElementNS(svgNS, 'polygon');
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', 'var(--green)');
+    poly.setAttribute('stroke-width', 2);
+    sel.appendChild(poly);
+    const [x, y, w, h] = room.rects[i];
+    return { poly, from: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], to: quads[i] };
+  });
+  const artFade = tween(850, p => setArtOpacity(p));
+  await tween(560, p => {
+    for (const { poly, from, to } of polys)
+      poly.setAttribute('points', from.map(([fx, fy], k) =>
+        `${(fx + (to[k][0] - fx) * p) * W},${(fy + (to[k][1] - fy) * p) * H}`).join(' '));
+  });
+  await artFade;
+  setPhase('restored');
+  await sleep(1400);
+  }
+
+  // ---- contract back into the belt
+  await tween(320, p => {
+    leads.style.opacity = rail.style.opacity = sel.style.opacity = 1 - p;
+    photo.querySelectorAll('.dims-pill').forEach(e => e.style.opacity = 1 - p);
+  });
+  const tr2 = tileEl.getBoundingClientRect();
+  const ir2 = inner.getBoundingClientRect();
+  photo.style.transition = `transform ${ms(750)}ms cubic-bezier(.45,0,.15,1)`;
+  photo.style.transform =
+    `translate(${tr2.left - ir2.left}px, ${tr2.top - ir2.top}px) scale(${tr2.height / H})`;
+  viewport.classList.remove('dim');
+  await sleep(770);
+  tileEl.classList.remove('hidden');
+  lastTile = null;
+  stage.classList.remove('on');
+  creditEl.classList.remove('in');
+  photo.style.transition = ''; photo.style.transform = 'none';
+  leads.style.opacity = rail.style.opacity = sel.style.opacity = 1;
+  setPhase('carousel');
+
+  // ease the belt back up to speed; re-arm by travel distance, not time,
+  // so a janky or throttled tab can't re-trigger the same room in place
+  await tween(600, p => { carSpeed = BASE * p; }, p => p * p);
+  carSpeed = BASE;
+  armX = x + 180;
+  cooldownUntil = performance.now() + 1500;
+  running = false;
+}
+
+function getCursorXY() {
+  const m = new DOMMatrixReadOnly(getComputedStyle(cursor).transform);
+  return [m.e, m.f];
+}
+function setCursor(cx, cy) { cursor.style.transform = `translate(${cx}px, ${cy}px)`; }
+async function pressCursor() {
+  cursor.firstElementChild.style.transition = `transform ${ms(140)}ms`;
+  cursor.firstElementChild.style.transform = 'scale(.8)';
+  await sleep(150);
+  cursor.firstElementChild.style.transform = 'scale(1)';
+}
+
+// one spinning strip; returns {run(duration)}
+function buildStrip(room, page, i) {
+  const wrap = document.createElement('div');
+  wrap.className = 'mstrip';
+  wrap.innerHTML = `<div class="cap">searching…</div>
+    <div class="win"><div class="mtrack"></div></div>`;
+  stripsBox.appendChild(wrap);
+  const mtrack = wrap.querySelector('.mtrack');
+  const cap = wrap.querySelector('.cap');
+  const thumbs = [];
+  const laps = 3;
+  for (let l = 0; l < laps; l++)
+    for (const d of shuffled(DATA.decoys, l + i)) thumbs.push(d);
+  thumbs.push(room.arts[i]);                        // target lands last
+  thumbs.push(...shuffled(DATA.decoys, 7 + i).slice(0, 3)); // a few past it
+  const targetIdx = thumbs.length - 4;
+  for (const t of thumbs) {
+    const th = document.createElement('div'); th.className = 'th';
+    const img = new Image(); img.src = A(t); th.appendChild(img);
+    mtrack.appendChild(th);
+  }
+  const duo = room.rects.length > 1;
+  const thW = duo ? 52 : 74, winW = duo ? 135 : 280;
+  const cell = thW + 8;
+  const endX = targetIdx * cell + 5 - (winW / 2 - thW / 2); // target centered
+  return {
+    async run(dur) {
+      wrap.classList.add('in');
+      await sleep(200);
+      mtrack.classList.add('blur');
+      setTimeout(() => mtrack.classList.remove('blur'), ms(dur * .55));
+      await tween(dur, p => {
+        mtrack.style.transform = `translateX(${-endX * p}px)`;
+      }, easeOutQuint);
+      const hit = mtrack.children[targetIdx];
+      hit.classList.add('hit');
+      cap.innerHTML = `<b>match found · ${page.match[i]}%</b>`;
+      await sleep(1000);
+    },
+  };
+}
+function shuffled(arr, seed) {
+  const a = [...arr];
+  let s = seed * 2654435761 % 4294967296;
+  for (let i = a.length - 1; i > 0; i--) {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+</script>
+<script>
+// local type preview: /?font=cormorant&where=headline|blurb|both (default headline).
+// The font file lives in dev/ (never deployed), so this only renders on localhost.
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('font') !== 'cormorant') return;
+  const st = document.createElement('style');
+  st.textContent = "@font-face { font-family: 'CormorantGaramond'; src: url('/dev/fonts-lab/CormorantGaramond.ttf'); font-weight: 300 700; }";
+  document.head.appendChild(st);
+  const where = q.get('where') || 'headline';
+  if (where === 'headline' || where === 'both') {
+    const h = document.querySelector('.hero-head h1');
+    h.style.fontFamily = "'CormorantGaramond', Georgia, serif";
+    h.style.fontWeight = '500';
+    h.style.fontSize = '3.8rem';
+    h.style.letterSpacing = '0';
+  }
+  if (where === 'blurb' || where === 'both') {
+    const b = document.querySelector('.hero-head p');
+    b.style.fontFamily = "'CormorantGaramond', Georgia, serif";
+    b.style.fontSize = '1.25rem';
+    b.style.fontWeight = '500';
+  }
+})();
+</script>
+</body>
+</html>

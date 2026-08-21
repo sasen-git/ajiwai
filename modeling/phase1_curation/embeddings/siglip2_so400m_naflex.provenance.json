@@ -1,0 +1,46 @@
+{
+  "model_id": "google/siglip2-so400m-patch16-naflex",
+  "revision": "cc24074f717b612951c2dead130904ab9b65a81e",
+  "embedding_call": "Siglip2Model.get_image_features (pooled image embedding)",
+  "dtype_inference": "bfloat16 (CPU)",
+  "dtype_saved": "float32",
+  "embedding_dim": 1152,
+  "preprocessing": "AutoProcessor defaults for the checkpoint (NaFlex native-aspect patchification)",
+  "processor_config": {
+    "image_processor_type": "Siglip2ImageProcessor",
+    "do_resize": true,
+    "resample": 2,
+    "do_rescale": true,
+    "rescale_factor": 0.00392156862745098,
+    "do_normalize": true,
+    "image_mean": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "image_std": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "do_convert_rgb": null,
+    "patch_size": 16,
+    "max_num_patches": 256
+  },
+  "n_embedded": 3606,
+  "n_failures": 0,
+  "failures": [],
+  "row_order": "sorted by (source, filename), deterministic",
+  "versions": {
+    "torch": "2.13.0",
+    "transformers": "5.15.0",
+    "numpy": "2.3.4",
+    "pillow": "11.3.0",
+    "huggingface_hub": "1.27.0"
+  },
+  "python": "3.12.11",
+  "device": "cpu",
+  "manifest": "/home/sasenefrem/Art_Deco/dataset/v2/manifest.csv",
+  "cohort_filter": "eligible_curation_classifier == True",
+  "timestamp_unix": 1786849070
+}

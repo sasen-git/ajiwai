@@ -1,0 +1,124 @@
+{
+ "frame-corner-gold.jpg": {
+  "file": "dev/frame-corner-gold.jpg",
+  "unsplashId": "WbH2fNjw1UA",
+  "author": "Adam Kring",
+  "source": "unsplash",
+  "license": "Unsplash license"
+ },
+ "px_19968239.jpg": {
+  "file": "dev/frames/px_19968239.jpg",
+  "source": "pexels",
+  "author": "Filipp Romanovski",
+  "url": "https://www.pexels.com/photo/painting-on-wall-in-museum-19968239/",
+  "license": "Pexels license"
+ },
+ "px_15247648.jpg": {
+  "file": "dev/frames/px_15247648.jpg",
+  "source": "pexels",
+  "author": "Mehmet Turgut  Kirkgoz",
+  "url": "https://www.pexels.com/photo/victorian-painting-on-wall-15247648/",
+  "license": "Pexels license"
+ },
+ "px_24862696_flip.jpg": {
+  "file": "dev/frames/px_24862696_flip.jpg",
+  "source": "pexels",
+  "author": "Furkan Salihoğlu",
+  "url": "https://www.pexels.com/photo/close-up-of-antique-frame-24862696/",
+  "license": "Pexels license",
+  "note": "flipped vertically (photo showed a bottom-left corner)"
+ },
+ "px_10397024.jpg": {
+  "file": "dev/frames/px_10397024.jpg",
+  "source": "pexels",
+  "author": "Ron Lach",
+  "url": "https://www.pexels.com/photo/vintage-botanical-illustration-of-amaryllis-hanging-on-wall-covered-with-floral-wallpaper-10397024/",
+  "license": "Pexels license"
+ },
+ "un_i3GHId-Yfk8.jpg": {
+  "file": "dev/frames/un_i3GHId-Yfk8.jpg",
+  "source": "unsplash",
+  "author": "Filipp Romanovski",
+  "url": "https://unsplash.com/photos/a-framed-portrait-of-a-man-in-military-uniform-i3GHId-Yfk8",
+  "license": "Unsplash license",
+  "download_location": "https://api.unsplash.com/photos/i3GHId-Yfk8/download?ixid=M3wxMDIxMjQyfDB8MXxzZWFyY2h8Mjd8fG9ybmF0ZSUyMGZyYW1lfGVufDB8fHx8MTc4NjU1NDUzM3ww"
+ },
+ "un_WVTlB9gTlsk.jpg": {
+  "file": "dev/frames/un_WVTlB9gTlsk.jpg",
+  "source": "unsplash",
+  "author": "Patrick von der Wehd",
+  "url": "https://unsplash.com/photos/a-gold-framed-mirror-hanging-on-a-wall-WVTlB9gTlsk",
+  "license": "Unsplash license",
+  "download_location": "https://api.unsplash.com/photos/WVTlB9gTlsk/download?ixid=M3wxMDIxMjQyfDB8MXxzZWFyY2h8M3x8b3JuYXRlJTIwZnJhbWV8ZW58MHx8fHwxNzg2NTU0NTMzfDA"
+ },
+ "px_2011173.jpg": {
+  "file": "dev/frames/px_2011173.jpg",
+  "source": "pexels",
+  "author": "Julia Sakelli",
+  "url": "https://www.pexels.com/photo/2011173/",
+  "license": "Pexels license"
+ },
+ "rp_1.jpg": {
+  "file": "dev/frames/rp_1.jpg",
+  "title": "baroque cartouche",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)",
+  "note": "preview JPEG with baked transparency checkerboard; keyed in-browser"
+ },
+ "rp_2.jpg": {
+  "file": "dev/frames/rp_2.jpg",
+  "title": "rope twist",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)",
+  "note": "preview JPEG with baked transparency checkerboard; keyed in-browser"
+ },
+ "rp_5.jpg": {
+  "file": "dev/frames/rp_5.jpg",
+  "title": "gothic spike",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)",
+  "note": "preview JPEG with baked transparency checkerboard; keyed in-browser"
+ },
+ "rp_6.jpg": {
+  "file": "dev/frames/rp_6.jpg",
+  "title": "pierced gold",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)",
+  "note": "preview JPEG with baked transparency checkerboard; keyed in-browser"
+ },
+ "rp_7.jpg": {
+  "file": "dev/frames/rp_7.jpg",
+  "title": "gold floral",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)",
+  "note": "preview JPEG with baked transparency checkerboard; keyed in-browser"
+ },
+ "rp_8.jpg": {
+  "file": "dev/frames/rp_8.jpg",
+  "title": "antique baroque",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)",
+  "note": "preview JPEG with baked transparency checkerboard; keyed in-browser"
+ },
+ "rp_40.jpg": {
+  "file": "dev/frames/rp_40.jpg",
+  "title": "Gold luxury frame, vintage decoration",
+  "openverseId": "7e74b284",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)"
+ },
+ "rp_46.jpg": {
+  "file": "dev/frames/rp_46.jpg",
+  "title": "Gold lion frame, vintage decoration",
+  "openverseId": "9a1cff7d",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)"
+ },
+ "rp_54.jpg": {
+  "file": "dev/frames/rp_54.jpg",
+  "title": "Silver ornamental png frame sticker",
+  "openverseId": "0e8fd76d",
+  "source": "rawpixel via Openverse",
+  "license": "CC0 (Openverse license filter cc0/pdm)"
+ }
+}

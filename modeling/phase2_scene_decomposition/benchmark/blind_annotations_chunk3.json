@@ -1,0 +1,103 @@
+[
+{"idx": 233, "instances": [
+  {"id": "a1", "loc": "gallery top row far left, Bauhaus poster beside window", "size": "small", "kind": "poster", "flags": []},
+  {"id": "a2", "loc": "gallery top row 2nd, black/white abstract shapes poster", "size": "small", "kind": "poster", "flags": []},
+  {"id": "a3", "loc": "gallery top row 3rd, red Rothko Chillida poster", "size": "small", "kind": "poster", "flags": []},
+  {"id": "a4", "loc": "gallery top row 4th, yellow beta poster", "size": "small", "kind": "poster", "flags": []},
+  {"id": "a5", "loc": "gallery top row far right, orange abstract poster", "size": "small", "kind": "poster", "flags": []},
+  {"id": "a6", "loc": "gallery bottom row far left, orange poster behind palm", "size": "small", "kind": "poster", "flags": ["occluded"]},
+  {"id": "a7", "loc": "gallery bottom row 2nd, Stay Focused Make It Happen poster", "size": "small", "kind": "poster", "flags": []},
+  {"id": "a8", "loc": "gallery bottom row 3rd, yellow poster with black birds", "size": "small", "kind": "poster", "flags": []},
+  {"id": "a9", "loc": "gallery bottom row 4th, red/pink poster behind fern", "size": "small", "kind": "poster", "flags": ["occluded"]},
+  {"id": "a10", "loc": "gallery bottom row far right, white poster with black lines", "size": "small", "kind": "poster", "flags": []},
+  {"id": "a11", "loc": "above fireplace, center chimney breast, BW tree-avenue photo", "size": "small", "kind": "photo", "flags": []}
+], "gallery_wall": true, "mural": false, "note": "10-poster grid over bench seat plus fireplace photo"},
+{"idx": 234, "instances": [
+  {"id": "a1", "loc": "left wall, framed abstract green/pink print", "size": "small", "kind": "framed", "flags": []},
+  {"id": "a2", "loc": "left of chimney breast, cream macrame/woven hanging", "size": "small", "kind": "tapestry", "flags": []},
+  {"id": "a3", "loc": "above mantel, framed aerial pink-lake photo", "size": "small", "kind": "photo", "flags": []},
+  {"id": "a4", "loc": "right wall left of window, blue print with white figures", "size": "small", "kind": "framed", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "three frames plus woven hanging"},
+{"idx": 235, "instances": [
+  {"id": "a1", "loc": "on white brick wall above hearth bench, right of window, pastel abstract landscape", "size": "medium", "kind": "framed", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "single large canvas in thin white frame"},
+{"idx": 242, "instances": [
+  {"id": "a1", "loc": "back wall left of center, above chairs, BW faces line-art canvas", "size": "small", "kind": "unframed_canvas", "flags": []},
+  {"id": "a2", "loc": "back wall center above table, framed butterfly print", "size": "small", "kind": "framed", "flags": []},
+  {"id": "a3", "loc": "back wall right of butterfly, black palette-shaped wall piece", "size": "tiny", "kind": "other", "flags": []},
+  {"id": "a4", "loc": "back wall below a3, blue/white palette-shaped wall piece", "size": "tiny", "kind": "other", "flags": []},
+  {"id": "a5", "loc": "right wall right of door, angel/winged figure painting in carved frame", "size": "small", "kind": "framed", "flags": []},
+  {"id": "a6", "loc": "far right edge, print with figures leaning by gold mirror", "size": "tiny", "kind": "leaning", "flags": ["truncated", "occluded"]}
+], "gallery_wall": false, "mural": false, "note": "palette cutouts counted as flat wall pieces"},
+{"idx": 254, "instances": [
+  {"id": "a1", "loc": "above yellow sofa, three seated figures painting, timber float frame", "size": "medium", "kind": "framed", "flags": []},
+  {"id": "a2", "loc": "hallway wall seen through left doorway, framed aerial beach print", "size": "small", "kind": "framed", "flags": ["through_doorway", "truncated"]}
+], "gallery_wall": false, "mural": false, "note": "main sofa painting plus hallway piece"},
+{"idx": 258, "instances": [
+  {"id": "a1", "loc": "above sofa, centered on back wall, white crumpled-textile relief canvas", "size": "medium", "kind": "unframed_canvas", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "single textural white work, ~15% of frame"},
+{"idx": 264, "instances": [
+  {"id": "a1", "loc": "right panel, picture ledge above bed, wood-framed BW mountain photo", "size": "small", "kind": "photo", "flags": []},
+  {"id": "a2", "loc": "right panel, picture ledge right of a1, small white-framed blue print", "size": "tiny", "kind": "framed", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "diptych image; art only on bedroom ledge"},
+{"idx": 265, "instances": [
+  {"id": "a1", "loc": "above bed left, wood-framed sepia street-scene drawing", "size": "medium", "kind": "framed", "flags": []},
+  {"id": "a2", "loc": "above bedside table, below-right of a1, small blue interior painting", "size": "small", "kind": "framed", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "two-piece arrangement over bed"},
+{"idx": 274, "instances": [
+  {"id": "a1", "loc": "brick wall left of bed, large framed Mean Streets movie poster", "size": "medium", "kind": "poster", "flags": ["occluded"]},
+  {"id": "a2", "loc": "brick wall above bed head, wood-framed tree/garden photo", "size": "small", "kind": "photo", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "a2 possibly window; reads as framed print"},
+{"idx": 276, "instances": [
+  {"id": "a1", "loc": "above bed, timber-framed cream/peach swirl print", "size": "medium", "kind": "framed", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "hat on wall excluded"},
+{"idx": 278, "instances": [
+  {"id": "a1", "loc": "left wall above sofa, blue-framed green/blue abstract print", "size": "small", "kind": "framed", "flags": ["truncated"]}
+], "gallery_wall": false, "mural": false, "note": "shelf photo frames and wall plate excluded"},
+{"idx": 295, "instances": [
+  {"id": "a1", "loc": "above blue sofa on diagonal-boarded wall, landscape painting in dark ornate frame", "size": "small", "kind": "framed", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "hat at right edge excluded"},
+{"idx": 285, "instances": [], "gallery_wall": false, "mural": false, "note": "tabletop close-up; background too blurred, no clear art"},
+{"idx": 290, "instances": [], "gallery_wall": false, "mural": false, "note": "decorative plate on counter excluded"},
+{"idx": 293, "instances": [], "gallery_wall": false, "mural": false, "note": "sculpture on piano only; no wall art"},
+{"idx": 304, "instances": [
+  {"id": "a1", "loc": "above bed, right wall, green reclining-nude painting", "size": "medium", "kind": "framed", "flags": ["truncated"]}
+], "gallery_wall": false, "mural": false, "note": "mirror shows reflection of second small framed piece"},
+{"idx": 308, "instances": [
+  {"id": "a1", "loc": "above fireplace mantel, gold-framed ink figure drawing", "size": "medium", "kind": "framed", "flags": []}
+], "gallery_wall": false, "mural": false, "note": "patterned wallpaper, not a mural"},
+{"idx": 309, "instances": [
+  {"id": "a1", "loc": "upper left wall above bed, white mixed-media panel with orange figure and collaged prints", "size": "medium", "kind": "unframed_canvas", "flags": []},
+  {"id": "a2", "loc": "behind bed head, wide framed ochre abstract on map-like ground", "size": "medium", "kind": "framed", "flags": ["truncated"]},
+  {"id": "a3", "loc": "right of window, tall orange pastel face portrait panel", "size": "medium", "kind": "unframed_canvas", "flags": []},
+  {"id": "a4", "loc": "on wardrobe face upper right, round BW photo portrait", "size": "small", "kind": "photo", "flags": []},
+  {"id": "a5", "loc": "on wardrobe face below a4, ochre painted portrait board", "size": "small", "kind": "unframed_canvas", "flags": []},
+  {"id": "a6", "loc": "center foreground, canvas back leaning against armchair", "size": "medium", "kind": "leaning", "flags": []},
+  {"id": "a7", "loc": "right, green/yellow pastel painting leaning at desk", "size": "small", "kind": "leaning", "flags": ["occluded"]},
+  {"id": "a8", "loc": "bottom right corner, pine-framed painting with red figure leaning", "size": "medium", "kind": "leaning", "flags": ["truncated", "occluded"]},
+  {"id": "a9", "loc": "right of armchair, wood-framed work leaning, edge-on", "size": "small", "kind": "leaning", "flags": ["occluded"]},
+  {"id": "cluster1", "loc": "bottom-left foreground, stack of leaning framed canvases", "size": "medium", "kind": "cluster", "count_est": 5, "flags": ["truncated", "occluded"]}
+], "gallery_wall": false, "mural": false, "note": "artist studio; many stacked leaning works"},
+{"idx": 312, "instances": [
+  {"id": "a1", "loc": "on red velvet hanging above headboard, gold-framed very dark portrait", "size": "medium", "kind": "framed", "flags": []},
+  {"id": "a2", "loc": "far right edge beside corner cupboard, gilt frame sliver", "size": "tiny", "kind": "framed", "flags": ["truncated"]}
+], "gallery_wall": false, "mural": false, "note": "dark canopy bed; second frame barely visible"},
+{"idx": 314, "instances": [
+  {"id": "a1", "loc": "top of back wall, long folk-art board of repeated heads", "size": "medium", "kind": "other", "flags": []},
+  {"id": "a2", "loc": "top left corner, white-framed jar drawing", "size": "tiny", "kind": "framed", "flags": ["truncated"]},
+  {"id": "a3", "loc": "left edge below a2, red-framed BW drawing", "size": "tiny", "kind": "framed", "flags": ["truncated"]},
+  {"id": "a4", "loc": "back wall upper left, framed BW three-face photo strip", "size": "tiny", "kind": "photo", "flags": []},
+  {"id": "a5", "loc": "back wall left, folk portrait of two figures on blue, maroon frame", "size": "small", "kind": "framed", "flags": []},
+  {"id": "a6", "loc": "back wall center, portrait of woman in red glasses with dog", "size": "small", "kind": "framed", "flags": []},
+  {"id": "a7", "loc": "back wall center below a6, wood-framed street/bus photo", "size": "small", "kind": "photo", "flags": []},
+  {"id": "a8", "loc": "back wall right of mask, three Hasidic men drawing, red mat", "size": "small", "kind": "framed", "flags": []},
+  {"id": "a9", "loc": "right end of back wall top, small white-framed figure print", "size": "tiny", "kind": "framed", "flags": []},
+  {"id": "a10", "loc": "right end of back wall, small yellow-edged figure painting", "size": "tiny", "kind": "unframed_canvas", "flags": []},
+  {"id": "a11", "loc": "right end of back wall below a10, framed plaque with portrait and text", "size": "tiny", "kind": "framed", "flags": []},
+  {"id": "a12", "loc": "top right corner on near wall, framed reddish piece", "size": "small", "kind": "framed", "flags": ["truncated"]},
+  {"id": "a13", "loc": "leaning on sideboard left, large Basquiat-style crowned-figures drawing", "size": "medium", "kind": "leaning", "flags": ["occluded"]},
+  {"id": "a14", "loc": "leaning on sideboard center, large framed photo of hands holding food", "size": "medium", "kind": "leaning", "flags": ["occluded"]},
+  {"id": "a15", "loc": "leaning on sideboard right, framed BW scribble drawing", "size": "small", "kind": "leaning", "flags": []},
+  {"id": "a16", "loc": "on sideboard in front of a13/a14, tiny red-framed picture", "size": "tiny", "kind": "leaning", "flags": ["occluded"]}
+], "gallery_wall": true, "mural": false, "note": "dense collector wall; African mask excluded"}
+]

@@ -1,0 +1,21 @@
+https://ajiwai.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.ajiwai.pages.dev/*
+  X-Robots-Tag: noindex
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# The sign-in modal must not be loadable in someone else's iframe, and the
+# artist's upload flow posts image bytes, so keep connect/img local plus the
+# few third parties actually used (Google Identity, Stripe Checkout redirect).
+/app
+  Content-Security-Policy: frame-ancestors 'none'
+
+/
+  Content-Security-Policy: frame-ancestors 'none'

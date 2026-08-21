@@ -1,0 +1,74 @@
+{
+  "policy": {
+    "detector_threshold": 0.2,
+    "box_area_cap": 0.18,
+    "sam_patch_overlap_threshold": 0.25
+  },
+  "results": [
+    {
+      "image_id": "scrape|675.jpg",
+      "grid": [
+        13,
+        19
+      ],
+      "detector_boxes": 8,
+      "sam_pixel_fraction": 0.0993808095952024,
+      "ignored_patches": 30,
+      "total_real_patches": 247,
+      "ignored_patch_fraction": 0.1214574898785425,
+      "original_masked_cosine": 0.973533034324646
+    },
+    {
+      "image_id": "scrape|531.jpg",
+      "grid": [
+        16,
+        16
+      ],
+      "detector_boxes": 9,
+      "sam_pixel_fraction": 0.10625625,
+      "ignored_patches": 33,
+      "total_real_patches": 256,
+      "ignored_patch_fraction": 0.12890625,
+      "original_masked_cosine": 0.9462454915046692
+    },
+    {
+      "image_id": "tdf|living_555_stylist-kelly-thompsons-colour-rich-happy-ho_kellyt.jpg",
+      "grid": [
+        18,
+        14
+      ],
+      "detector_boxes": 8,
+      "sam_pixel_fraction": 0.12043409829406986,
+      "ignored_patches": 35,
+      "total_real_patches": 252,
+      "ignored_patch_fraction": 0.1388888888888889,
+      "original_masked_cosine": 0.9662694334983826
+    },
+    {
+      "image_id": "woi|bedroom_130_the-chesa-planta-is-a-place-of-cultural-sign_657867.jpg",
+      "grid": [
+        13,
+        19
+      ],
+      "detector_boxes": 6,
+      "sam_pixel_fraction": 0.09442104616895874,
+      "ignored_patches": 26,
+      "total_real_patches": 247,
+      "ignored_patch_fraction": 0.10526315789473684,
+      "original_masked_cosine": 0.9485486745834351
+    },
+    {
+      "image_id": "woi|bedroom_088_artist-and-muse-lydia-corbett-uses-her-prove_6a60d3.jpg",
+      "grid": [
+        18,
+        14
+      ],
+      "detector_boxes": 14,
+      "sam_pixel_fraction": 0.05828540357660705,
+      "ignored_patches": 23,
+      "total_real_patches": 252,
+      "ignored_patch_fraction": 0.09126984126984126,
+      "original_masked_cosine": 0.9785336852073669
+    }
+  ]
+}

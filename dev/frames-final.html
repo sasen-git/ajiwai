@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>final frame set — tones</title>
+<style>
+  body { margin: 0; padding: 26px 34px 90px; font: 14px/1.45 system-ui, sans-serif;
+         background: #e9e6df; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .note { color: #777; font-size: 12.5px; margin: 0 0 18px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(600px, 1fr)); gap: 30px; }
+  .duo { background: #dedad2; border-radius: 8px; padding: 30px 12px 12px; position: relative; }
+  .duo .pair { display: flex; gap: 26px; justify-content: center; align-items: center; min-height: 300px; }
+  .duo .lbl { position: absolute; left: 14px; top: 8px; font-size: 12.5px; color: #555; font-weight: 600; }
+  .duo.building .pair { opacity: 0.45; }
+  .tones { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; justify-content: center; }
+  .tones button { border: 1px solid #b9b3a4; background: #efece4; border-radius: 10px;
+                  padding: 2px 9px; font-size: 11.5px; cursor: pointer; color: #444; }
+  .tones button.active { background: #2a7f00; color: #fff; border-color: #2a7f00; }
+  .tune { margin-top: 8px; text-align: center; }
+  .tune summary { font-size: 11.5px; color: #666; cursor: pointer; }
+  .tune .sliders { display: grid; grid-template-columns: auto 1fr auto; gap: 3px 8px;
+                   max-width: 420px; margin: 8px auto 0; font-size: 11px; color: #555; align-items: center; }
+  .tune input[type=range] { width: 100%; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fffef9; border-top: 1px solid #c9c4b8;
+         padding: 12px 34px; display: flex; gap: 18px; align-items: center; z-index: 5; }
+  #bar button { background: #2a7f00; color: #fff; border: 0; border-radius: 8px; padding: 10px 22px;
+                font-size: 14.5px; cursor: pointer; }
+  #result { color: #2a7f00; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>final frame set — pick a tone per frame</h1>
+<p class="note">13 frames, each shown landscape + portrait. Click a tone chip to re-render that frame,
+or open <b>fine-tune</b> for exact control (age = sepia, warmth = hue, colour = saturation, depth = brightness).
+Choices persist here; <b>save tones</b> sends them to me. <span id="progress"></span></p>
+<div id="grid"></div>
+<div id="bar">
+  <button id="save">save tones</button>
+  <span id="status"></span>
+  <span id="result"></span>
+</div>
+
+<script src="/dev/frame-atlas.js"></script>
+<script>
+const ARTS = ['/art/436005.jpg', '/art/435882.jpg'];
+const $ = (s) => document.querySelector(s);
+const FINAL = [
+  { id: 'u_15', src: '/dev/frames/user/u_15.png', patina: 0.35, tone: 'antique gold' },
+  { id: 'u_16', src: '/dev/frames/user/u_16.png', patina: 0.25, tone: { sepia: 0, hue: 0, sat: 0.85, bright: 0.9 } },
+  { id: 'u_17', src: '/dev/frames/user/u_17.png', patina: 0.25, keyThr: 75, tone: { sepia: 0, hue: 0, sat: 0.85, bright: 0.95 } },
+  { id: 'rp_2', src: '/dev/frames/rp_2.jpg', patina: 0.5, tone: { sepia: 0.35, hue: -10, sat: 0.45, bright: 0.6 } },
+  { id: 'rp_6', src: '/dev/frames/rp_6.jpg', patina: 0.65, tone: { sepia: 0.3, hue: 4, sat: 0.5, bright: 0.68 },
+    geom: { cx: 177, cy: 53, ix: 410, iy: 285, centerX: [556, 754], centerY: [545, 760] } },
+  { id: 'rp_8', src: '/dev/frames/rp_8.jpg', patina: 0.35, tone: { sepia: 0.15, hue: 0, sat: 0.8, bright: 0.9 } },
+  { id: 'sw_001', src: '/dev/frames/sweep/sw_001.jpg', patina: 0.4, tone: 'antique gold' },
+  { id: 'sw_036', src: '/dev/frames/sweep/sw_036.jpg', patina: 0.4, tone: 'antique gold' },
+  { id: 'sw_037', src: '/dev/frames/sweep/sw_037.jpg', patina: 0.4, tone: 'antique gold' },
+  { id: 'sw_040', src: '/dev/frames/sweep/sw_040.jpg', patina: 0.4, tone: 'antique gold' },
+  { id: 'sw_049', src: '/dev/frames/sweep/sw_049.jpg', patina: 0.4, tone: 'antique gold' },
+  { id: 'sw_055', src: '/dev/frames/sweep/sw_055.jpg', patina: 0.4, tone: 'antique gold' },
+  { id: 'sw_064', src: '/dev/frames/sweep/sw_064.jpg', patina: 0.4, tone: 'antique gold' },
+];
+const toneOf = (t) => typeof t === 'string' ? { ...window.FRAME_TONES[t] } : { ...t };
+const saved = JSON.parse(localStorage.getItem('frameTones') || '{}');
+const state = {};   // id → {tone:{sepia,hue,sat,bright}, preset}
+for (const fr of FINAL) {
+  state[fr.id] = saved[fr.id] || { preset: typeof fr.tone === 'string' ? fr.tone : 'custom', tone: toneOf(fr.tone) };
+}
+const persist = () => localStorage.setItem('frameTones', JSON.stringify(state));
+
+async function renderPair(fr, pairEl) {
+  const t = state[fr.id].tone;
+  const filter = window.toneFilter(t);
+  pairEl.innerHTML = '';
+  const o = { patina: fr.patina, filter };
+  if (fr.geom) o.geom = fr.geom;
+  if (fr.keyThr) o.keyThr = fr.keyThr;
+  const aL = await window.photoAtlasOrnate({ src: fr.src, aspect: 320 / 244, ...o });
+  pairEl.appendChild(window.ornateFramed(ARTS[0], aL, 30, 320, 244));
+  const aP = await window.photoAtlasOrnate({ src: fr.src, aspect: 196 / 268, ...o });
+  pairEl.appendChild(window.ornateFramed(ARTS[1], aP, 26, 196, 268));
+}
+
+function slider(label, key, min, max, step, fr, onchange) {
+  const t = state[fr.id].tone;
+  return `<span>${label}</span>
+    <input type="range" min="${min}" max="${max}" step="${step}" value="${t[key]}" data-key="${key}">
+    <span data-val="${key}">${t[key]}</span>`;
+}
+
+(async () => {
+  let done = 0;
+  for (const fr of FINAL) {
+    const duo = document.createElement('div');
+    duo.className = 'duo';
+    duo.innerHTML = `<div class="lbl">${fr.id}</div><div class="pair"></div>
+      <div class="tones"></div>
+      <details class="tune"><summary>fine-tune</summary><div class="sliders">
+        ${slider('age', 'sepia', 0, 0.7, 0.01, fr)}
+        ${slider('warmth', 'hue', -40, 190, 1, fr)}
+        ${slider('colour', 'sat', 0.05, 1.6, 0.01, fr)}
+        ${slider('depth', 'bright', 0.3, 1.45, 0.01, fr)}
+      </div></details>`;
+    const tonesEl = duo.querySelector('.tones');
+    for (const name of Object.keys(window.FRAME_TONES)) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (state[fr.id].preset === name) b.classList.add('active');
+      b.onclick = async () => {
+        state[fr.id] = { preset: name, tone: toneOf(name) };
+        persist();
+        tonesEl.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+        duo.querySelectorAll('input[type=range]').forEach(inp => {
+          inp.value = state[fr.id].tone[inp.dataset.key];
+          duo.querySelector(`[data-val="${inp.dataset.key}"]`).textContent = inp.value;
+        });
+        duo.classList.add('building');
+        await renderPair(fr, duo.querySelector('.pair'));
+        duo.classList.remove('building');
+      };
+      tonesEl.appendChild(b);
+    }
+    let deb;
+    duo.querySelectorAll('input[type=range]').forEach(inp => {
+      inp.oninput = () => {
+        state[fr.id].tone[inp.dataset.key] = +inp.value;
+        state[fr.id].preset = 'custom';
+        duo.querySelector(`[data-val="${inp.dataset.key}"]`).textContent = inp.value;
+        tonesEl.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+        persist();
+        clearTimeout(deb);
+        deb = setTimeout(async () => {
+          duo.classList.add('building');
+          await renderPair(fr, duo.querySelector('.pair'));
+          duo.classList.remove('building');
+        }, 350);
+      };
+    });
+    $('#grid').appendChild(duo);
+    await renderPair(fr, duo.querySelector('.pair'));
+    done++;
+    $('#progress').textContent = done < FINAL.length ? `building ${done}/${FINAL.length}…` : '';
+    await new Promise(r => setTimeout(r, 0));
+  }
+  window.__ready = true;
+})();
+
+$('#save').onclick = async () => {
+  $('#status').textContent = 'saving…';
+  try {
+    const res = await fetch('/api/dev-picks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'frame-tones', tones: state }),
+    });
+    const j = await res.json();
+    $('#status').textContent = '';
+    $('#result').textContent = `saved ✓ (${j.saved})`;
+  } catch (e) { $('#status').textContent = 'save failed: ' + e.message; }
+};
+</script>
+</body>
+</html>

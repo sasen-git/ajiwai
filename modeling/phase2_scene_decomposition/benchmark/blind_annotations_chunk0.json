@@ -1,0 +1,79 @@
+[
+  {"idx": 3, "instances": [
+    {"id": "a1", "loc": "above bed headboard, centered on herringbone accent wall", "size": "small", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "single abstract diptych-style painting"},
+  {"idx": 5, "instances": [
+    {"id": "a1", "loc": "left wall above black chest, leftmost, cut by image edge", "size": "small", "kind": "framed", "flags": ["truncated"]},
+    {"id": "a2", "loc": "left wall above black chest, right of a1", "size": "small", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": true, "note": "painted botanical wall decoration behind frames"},
+  {"idx": 8, "instances": [
+    {"id": "a1", "loc": "above bed headboard, between lamps", "size": "large", "kind": "photo", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "one huge framed lion photograph"},
+  {"idx": 12, "instances": [
+    {"id": "a1", "loc": "right wall above headboard", "size": "medium", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "back wall between window and corner, left of bed", "size": "tiny", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "underwater swimmer print plus small red abstract"},
+  {"idx": 13, "instances": [
+    {"id": "a1", "loc": "above bed headboard, centered", "size": "small", "kind": "tapestry", "flags": []},
+    {"id": "a2", "loc": "right wall between doorway and window", "size": "medium", "kind": "unframed_canvas", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "blue fiber wall hanging plus abstract canvas"},
+  {"idx": 17, "instances": [
+    {"id": "a1", "loc": "above green headboard, back wall", "size": "large", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "single monumental wave drawing"},
+  {"idx": 19, "instances": [
+    {"id": "a1", "loc": "wood-paneled back wall above yellow sectional", "size": "small", "kind": "unframed_canvas", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "one geometric canvas on paneling"},
+  {"idx": 31, "instances": [
+    {"id": "a1", "loc": "left wall behind pair of armchairs, cut by left edge", "size": "large", "kind": "framed", "flags": ["truncated"]}
+  ], "gallery_wall": false, "mural": false, "note": "oversized red-on-beige abstract"},
+  {"idx": 33, "instances": [
+    {"id": "a1", "loc": "walnut-paneled wall above sectional, left of shelving niche", "size": "small", "kind": "unframed_canvas", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "dark textured square canvas, dim room"},
+  {"idx": 34, "instances": [
+    {"id": "a1", "loc": "left wall above white sofa", "size": "medium", "kind": "tapestry", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "Lurcat tapestry only artwork"},
+  {"idx": 36, "instances": [], "gallery_wall": false, "mural": true, "note": "chinoiserie scenic wallpaper throughout, no discrete art"},
+  {"idx": 43, "instances": [
+    {"id": "a1", "loc": "above fireplace mantel, below chandelier", "size": "medium", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "far right, on wall beyond open glass door", "size": "tiny", "kind": "framed", "flags": ["distant", "through_doorway", "occluded"]}
+  ], "gallery_wall": false, "mural": false, "note": "mantel painting; small piece behind glass door"},
+  {"idx": 48, "instances": [
+    {"id": "a1", "loc": "above fireplace mantel, centered on gable wall", "size": "medium", "kind": "tapestry", "flags": []},
+    {"id": "a2", "loc": "far left wall at image edge, above draped table", "size": "tiny", "kind": "framed", "flags": ["truncated"]}
+  ], "gallery_wall": false, "mural": false, "note": "plaster relief plaques flanking tapestry excluded"},
+  {"idx": 52, "instances": [
+    {"id": "a1", "loc": "left wall upper, left of curtain", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "left wall lower, below a1", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a3", "loc": "stone wall between curtains, above speaker", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a4", "loc": "right stone wall above curved white sofa", "size": "small", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "four colorful naive works on stone walls"},
+  {"idx": 57, "instances": [
+    {"id": "a1", "loc": "left wall, left of window, cut by image edge", "size": "small", "kind": "framed", "flags": ["truncated"]},
+    {"id": "a2", "loc": "back wall between center window and corner window", "size": "small", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "two dark celestial crescent paintings"},
+  {"idx": 58, "instances": [
+    {"id": "a1", "loc": "far left entry wall, small white-mat print", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "left wall left of hanging guitar, striped print", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a3", "loc": "back wall gallery, upper left, silver-framed B/W print", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a4", "loc": "back wall gallery, lower left, red figure print", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a5", "loc": "back wall gallery top row, brown portrait", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a6", "loc": "back wall gallery top row, pearl-earring girl print", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a7", "loc": "back wall gallery center, large B/W building photo", "size": "medium", "kind": "photo", "flags": []},
+    {"id": "a8", "loc": "back wall gallery top, black-framed vase print", "size": "small", "kind": "framed", "flags": []},
+    {"id": "a9", "loc": "back wall gallery top right, small blue sketch", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a10", "loc": "back wall gallery right, Edvard Munch exhibition poster", "size": "medium", "kind": "poster", "flags": []},
+    {"id": "a11", "loc": "right end of wall above side table, western cowboy print", "size": "medium", "kind": "framed", "flags": []}
+  ], "gallery_wall": true, "mural": false, "note": "dense 11-piece gallery wall over sofa"},
+  {"idx": 66, "instances": [
+    {"id": "a1", "loc": "back wall above banquette, right of window", "size": "medium", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "left wall above daybed", "size": "tiny", "kind": "photo", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "large figure drawing plus small photo"},
+  {"idx": 72, "instances": [
+    {"id": "a1", "loc": "right wall above sofa, cut by right edge", "size": "medium", "kind": "photo", "flags": ["truncated"]}
+  ], "gallery_wall": false, "mural": false, "note": "single landscape photograph, partially out of frame"},
+  {"idx": 74, "instances": [
+    {"id": "a1", "loc": "concrete wall between clerestory and lower windows, left of pair", "size": "tiny", "kind": "framed", "flags": []},
+    {"id": "a2", "loc": "same wall, right of a1", "size": "tiny", "kind": "framed", "flags": []}
+  ], "gallery_wall": false, "mural": false, "note": "pair of small B/W framed works"},
+  {"idx": 82, "instances": [], "gallery_wall": false, "mural": false, "note": "vertical wall piece is light sculpture, excluded"}
+]

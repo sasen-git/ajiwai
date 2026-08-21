@@ -1,0 +1,23 @@
+{
+ "chosen": [
+  "u_15",
+  "u_16",
+  "u_17",
+  "rp_2",
+  "rp_6",
+  "rp_8",
+  "sw_001",
+  "sw_036",
+  "sw_037",
+  "sw_040",
+  "sw_049",
+  "sw_055",
+  "sw_064"
+ ],
+ "droppedAsRedundant": [
+  "sw_094",
+  "sw_003"
+ ],
+ "pickedBySasen": "2026-08-12, dev/picks/frame-picks-20260812-221944.json",
+ "note": "configs (filter/patina/geom overrides) live in dev/frames-final.html FINAL[]"
+}

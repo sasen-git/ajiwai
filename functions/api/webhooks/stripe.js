@@ -1,0 +1,111 @@
+import { json } from '../../lib/session.js';
+import { confirmOrderPayment } from '../../lib/fulfill.js';
+
+// Stripe webhook: signature-verified and idempotent from day one. The browser
+// can NEVER confirm a payment — only this endpoint can. Every financial state
+// transition is recorded in the append-only financial_events log.
+
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function verifyStripeSignature(payload, header, secret) {
+  // Parse `t=...,v1=...,v1=...` — ignore v0 and any non-v1 scheme (downgrade
+  // guard). Multiple v1 signatures occur while an endpoint secret is rolling.
+  let t = null;
+  const v1 = [];
+  for (const part of header.split(',')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    const k = part.slice(0, i);
+    const v = part.slice(i + 1);
+    if (k === 't') t = v;
+    else if (k === 'v1') v1.push(v);
+  }
+  if (!t || !v1.length) return false;
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false; // 5-min tolerance
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(`${t}.${payload}`));
+  const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return v1.some((candidate) => timingSafeEqual(hex, candidate));
+}
+
+const logEvent = (db, orderId, kind, detail) => db.prepare(
+  'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
+  .bind(orderId, kind, JSON.stringify(detail || {}), Date.now()).run();
+
+export async function onRequestPost(context) {
+  const secret = context.env.STRIPE_WEBHOOK_SECRET;
+  if (!secret) return json({ error: 'webhooks not configured' }, 501);
+  const payload = await context.request.text();
+  const header = context.request.headers.get('stripe-signature') || '';
+  if (!(await verifyStripeSignature(payload, header, secret))) {
+    return json({ error: 'bad signature' }, 401);
+  }
+  let event;
+  try { event = JSON.parse(payload); } catch { return json({ error: 'bad payload' }, 400); }
+  const db = context.env.DB;
+
+  // idempotency: first delivery wins, replays are acknowledged and ignored
+  try {
+    await db.prepare(
+      'INSERT INTO webhook_events (provider_event_id, provider, kind, received_at) VALUES (?,?,?,?)')
+      .bind(event.id, 'stripe', event.type, Date.now()).run();
+  } catch {
+    return json({ ok: true, duplicate: true });
+  }
+
+  const obj = event.data?.object || {};
+  const now = Date.now();
+
+  if (event.type === 'checkout.session.completed') {
+    const orderId = obj.metadata?.order_id || obj.client_reference_id;
+    const order = orderId
+      ? await db.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first() : null;
+    if (order) {
+      // atomically confirm (or refund a double-sale) — same logic as reconcile
+      await confirmOrderPayment(context.env, db, order,
+        { paymentIntent: obj.payment_intent, sessionId: obj.id, ctx: context });
+    }
+  } else if (event.type === 'checkout.session.expired') {
+    const orderId = obj.metadata?.order_id || obj.client_reference_id;
+    const order = orderId
+      ? await db.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first() : null;
+    if (order && order.payment_status !== 'paid') {
+      await db.prepare(
+        "UPDATE orders SET order_status = 'cancelled', payment_status = 'canceled', updated_at = ? WHERE id = ?")
+        .bind(now, orderId).run();
+      await db.prepare(
+        `UPDATE checkout_reservations SET status = 'released'
+         WHERE artwork_id = ? AND user_id = ? AND status = 'active'`)
+        .bind(order.artwork_id, order.buyer_id).run();
+      await logEvent(db, orderId, 'checkout_expired', { stripeSession: obj.id });
+    }
+  } else if (event.type === 'charge.refunded') {
+    const order = obj.payment_intent
+      ? await db.prepare('SELECT * FROM orders WHERE payment_intent_id = ?').bind(obj.payment_intent).first() : null;
+    if (order) {
+      const full = obj.amount_refunded >= obj.amount;
+      await db.prepare(
+        `UPDATE orders SET payment_status = ?, order_status = ?, updated_at = ? WHERE id = ?`)
+        .bind(full ? 'refunded' : 'partially_refunded', full ? 'refunded' : order.order_status, now, order.id).run();
+      await logEvent(db, order.id, 'refund',
+        { charge: obj.id, amountRefunded: obj.amount_refunded, full });
+    }
+  } else if (event.type === 'charge.dispute.created') {
+    const order = obj.payment_intent
+      ? await db.prepare('SELECT * FROM orders WHERE payment_intent_id = ?').bind(obj.payment_intent).first() : null;
+    if (order) {
+      await db.prepare("UPDATE orders SET order_status = 'disputed', updated_at = ? WHERE id = ?")
+        .bind(now, order.id).run();
+      await logEvent(db, order.id, 'dispute_opened', { dispute: obj.id, reason: obj.reason });
+    }
+  }
+
+  return json({ ok: true });
+}

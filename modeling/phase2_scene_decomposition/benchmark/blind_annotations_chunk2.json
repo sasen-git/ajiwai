@@ -1,0 +1,81 @@
+[
+ {"idx": 158, "instances": [
+   {"id": "a1", "loc": "above sofa left, 'Flower Market Lima' poster", "size": "medium", "kind": "framed", "flags": []},
+   {"id": "a2", "loc": "above sofa right, 'Fruit Market Mumbai' poster", "size": "medium", "kind": "framed", "flags": []},
+   {"id": "a3", "loc": "atop shelf unit right of sofa, behind plant", "size": "tiny", "kind": "leaning", "flags": ["occluded"]}
+ ], "gallery_wall": false, "mural": false, "note": "two matching market posters dominate"},
+ {"idx": 160, "instances": [
+   {"id": "a1", "loc": "left edge above fireplace mantel, botanical print", "size": "small", "kind": "framed", "flags": ["truncated"]},
+   {"id": "a2", "loc": "upper mid left wall, botanical print", "size": "tiny", "kind": "framed", "flags": []},
+   {"id": "a3", "loc": "left wall below-left of a2, botanical print", "size": "tiny", "kind": "framed", "flags": []},
+   {"id": "a4", "loc": "left wall below-right of a2, smallest botanical", "size": "tiny", "kind": "framed", "flags": []}
+ ], "gallery_wall": false, "mural": false, "note": "framed print reflected in round mirror excluded"},
+ {"idx": 163, "instances": [
+   {"id": "a1", "loc": "top-left of bed wall, BW abstract", "size": "small", "kind": "framed", "flags": []},
+   {"id": "a2", "loc": "top-center above bed, dark portrait of woman", "size": "medium", "kind": "framed", "flags": []},
+   {"id": "a3", "loc": "top-right above bed, orange/red abstract", "size": "medium", "kind": "framed", "flags": []},
+   {"id": "a4", "loc": "mid-left above headboard, pastel abstract", "size": "small", "kind": "framed", "flags": []},
+   {"id": "a5", "loc": "center above headboard below portrait, figures with orange", "size": "small", "kind": "framed", "flags": []},
+   {"id": "a6", "loc": "lower-left of cluster, small framed photo", "size": "tiny", "kind": "photo", "flags": []},
+   {"id": "a7", "loc": "lower-left of cluster right of a6, small white print", "size": "tiny", "kind": "framed", "flags": []},
+   {"id": "a8", "loc": "lower-right of cluster near lamp, small framed photo", "size": "tiny", "kind": "photo", "flags": []}
+ ], "gallery_wall": true, "mural": false, "note": "eight-piece gallery wall above bed"},
+ {"idx": 184, "instances": [
+   {"id": "a1", "loc": "above toilet, botanical sketch in dark red frame", "size": "small", "kind": "framed", "flags": []}
+ ], "gallery_wall": false, "mural": false, "note": "single framed botanical in bathroom"},
+ {"idx": 188, "instances": [
+   {"id": "a1", "loc": "back wall above fireplace, huge framed palm-tree scenic panel", "size": "medium", "kind": "other", "flags": []},
+   {"id": "a2", "loc": "on mantel center, pink/brown abstract leaning on panel", "size": "small", "kind": "leaning", "flags": []},
+   {"id": "a3", "loc": "on mantel right of a2, dark framed piece leaning", "size": "tiny", "kind": "leaning", "flags": ["occluded"]}
+ ], "gallery_wall": false, "mural": false, "note": "empty ornate frame also leans on mantel"},
+ {"idx": 190, "instances": [
+   {"id": "a1", "loc": "right wall panel right of arched windows, abstract swirl painting", "size": "small", "kind": "framed", "flags": []}
+ ], "gallery_wall": false, "mural": false, "note": "single large abstract, ornate Parisian room"},
+ {"idx": 162, "instances": [], "gallery_wall": false, "mural": false, "note": "no wall art; fireplace only"},
+ {"idx": 171, "instances": [], "gallery_wall": false, "mural": false, "note": "magazine rack and vanity mirror only"},
+ {"idx": 181, "instances": [
+   {"id": "a1", "loc": "left wall above console, large pale minimal canvas", "size": "medium", "kind": "framed", "flags": ["truncated"]}
+ ], "gallery_wall": false, "mural": false, "note": "wall discs are a sconce, not art"},
+ {"idx": 196, "instances": [], "gallery_wall": false, "mural": false, "note": "flat color/material moodboard collage, not a room"},
+ {"idx": 204, "instances": [
+   {"id": "a1", "loc": "left wall above side table, pink/red abstract", "size": "large", "kind": "unframed_canvas", "flags": []},
+   {"id": "a2", "loc": "below a1 behind side table, magpies painting oak frame", "size": "small", "kind": "framed", "flags": []},
+   {"id": "a3", "loc": "above bed right side, pale abstract canvas", "size": "medium", "kind": "unframed_canvas", "flags": ["truncated"]},
+   {"id": "a4", "loc": "on side table behind soft sculpture, thin-framed picture", "size": "small", "kind": "leaning", "flags": ["occluded"]}
+ ], "gallery_wall": false, "mural": false, "note": "two big canvases flank corner"},
+ {"idx": 206, "instances": [
+   {"id": "a1", "loc": "right of rattan headboard above stool, pink worm print", "size": "medium", "kind": "framed", "flags": []}
+ ], "gallery_wall": false, "mural": false, "note": "fabric bunting garland is not art"},
+ {"idx": 207, "instances": [
+   {"id": "a1", "loc": "center-right wall between beds above chair, framed igloo illustration", "size": "small", "kind": "framed", "flags": []},
+   {"id": "a2", "loc": "right edge above right bed, unframed fox print", "size": "small", "kind": "poster", "flags": ["truncated"]}
+ ], "gallery_wall": false, "mural": false, "note": "cape, knife sheath, ship kite excluded"},
+ {"idx": 208, "instances": [
+   {"id": "a1", "loc": "right white wall beside bed nook, ochre figures painting", "size": "medium", "kind": "framed", "flags": ["truncated"]}
+ ], "gallery_wall": false, "mural": false, "note": "single large framed painting, cropped by frame edge"},
+ {"idx": 212, "instances": [
+   {"id": "a1", "loc": "top-left above bed, yellow bird/lizard painting", "size": "large", "kind": "framed", "flags": ["truncated"]}
+ ], "gallery_wall": false, "mural": false, "note": "one bold Indigenous-style painting on navy wall"},
+ {"idx": 215, "instances": [
+   {"id": "a1", "loc": "above daybed left, stone drawing in oak frame", "size": "medium", "kind": "framed", "flags": []},
+   {"id": "a2", "loc": "above daybed right, taller stone drawing in oak frame", "size": "medium", "kind": "framed", "flags": []}
+ ], "gallery_wall": false, "mural": false, "note": "matched pair on white brick wall"},
+ {"idx": 219, "instances": [
+   {"id": "a1", "loc": "right wall above grey sofa, purple/orange moth canvas", "size": "small", "kind": "unframed_canvas", "flags": []}
+ ], "gallery_wall": false, "mural": false, "note": "ladder-shelf photos are shelf objects, excluded"},
+ {"idx": 224, "instances": [
+   {"id": "a1", "loc": "center wall above dining table, two birds on blue", "size": "large", "kind": "framed", "flags": []}
+ ], "gallery_wall": false, "mural": false, "note": "single statement painting on panel wall"},
+ {"idx": 228, "instances": [
+   {"id": "a1", "loc": "corner wall between windows above Wassily chair, orange figures", "size": "medium", "kind": "unframed_canvas", "flags": []}
+ ], "gallery_wall": false, "mural": false, "note": "one large unframed figurative canvas"},
+ {"idx": 230, "instances": [
+   {"id": "a1", "loc": "wall left of center above console, Palazuelo red poster", "size": "small", "kind": "framed", "flags": []},
+   {"id": "a2", "loc": "top center of wall cluster, gilt-framed abstract", "size": "small", "kind": "framed", "flags": []},
+   {"id": "a3", "loc": "below a2, grey still-life print", "size": "tiny", "kind": "framed", "flags": []},
+   {"id": "a4", "loc": "right of cluster, houses painting wide grey frame", "size": "medium", "kind": "framed", "flags": []},
+   {"id": "a5", "loc": "on console left-center, landscape painting propped", "size": "small", "kind": "leaning", "flags": []},
+   {"id": "a6", "loc": "on console right of vase, house-photo card propped", "size": "tiny", "kind": "leaning", "flags": ["occluded"]},
+   {"id": "a7", "loc": "on console behind succulent pot, pale print propped", "size": "tiny", "kind": "leaning", "flags": ["occluded"]}
+ ], "gallery_wall": true, "mural": false, "note": "four-piece wall cluster plus propped console pieces"}
+]

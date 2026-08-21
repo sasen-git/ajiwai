@@ -1,0 +1,148 @@
+import { currentUser, isAdmin, json } from '../lib/session.js';
+import { newInviteCode, normalizeCode } from '../lib/invites.js';
+
+// Admin-only invite management for the artist drive.
+//   GET  /api/invites                     -> every code with its redemption state
+//   POST { action:'create', count, label?, email?, note?, role?, expiresDays? }
+//   POST { action:'revoke', code }
+//   POST { action:'restore', code }
+// Admin is decided by the ADMIN_EMAILS allowlist, never by a user-editable field.
+
+const clip = (s, n) => String(s ?? '').slice(0, n);
+
+async function requireAdmin(context) {
+  const user = await currentUser(context);
+  if (!user) return { error: json({ error: 'sign in first' }, 401) };
+  if (!isAdmin(context.env, user)) return { error: json({ error: 'admins only' }, 403) };
+  return { user };
+}
+
+export async function onRequestGet(context) {
+  const gate = await requireAdmin(context);
+  if (gate.error) return gate.error;
+  const { results } = await context.env.DB.prepare(
+    `SELECT i.*,
+            r.user_id AS redeemed_by,
+            r.at      AS redeemed_at,
+            u.email   AS redeemed_email,
+            u.roles   AS redeemed_roles
+       FROM invites i
+       LEFT JOIN invite_redemptions r ON r.code = i.code
+       LEFT JOIN users u ON u.id = r.user_id
+      ORDER BY i.created_at DESC`).all();
+  const now = Date.now();
+  const invites = (results || []).map((i) => ({
+    code: i.code,
+    name: i.name || '',
+    label: i.label || '',
+    email: i.email || '',
+    role: i.role || 'artist',
+    maxUses: i.max_uses,
+    uses: i.uses,
+    note: i.note || '',
+    createdAt: i.created_at,
+    expiresAt: i.expires_at,
+    revokedAt: i.revoked_at,
+    state: i.revoked_at ? 'revoked'
+      : i.expires_at && i.expires_at < now ? 'expired'
+        : i.uses >= i.max_uses ? 'used' : 'open',
+    redeemedBy: i.redeemed_by || '',
+    redeemedEmail: i.redeemed_email || '',
+    redeemedAt: i.redeemed_at || null,
+    joinedAsArtist: !!(i.redeemed_roles || '').includes('artist'),
+  }));
+  return json({
+    invites,
+    summary: {
+      total: invites.length,
+      open: invites.filter((i) => i.state === 'open').length,
+      used: invites.filter((i) => i.state === 'used').length,
+      revoked: invites.filter((i) => i.state === 'revoked').length,
+      expired: invites.filter((i) => i.state === 'expired').length,
+    },
+  });
+}
+
+export async function onRequestPost(context) {
+  const gate = await requireAdmin(context);
+  if (gate.error) return gate.error;
+  const { env } = context;
+  let body = {};
+  try { body = await context.request.json(); } catch { return json({ error: 'bad request' }, 400); }
+
+  // One code per named person: the invite list doubles as the contact list, and
+  // every redemption is attributable to a name rather than an anonymous code.
+  if (body.action === 'createNamed') {
+    const people = Array.isArray(body.people) ? body.people.slice(0, 200) : [];
+    if (!people.length) return json({ error: 'add at least one person' }, 400);
+    const days = Number(body.expiresDays);
+    const expiresAt = Number.isFinite(days) && days > 0 ? Date.now() + days * 86400 * 1000 : null;
+    const now = Date.now();
+    const made = [];
+    for (const p of people) {
+      const name = clip(p?.name, 120).trim();
+      const email = String(p?.email || '').trim().toLowerCase();
+      if (!name && !email) continue;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = newInviteCode();
+        try {
+          await env.DB.prepare(
+            `INSERT INTO invites (code, name, label, email, role, max_uses, uses,
+                                  expires_at, note, created_by, created_at)
+             VALUES (?,?,?,?,?,1,0,?,?,?,?)`)
+            .bind(code, name, clip(body.label, 120), email, 'artist',
+              expiresAt, clip(body.note, 300), gate.user.id, now)
+            .run();
+          made.push({ code, name, email });
+          break;
+        } catch {
+          if (attempt === 4) return json({ error: `could not generate a code for ${name || email}` }, 500);
+        }
+      }
+    }
+    return json({ created: made });
+  }
+
+  if (body.action === 'create') {
+    const count = Math.min(200, Math.max(1, Number(body.count) || 1));
+    const role = body.role === 'buyer' ? 'buyer' : 'artist';
+    const maxUses = Math.min(500, Math.max(1, Number(body.maxUses) || 1));
+    const days = Number(body.expiresDays);
+    const expiresAt = Number.isFinite(days) && days > 0
+      ? Date.now() + days * 86400 * 1000 : null;
+    const now = Date.now();
+    const made = [];
+    for (let i = 0; i < count; i++) {
+      // Collisions are vanishingly unlikely (27^8) but a PK clash would throw,
+      // so retry a few times rather than failing the whole batch.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = newInviteCode();
+        try {
+          await env.DB.prepare(
+            `INSERT INTO invites (code, label, email, role, max_uses, uses,
+                                  expires_at, note, created_by, created_at)
+             VALUES (?,?,?,?,?,0,?,?,?,?)`)
+            .bind(code, clip(body.label, 120), String(body.email || '').trim().toLowerCase(),
+              role, maxUses, expiresAt, clip(body.note, 300), gate.user.id, now)
+            .run();
+          made.push(code);
+          break;
+        } catch (e) {
+          if (attempt === 4) return json({ error: 'could not generate codes' }, 500);
+        }
+      }
+    }
+    return json({ created: made });
+  }
+
+  if (body.action === 'revoke' || body.action === 'restore') {
+    const code = normalizeCode(body.code);
+    const found = await env.DB.prepare('SELECT code FROM invites WHERE code = ?').bind(code).first();
+    if (!found) return json({ error: 'no such code' }, 404);
+    await env.DB.prepare('UPDATE invites SET revoked_at = ? WHERE code = ?')
+      .bind(body.action === 'revoke' ? Date.now() : null, code).run();
+    return json({ ok: true, code, revoked: body.action === 'revoke' });
+  }
+
+  return json({ error: 'unknown action' }, 400);
+}

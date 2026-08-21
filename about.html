@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>about · ajiwai</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="css/header.css?v=2">
+<style>
+  @font-face { font-family: 'Romla'; src: url('css/fonts/Romla.ttf') format('truetype'); font-display: block; }
+  @font-face { font-family: 'EBGaramond'; src: url('css/fonts/EBGaramond.ttf') format('truetype'); font-weight: 400 800; font-display: swap; }
+  :root {
+    --bg: #f9f9f9; --ink: #1a1a1a; --muted: #7f7f7f; --line: #e1e1e1;
+    --blue: #0000f6;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif; overflow-x: hidden; }
+
+  /* header + nav: css/header.css, shared with / and /app */
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+  main { max-width: 720px; margin: 0 auto; padding: 3.2rem 2rem 7rem; }
+
+  /* every section arrives softly */
+  .sec { opacity: 0; transform: translateY(14px);
+    transition: opacity .9s ease, transform .9s ease; }
+  .sec.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .sec { transition: opacity .3s ease; transform: none; }
+  }
+
+  .kicker { font-size: .68rem; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--blue); margin-bottom: 1rem; }
+
+  /* the dictionary entry */
+  #definition { padding: 4.5rem 0 4rem; }
+  #definition .word { font-family: 'Romla', Georgia, serif; font-size: 3.6rem;
+    color: var(--blue); line-height: 1; }
+  #definition .word .kana { font-family: Georgia, serif; font-size: 1.5rem;
+    color: var(--muted); margin-left: .75rem; letter-spacing: .04em; }
+  #definition .pos { font-style: italic; color: var(--muted); margin: 1.1rem 0 .5rem;
+    font-size: .95rem; }
+  #definition .meaning { font-size: 1.35rem; line-height: 1.65; max-width: 34em; }
+  #definition .meaning em { font-style: normal; color: var(--blue); }
+
+  h2 { font-family: 'EBGaramond', Georgia, serif; font-weight: 500; font-size: 1.95rem;
+    margin-bottom: 1.1rem; letter-spacing: .01em; }
+  section { padding: 3.2rem 0; border-top: 1px solid var(--line); }
+  p { line-height: 1.75; color: #3c3c3c; max-width: 60ch; }
+  p + p { margin-top: 1rem; }
+  .quiet { color: var(--muted); font-size: .92rem; }
+
+  /* how it works */
+  .steps { display: grid; gap: 1.6rem; margin-top: 1.6rem; }
+  .step { display: grid; grid-template-columns: 2.4rem 1fr; gap: 1rem; align-items: baseline; }
+  .step b { font-family: 'Romla', Georgia, serif; font-weight: 400; font-size: 1.5rem;
+    color: var(--blue); }
+  .step p { margin: 0; }
+
+  /* principles */
+  .principles { display: grid; gap: 1.2rem; margin-top: 1.4rem; }
+  .principle strong { font-weight: normal; display: block; margin-bottom: .2rem; }
+  .principle p { margin: 0; font-size: .97rem; }
+
+  /* faq */
+  .faq details { border-bottom: 1px solid var(--line); }
+  .faq details:first-of-type { border-top: 1px solid var(--line); }
+  .faq summary { list-style: none; cursor: pointer; padding: 1.05rem 2rem 1.05rem 0;
+    position: relative; font-size: 1.12rem; font-family: 'EBGaramond', Georgia, serif; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; position: absolute; right: .2rem; top: 50%;
+    transform: translateY(-50%); color: var(--blue); font-size: 1.25rem;
+    transition: transform .3s ease; font-family: Georgia, serif; }
+  .faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+  .faq .a { overflow: hidden; }
+  .faq .a p { padding: 0 0 1.2rem; font-size: .97rem; }
+  .faq details .a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s ease; }
+  .faq details[open] .a { grid-template-rows: 1fr; }
+  .faq .a > div { min-height: 0; }
+
+  a { color: inherit; text-decoration: underline; text-decoration-color: rgba(0,0,246,.35);
+    text-underline-offset: 2px; }
+  a:hover { color: var(--blue); }
+
+  footer { text-align: center; color: #b9b9b9; font-size: .8rem; padding: 2rem; }
+  footer a { color: inherit; }
+
+  /* Phones: the display type was set for a wide column and swallowed the screen
+     whole. Everything steps down together so the page keeps its proportions. */
+  @media (max-width: 640px) {
+    main { padding: 1.8rem 1.15rem 4.5rem; }
+    section { padding: 2.3rem 0; }
+    .kicker { font-size: .64rem; margin-bottom: .7rem; }
+    h2 { font-size: 1.45rem; margin-bottom: .8rem; }
+    p { line-height: 1.7; }
+
+    /* trimmed to pay for the sign-out link the account row gained, so the
+       wordmark sits where it did rather than being pushed down the screen */
+    #definition { padding: .9rem 0 2.2rem; }
+    #definition .word { font-size: 1.875rem; }   /* 30px */
+    #definition .word .kana { font-size: .85rem; margin-left: .45rem; }
+    #definition .pos { font-size: .85rem; margin: .8rem 0 .45rem; }
+    #definition .meaning { font-size: 1.05rem; line-height: 1.6; }
+
+    .steps { gap: 1.2rem; }
+    .step { grid-template-columns: 1.8rem 1fr; gap: .7rem; }
+    .step b { font-size: 1.25rem; }
+    .faq summary { font-size: 1rem; padding-right: 1.6rem; }
+  }
+
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <a class="logo" href="/">ajiwai</a>
+  <div class="header-right">
+    <nav class="tabs">
+      <a href="/app">Explore</a>
+      <a href="/app?tab=match">Match My Room</a>
+      <a href="/app?tab=taste">Tastemaker</a>
+      <a class="active" href="/about">About</a>
+    </nav>
+    <nav class="tabs" id="acct-links" hidden></nav>
+  </div>
+</header>
+
+<main>
+
+  <div class="sec" id="definition">
+    <div class="word">ajiwai<span class="kana">味わい</span></div>
+    <div class="pos">noun · Japanese</div>
+    <p class="meaning"><em>ajiwai</em> means flavour, taste, savour. It also names the
+      subtle charm, the emotional depth, the quiet appeal of a thing: a meal, an object,
+      a work of art.</p>
+  </div>
+
+  <section class="sec" id="mission">
+    <div class="kicker">What this is</div>
+    <h2>Art that fits your space.</h2>
+    <p>ajiwai is a small, self-funded project built to help people discover
+      human-created artwork that genuinely suits their homes. You photograph a room,
+      and ajiwai suggests real pieces from real artists: matched to your palette,
+      your light, the mood of the space, and the size of the wall.</p>
+    <p>The hope is simple. Buying art should feel approachable, and artists should
+      reach people who might otherwise never find their work.</p>
+  </section>
+
+  <section class="sec" id="how">
+    <div class="kicker">How it works</div>
+    <h2>Three quiet steps.</h2>
+    <div class="steps">
+      <div class="step"><b>1</b><p>Photograph the room. The photo is analysed entirely
+        in your browser, and it never leaves your device unless you explicitly
+        choose to share it.</p></div>
+      <div class="step"><b>2</b><p>ajiwai reads the space: colour harmony, visual busyness,
+        the style of the room, and the true size of the wall you have in mind.</p></div>
+      <div class="step"><b>3</b><p>Preview real artwork on your own wall, framed and to
+        scale, before you decide anything.</p></div>
+    </div>
+  </section>
+
+  <section class="sec" id="beliefs">
+    <div class="kicker">What we believe</div>
+    <h2>Human art only.</h2>
+    <div class="principles">
+      <div class="principle">
+        <strong>The art is made by people.</strong>
+        <p>Every piece on ajiwai comes from a human artist. What we build is the finding,
+          never the art: matching, search, and learning what you are drawn to. Every artist
+          confirms each piece is their own original work before it can be listed.</p>
+      </div>
+      <div class="principle">
+        <strong>Your home stays private.</strong>
+        <p>Room photos are analysed in your browser and are never uploaded to our
+          servers unless you explicitly choose to share them. Saved rooms are kept
+          privately for you, and nothing about your home is made public unless you
+          opt in.</p>
+      </div>
+      <div class="principle">
+        <strong>Artists are paid fairly.</strong>
+        <p>The artist always receives a clean 90% of the price. Payment processing comes
+          out of our share, never theirs and never yours.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="artists">
+    <div class="kicker">For artists</div>
+    <h2>Your work, found by the right walls.</h2>
+    <p>Listing is free. You set your prices, keep 90% of every sale, and are paid out
+      directly by Stripe. Each piece is shown to people whose rooms genuinely suit it,
+      so your work is discovered by taste rather than by luck.</p>
+    <p class="quiet">ajiwai is currently invite-only while we grow carefully.</p>
+  </section>
+
+  <section class="sec" id="invite">
+    <div class="kicker">Invites</div>
+    <h2>How do I get an invite code?</h2>
+    <p>Write to <a href="mailto:hello@ajiw.ai">hello@ajiw.ai</a> and tell us a little
+      about your work, with a link to it if you have one. We send codes out in small
+      batches so every new artist gets a proper welcome.</p>
+    <p class="quiet">Buyers do not need a code. Anyone can browse, match a room,
+      and buy.</p>
+  </section>
+
+  <section class="sec" id="faq">
+    <div class="kicker">Questions</div>
+    <h2>Asked and answered.</h2>
+    <div class="faq">
+      <details>
+        <summary>What does ajiwai actually do?</summary>
+        <div class="a"><div><p>You upload a photo of your room and ajiwai suggests real
+          artwork that suits the space, weighing colour harmony, the visual busyness of
+          the wall, and whether a piece is the right size for the spot you have in mind.
+          You can then preview pieces on your own wall before deciding.</p></div></div>
+      </details>
+      <details>
+        <summary>Is the art machine-generated?</summary>
+        <div class="a"><div><p>No. Every piece on ajiwai is created by a human artist.
+          The marketplace is for human-made work only, and artists confirm that each piece
+          is their own original work before it can be listed.</p></div></div>
+      </details>
+      <details>
+        <summary>What happens to my room photo?</summary>
+        <div class="a"><div><p>It is analysed entirely in your browser and never uploaded
+          to or stored on our servers unless you explicitly choose to share it, for
+          example by offering a room to the Tastemaker pool. If you sign in and choose
+          to save a room, it is kept privately for you so you can return to it
+          later.</p></div></div>
+      </details>
+      <details>
+        <summary>How do I buy a piece?</summary>
+        <div class="a"><div><p>Checkout is handled securely by Stripe; we never see or
+          store your card details. Most originals are one of a kind, so the piece is
+          briefly reserved for you while you check out. An order is only confirmed once
+          payment genuinely clears.</p></div></div>
+      </details>
+      <details>
+        <summary>What does it cost, and how are artists paid?</summary>
+        <div class="a"><div><p>You pay the price shown, with no surcharge at checkout.
+          ajiwai keeps a 10% commission, out of which we absorb roughly 3% in payment
+          processing. The artist always receives 90% of the price, paid out directly
+          by Stripe.</p></div></div>
+      </details>
+      <details>
+        <summary>I am an artist. How do I sell here?</summary>
+        <div class="a"><div><p>Listing is invite-only for now. Email
+          <a href="mailto:hello@ajiw.ai">hello@ajiw.ai</a> for a code, then create a
+          profile, tell us about your practice, and list your work from your studio page.
+          Listings are reviewed before going live, and payouts are set up once through
+          Stripe.</p></div></div>
+      </details>
+      <details>
+        <summary>Who is behind this?</summary>
+        <div class="a"><div><p>ajiwai is built independently, without outside funding.
+          It exists because finding art for a real wall should be a pleasure and not
+          a chore.</p></div></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="sec" id="privacy">
+    <div class="kicker">Privacy</div>
+    <h2>Quiet by design.</h2>
+    <p>Room photos stay in your browser unless you explicitly allow sharing.
+      Analytics are anonymous, first-party, and never
+      sold. Payments are handled by Stripe, so card details never touch our servers.
+      Accounts store only what you choose to share.</p>
+    <p class="quiet">The full policy lives at <a href="/privacy">ajiw.ai/privacy</a>.
+      Privacy questions to <a href="mailto:privacy@ajiw.ai">privacy@ajiw.ai</a>.</p>
+  </section>
+
+  <section class="sec" id="contact">
+    <div class="kicker">Contact</div>
+    <h2>Say hello.</h2>
+    <p>For anything at all: a question, an idea, a piece you think belongs here,
+      write to <a href="mailto:hello@ajiw.ai">hello@ajiw.ai</a>. A person reads it.</p>
+  </section>
+
+</main>
+
+<footer>
+  <a href="/about">about</a> · <a href="/faq">faq</a> · <a href="/privacy">privacy</a>
+</footer>
+
+<script>
+  // sections arrive as you reach them; the first two greet you on load
+  const secs = [...document.querySelectorAll('.sec')];
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) {
+        const i = secs.indexOf(e.target);
+        setTimeout(() => e.target.classList.add('in'), Math.min(i, 2) * 140);
+        io.unobserve(e.target);
+      }
+    }
+  }, { threshold: 0.12 });
+  secs.forEach((s) => io.observe(s));
+</script>
+
+<script src="js/header.js?v=1"></script>
+</body>
+</html>

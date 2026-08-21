@@ -1,0 +1,19 @@
+{
+  "name": "ajiwai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Find art that fits your space \u2014 phase 1 demo",
+  "scripts": {
+    "catalog": "node scripts/build-catalog.mjs",
+    "profiles": "node scripts/build-profiles.mjs",
+    "serve": "python3 scripts/serve.py",
+    "deploy": "node scripts/stage.mjs && wrangler pages deploy dist --project-name ajiwai",
+    "test:filter": "node scripts/test-contact-filter.mjs"
+  },
+  "devDependencies": {
+    "onnxruntime-web": "^1.27.0",
+    "playwright": "^1.49.1",
+    "wrangler": "^3.114.17"
+  }
+}

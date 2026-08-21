@@ -1,0 +1,19 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/978 [00:00<?, ?it/s]Loading weights:  14%|█▍        | 140/978 [00:00<00:00, 1397.36it/s]Loading weights:  29%|██▊       | 280/978 [00:00<00:00, 1380.26it/s]Loading weights:  43%|████▎     | 419/978 [00:00<00:00, 1328.23it/s]Loading weights:  57%|█████▋    | 558/978 [00:00<00:00, 1349.78it/s]Loading weights:  72%|███████▏  | 701/978 [00:00<00:00, 1377.56it/s]Loading weights: 100%|██████████| 978/978 [00:00<00:00, 1629.33it/s]
+gdino 25/400 15.2s/img eta 95m
+gdino 50/400 16.8s/img eta 98m
+gdino 75/400 16.6s/img eta 90m
+gdino 100/400 16.7s/img eta 83m
+gdino 125/400 16.5s/img eta 75m
+gdino 150/400 16.1s/img eta 67m
+gdino 175/400 16.1s/img eta 60m
+gdino 200/400 16.1s/img eta 54m
+gdino 225/400 16.1s/img eta 47m
+gdino 250/400 16.1s/img eta 40m
+gdino 275/400 16.1s/img eta 34m
+gdino 300/400 16.1s/img eta 27m
+gdino 325/400 16.1s/img eta 20m
+gdino 350/400 16.1s/img eta 13m
+gdino 375/400 16.1s/img eta 7m
+gdino 400/400 16.1s/img eta 0m
+gdino_tiny: 18060 raw proposals over 400 images

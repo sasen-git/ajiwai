@@ -1,0 +1,63 @@
+{
+  "by_source": {
+    "ad": {
+      "errors": 91,
+      "n": 402,
+      "err_rate": 0.2264
+    },
+    "scrape": {
+      "errors": 46,
+      "n": 304,
+      "err_rate": 0.1513
+    },
+    "tdf": {
+      "errors": 55,
+      "n": 263,
+      "err_rate": 0.2091
+    },
+    "woi": {
+      "errors": 25,
+      "n": 112,
+      "err_rate": 0.2232
+    }
+  },
+  "by_room": {
+    "bedroom": {
+      "errors": 77,
+      "n": 360,
+      "err_rate": 0.2139
+    },
+    "living_room": {
+      "errors": 138,
+      "n": 704,
+      "err_rate": 0.196
+    },
+    "other": {
+      "errors": 2,
+      "n": 17,
+      "err_rate": 0.1176
+    }
+  },
+  "by_split": {
+    "test": {
+      "errors": 109,
+      "n": 540,
+      "err_rate": 0.2019
+    },
+    "val": {
+      "errors": 108,
+      "n": 541,
+      "err_rate": 0.1996
+    }
+  },
+  "fp_flags": {
+    "low_res": 1,
+    "extreme_aspect": 0,
+    "in_multi_image_home_group": 14
+  },
+  "fn_flags": {
+    "low_res": 0,
+    "extreme_aspect": 0,
+    "in_multi_image_home_group": 32
+  }
+}

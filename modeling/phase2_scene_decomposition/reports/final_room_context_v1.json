@@ -1,0 +1,142 @@
+{
+ "policy_version": "room_context_v1",
+ "filter": "retain-phrase score>=0.20 area<=0.50; broad-phrase score>=0.33 area<=0.12; dedup IoU 0.8",
+ "exclusion_rule": {
+  "score": 0.36,
+  "area": 0.2,
+  "supp": 0.35,
+  "max_disabled_fraction": 0.6
+ },
+ "n_excluded_of_100": 8,
+ "excluded_idx": [
+  62,
+  196,
+  206,
+  212,
+  308,
+  338,
+  342,
+  381
+ ],
+ "excluded_art_rooms": 7,
+ "exclusion_rate_art": 0.0769,
+ "before_exclusion": {
+  "all_art": {
+   "name": "all art rooms",
+   "n_rooms": 91,
+   "material_leak_rooms": 10,
+   "material_leak_rate": 0.1099,
+   "strict_leak_rooms": 13,
+   "strict_leak_rate": 0.1429,
+   "leaky_idx": [
+    62,
+    95,
+    309,
+    326,
+    330,
+    336,
+    338,
+    364,
+    381,
+    396
+   ]
+  },
+  "strong": {
+   "name": "strong art rooms",
+   "n_rooms": 63,
+   "material_leak_rooms": 5,
+   "material_leak_rate": 0.0794,
+   "strict_leak_rooms": 7,
+   "strict_leak_rate": 0.1111,
+   "leaky_idx": [
+    309,
+    326,
+    330,
+    336,
+    338
+   ]
+  }
+ },
+ "after_exclusion": {
+  "all_art": {
+   "name": "all art rooms, kept",
+   "n_rooms": 84,
+   "material_leak_rooms": 7,
+   "material_leak_rate": 0.0833,
+   "strict_leak_rooms": 10,
+   "strict_leak_rate": 0.119,
+   "leaky_idx": [
+    95,
+    309,
+    326,
+    330,
+    336,
+    364,
+    396
+   ]
+  },
+  "strong": {
+   "name": "strong art rooms, kept",
+   "n_rooms": 58,
+   "material_leak_rooms": 4,
+   "material_leak_rate": 0.069,
+   "strict_leak_rooms": 6,
+   "strict_leak_rate": 0.1034,
+   "leaky_idx": [
+    309,
+    326,
+    330,
+    336
+   ]
+  }
+ },
+ "instances_after_exclusion": {
+  "n": 259,
+  "coverage_strict": 0.9459,
+  "n_material_leaks": 10,
+  "by_size": {
+   "tiny": {
+    "n": 75,
+    "leak": 5
+   },
+   "small": {
+    "n": 104,
+    "leak": 6
+   },
+   "medium": {
+    "n": 72,
+    "leak": 3
+   },
+   "large": {
+    "n": 8,
+    "leak": 0
+   }
+  },
+  "normal_framed_leaks": 0,
+  "normal_framed_n": 72,
+  "residual_leak_reasons": {
+   "sam_undersegmented": 3,
+   "suppressed": 1,
+   "cluster_undercovered": 3,
+   "box_filtered_out": 4,
+   "detector_missed_both": 2,
+   "patch_rule_gap": 1
+  }
+ },
+ "context_all_100": {
+  "mean": 0.1722,
+  "median": 0.1503,
+  "p90": 0.2798,
+  "max": 0.7183,
+  "pct_over_20": 31.0,
+  "pct_over_30": 9.0
+ },
+ "context_after_exclusion": {
+  "mean": 0.1713,
+  "median": 0.1528,
+  "p90": 0.2792,
+  "max": 0.4762,
+  "pct_over_20": 32.6,
+  "pct_over_30": 8.7
+ }
+}

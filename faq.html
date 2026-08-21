@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ · ajiwai</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css?v=42">
+  <link rel="stylesheet" href="css/header.css?v=2">
+  <style>
+    .faq {
+      max-width: 40rem;
+      margin: 0 auto;
+      padding: 2.5rem 0 4rem;
+      font-size: 1rem;
+      animation: rise 0.5s ease both;
+    }
+    .faq > h1 { font-size: 1.4rem; font-weight: normal; margin-bottom: 0.6rem; }
+    .faq .lede { color: var(--muted); line-height: 1.75; margin-bottom: 2.2rem; }
+    .faq h2 {
+      font-size: 1.05rem;
+      font-weight: normal;
+      color: var(--logo-blue, #0000f6);
+      margin: 2rem 0 0.6rem;
+    }
+    .faq p { color: #353535; line-height: 1.75; margin-bottom: 1rem; }
+    .faq p a { color: inherit; }
+    .faq .split {
+      margin-top: 2.4rem;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--line);
+    }
+    .faq .note { color: var(--muted); font-style: italic; font-size: 0.92rem; }
+    .faq .foot { margin-top: 2.6rem; font-size: 0.85rem; color: var(--muted); }
+    .faq .foot a { color: var(--muted); }
+    .back { font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <h1><a href="/" style="text-decoration:none;color:inherit">ajiwai</a></h1>
+    <div class="header-right">
+      <nav class="tabs">
+        <a href="/app">Explore</a>
+        <a href="/app?tab=match">Match My Room</a>
+        <a href="/app?tab=taste">Tastemaker</a>
+        <a href="/about">About</a>
+      </nav>
+      <nav class="tabs" id="acct-links" hidden></nav>
+    </div>
+  </header>
+
+  <main>
+    <article class="faq">
+      <h1>Questions &amp; answers</h1>
+      <p class="lede">ajiwai is a small, self-funded project with a simple hope: that more people
+      find art they love, and more artists find the people who’ll love it. Here’s how it all
+      works, and what we believe while building it.</p>
+
+      <h2>What does ajiwai actually do?</h2>
+      <p>You upload a photo of your room, and ajiwai suggests real artwork that would suit the
+      space, weighing colour harmony with what’s already there, the visual busyness of the wall,
+      and whether a piece is the right size for the spot you have in mind. Then you can preview
+      pieces on your own wall before deciding.</p>
+
+      <h2>Is the art machine-generated?</h2>
+      <p>No. Every piece on ajiwai is created by a human artist. The marketplace is for
+      human-made work only. Artists confirm that each piece is their own original work
+      before it can be listed for sale.</p>
+
+      <h2>What happens to my room photo?</h2>
+      <p>It’s analysed entirely in your browser and is never uploaded to or stored on our
+      servers. If you sign in and choose to save a room, it’s kept for you, privately, so you
+      can return to it later. Nothing about your home is ever made public unless you explicitly
+      opt in.</p>
+
+      <h2>How do I buy a piece?</h2>
+      <p>When you find something you love, checkout is handled securely by Stripe, and we never see
+      or store your card details. Most originals are one of a kind, so while you’re checking out
+      the piece is briefly reserved for you and can’t be sold to anyone else. An order is only ever
+      confirmed once payment genuinely clears, never from a browser redirect, so you can trust
+      that “confirmed” means confirmed.</p>
+
+      <h2>What does it cost, and how do artists get paid?</h2>
+      <p>You pay the price shown, with no surcharge or hidden fee added at checkout. ajiwai
+      keeps a <strong>10% commission</strong> on each sale. Out of that 10%, roughly
+      <strong>3% covers payment processing</strong>, a cost <em>we</em> absorb, so it comes out
+      of our share, not yours and not the artist’s. The result is simple and fair: the artist
+      always receives a clean <strong>90%</strong> of the price, paid out directly by Stripe.</p>
+
+      <h2>I’m an artist. How do I sell here?</h2>
+      <p>Listing is invite-only for now, so you’ll start with an invite code. From there you
+      create a profile, tell us a little about your practice, and list your work through the
+      Artist Studio. To receive payouts you’ll do a quick, secure onboarding with Stripe, and ajiwai
+      never sees your bank details. Once your listing is reviewed and your payouts are ready, your
+      work can go on sale. You keep full control: pause, edit, or take down a listing whenever you
+      like.</p>
+
+      <h2>How do I get an invite code?</h2>
+      <p>Email <a href="mailto:hello@ajiw.ai">hello@ajiw.ai</a> and tell us a little about your
+      work, with a link to it if you have one. We send codes out in small batches so every new
+      artist gets a proper welcome. Buyers don’t need a code: anyone can browse, match a room,
+      and buy.</p>
+
+      <h2>What is “Tune My Taste”?</h2>
+      <p>It’s a gentle way to teach ajiwai what you’re drawn to: you’re shown two pieces and
+      simply choose which you’d rather live with. Over time it sharpens your recommendations. Your
+      taste is private, and you can undo choices or start fresh whenever you want.</p>
+
+      <h2>Do prices include a frame?</h2>
+      <p>An original is its own fixed size; a frame only ever adds to a piece, never shrinks it.
+      When you preview work in your room you can try different frame sizes and finishes to see what
+      feels right, and the finish is yours to choose.</p>
+
+      <h2>Why does ajiwai exist?</h2>
+      <p>Because discovering art you connect with shouldn’t require knowing the right galleries or
+      the right people. We especially want to make it easier to find and support independent
+      artists, including those from communities that are too often overlooked, and to let each
+      artist decide exactly how much of their story they share.</p>
+
+      <div class="split">
+        <p class="note">ajiwai (味わい) is a Japanese word for flavour, taste, or savour, and for
+        the subtle charm and emotional depth of a thing worth lingering over. That’s the feeling
+        we hope you find here.</p>
+        <p class="foot">More: <a href="/about">about</a> · <a href="/privacy">privacy</a> ·
+        <a href="/">back to ajiwai</a></p>
+      </div>
+    </article>
+  </main>
+  <script src="js/header.js?v=1"></script>
+</body>
+</html>

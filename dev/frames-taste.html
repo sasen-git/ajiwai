@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tastemaker frames — what to exclude</title>
+<style>
+  body { margin: 0; padding: 26px 34px 100px; font: 14px/1.45 system-ui, sans-serif;
+         background: #e9e6df; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .note { color: #777; font-size: 12.5px; margin: 0 0 18px; max-width: 900px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 26px; }
+  .card { background: #dedad2; border-radius: 8px; padding: 12px; cursor: pointer;
+          border: 3px solid transparent; }
+  .card.excluded { border-color: #b3402a; }
+  .card.excluded .room { opacity: 0.55; }
+  .room { position: relative; width: 100%; border-radius: 5px; overflow: hidden; }
+  .room > img.bg { display: block; width: 100%; height: auto; }
+  .cap { margin-top: 9px; font-size: 12.5px; color: #444; display: flex; gap: 10px; align-items: center; }
+  .cap input { width: 16px; height: 16px; accent-color: #b3402a; pointer-events: none; }
+  .cap .tone { color: #777; }
+  .cap .x { color: #b3402a; font-weight: 700; display: none; }
+  .card.excluded .cap .x { display: inline; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fffef9; border-top: 1px solid #c9c4b8;
+         padding: 12px 34px; display: flex; gap: 18px; align-items: center; z-index: 5; }
+  #bar button { background: #b3402a; color: #fff; border: 0; border-radius: 8px; padding: 10px 22px;
+                font-size: 14.5px; cursor: pointer; }
+  #result { color: #2a7f00; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>tastemaker frames — tick what to EXCLUDE</h1>
+<p class="note">Each of the 13 frames placed in a real room from the Tune-a-Room library, at a classic
+tone (golds, oak, mahogany) and a narrow border — the way it would appear during voting.
+<b>Red-ticked cards are my suggested exclusions</b> (showier silhouettes that could pull attention from
+the artwork) — click cards to toggle, then submit. Whatever remains becomes the Tastemaker frame pool.
+<span id="progress"></span></p>
+<div id="grid"></div>
+<div id="bar">
+  <button id="submit">submit exclusions</button>
+  <span id="count"></span>
+  <span id="status"></span>
+  <span id="result"></span>
+</div>
+
+<script src="/dev/frame-atlas.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const ART = '/art/436005.jpg';
+const FRAMES = [
+  { id: 'u_15', src: '/dev/frames/user/u_15.png', patina: 0.3, tone: 'honey' },
+  { id: 'u_16', src: '/dev/frames/user/u_16.png', patina: 0.25, tone: 'antique gold' },
+  { id: 'u_17', src: '/dev/frames/user/u_17.png', patina: 0.25, keyThr: 75, tone: 'bright gold' },
+  { id: 'rp_2', src: '/dev/frames/rp_2.jpg', patina: 0.4, tone: 'mahogany' },
+  { id: 'rp_6', src: '/dev/frames/rp_6.jpg', patina: 0.5, tone: 'antique gold',
+    geom: { cx: 177, cy: 53, ix: 410, iy: 285, centerX: [556, 754], centerY: [545, 760] } },
+  { id: 'rp_8', src: '/dev/frames/rp_8.jpg', patina: 0.3, tone: 'antique gold' },
+  { id: 'sw_001', src: '/dev/frames/sweep/sw_001.jpg', patina: 0.3, tone: 'bright gold' },
+  { id: 'sw_036', src: '/dev/frames/sweep/sw_036.jpg', patina: 0.35, tone: 'antique gold' },
+  { id: 'sw_037', src: '/dev/frames/sweep/sw_037.jpg', patina: 0.35, tone: 'oak' },
+  { id: 'sw_040', src: '/dev/frames/sweep/sw_040.jpg', patina: 0.35, tone: 'oak' },
+  { id: 'sw_049', src: '/dev/frames/sweep/sw_049.jpg', patina: 0.35, tone: 'antique gold' },
+  { id: 'sw_055', src: '/dev/frames/sweep/sw_055.jpg', patina: 0.35, tone: 'honey' },
+  { id: 'sw_064', src: '/dev/frames/sweep/sw_064.jpg', patina: 0.35, tone: 'mahogany' },
+];
+const SUGGEST_EXCLUDE = new Set(['rp_6', 'rp_8', 'sw_049', 'sw_055', 'sw_064']);
+const excluded = new Set(JSON.parse(localStorage.getItem('tasteExcludes') || 'null') || [...SUGGEST_EXCLUDE]);
+const refresh = () => {
+  $('#count').textContent = `${excluded.size} excluded · ${FRAMES.length - excluded.size} in the pool`;
+  localStorage.setItem('tasteExcludes', JSON.stringify([...excluded]));
+};
+
+(async () => {
+  const labels = await (await fetch('/rooms/room-labels.json')).json();
+  const manifest = await (await fetch('/rooms/manifest.json')).json();
+  const roomNames = (manifest.rooms || manifest).map(r => typeof r === 'string' ? r : r.src || r.name)
+    .filter(n => labels[(n.split('/').pop() || n)] || labels[n]);
+  let done = 0;
+  for (let i = 0; i < FRAMES.length; i++) {
+    const fr = FRAMES[i];
+    const card = document.createElement('div');
+    card.className = 'card' + (excluded.has(fr.id) ? ' excluded' : '');
+    const roomDiv = document.createElement('div');
+    roomDiv.className = 'room';
+    card.appendChild(roomDiv);
+    card.insertAdjacentHTML('beforeend',
+      `<div class="cap"><input type="checkbox" ${excluded.has(fr.id) ? 'checked' : ''}>
+       <b>${fr.id}</b> <span class="tone">${fr.tone}</span> <span class="x">excluded</span></div>`);
+    card.onclick = () => {
+      if (excluded.has(fr.id)) excluded.delete(fr.id); else excluded.add(fr.id);
+      card.classList.toggle('excluded', excluded.has(fr.id));
+      card.querySelector('input').checked = excluded.has(fr.id);
+      refresh();
+    };
+    $('#grid').appendChild(card);
+    try {
+      const rn = roomNames[i % roomNames.length];
+      const key = rn.split('/').pop();
+      const lab = labels[key] || labels[rn];
+      const img = document.createElement('img');
+      img.className = 'bg';
+      img.src = '/rooms/' + key;
+      roomDiv.appendChild(img);
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+      // axis-aligned placement from the human label's place quad
+      const xs = lab.place.map(p => p[0]), ys = lab.place.map(p => p[1]);
+      const bx = Math.min(...xs), bw = Math.max(...xs) - bx;
+      const by = Math.min(...ys), bh = Math.max(...ys) - by;
+      const t = typeof fr.tone === 'string' ? window.FRAME_TONES[fr.tone] : fr.tone;
+      const o = { patina: fr.patina, filter: window.toneFilter(t) };
+      if (fr.geom) o.geom = fr.geom;
+      if (fr.keyThr) o.keyThr = fr.keyThr;
+      // rendered piece size in card px (room img displays at grid width)
+      const dispW = roomDiv.clientWidth || 430;
+      const dispH = dispW * img.naturalHeight / img.naturalWidth;
+      const pw = Math.round(bw * dispW), ph = Math.round(bh * dispH);
+      const border = Math.max(10, Math.round(Math.min(pw, ph) * 0.09));
+      const a = await window.photoAtlasOrnate({ src: fr.src, aspect: pw / ph, atlasW: 1200, band: 260, ...o });
+      const el = window.ornateFramed(ART, a, border, pw, ph);
+      el.style.position = 'absolute';
+      el.style.left = (bx * 100) + '%';
+      el.style.top = (by * 100) + '%';
+      el.style.margin = '0';
+      roomDiv.appendChild(el);
+    } catch (e) {
+      roomDiv.insertAdjacentHTML('beforeend', `<div style="color:#a33;padding:30px">${fr.id}: ${e.message}</div>`);
+    }
+    done++;
+    $('#progress').textContent = done < FRAMES.length ? `building ${done}/${FRAMES.length}…` : '';
+    await new Promise(r => setTimeout(r, 0));
+  }
+  refresh();
+  window.__ready = true;
+})();
+
+$('#submit').onclick = async () => {
+  $('#status').textContent = 'submitting…';
+  try {
+    const res = await fetch('/api/dev-picks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'taste-frame-excludes', exclude: [...excluded],
+        keep: FRAMES.map(f => f.id).filter(id => !excluded.has(id)) }),
+    });
+    const j = await res.json();
+    $('#status').textContent = '';
+    $('#result').textContent = `saved ✓ (${j.saved})`;
+  } catch (e) { $('#status').textContent = 'save failed: ' + e.message; }
+};
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+-- v18: artist-authored tags on a listing.
+--
+--   * artworks.tags — JSON array of short labels the artist types in, comma
+--     separated, in their own words ("quiet", "north light", "figurative").
+--
+-- Distinct from artworks.styles on purpose: styles are the canonical vocabulary
+-- the matcher reasons about, tags are how the artist describes the piece and
+-- how a buyer stumbles onto it. Tags feed Explore's filter text, a clickable
+-- tag filter, and the "similar works" rail, which is what makes "more tags,
+-- more visibility" true rather than a nice thing to say in the form.
+--
+-- Contact details are refused in tags by the same filter that guards comments
+-- (js/contact-filter.js), so a tag cannot become a phone number in public.
+--
+-- Additive only. Apply LOCAL first, verify, then remote once approved:
+--   npx wrangler d1 execute ajiwai --local  --file=schema_v18.sql
+--   npx wrangler d1 execute ajiwai --remote --file=schema_v18.sql
+-- Verify:
+--   SELECT name FROM pragma_table_info('artworks') WHERE name = 'tags';
+
+ALTER TABLE artworks ADD COLUMN tags TEXT DEFAULT '[]';
