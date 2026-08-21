@@ -142,6 +142,24 @@ exists in the **code** — not one from the commit message. That mistake has bee
 made here: a check for `auto-release`, a phrase that appeared only in a commit
 subject, returned zero and read as "the deploy failed".
 
+### Committing when someone else is mid-edit in the same file
+
+The worktree recipe keeps *deploys* clean; this keeps *commits* clean. When two
+sessions share a file, `git add <file>` stages the whole file — the other
+session's half-finished work included. That mistake shipped three times on
+2026-08-21. Instead, stage HEAD-plus-only-your-edits without touching the
+working tree:
+
+```bash
+git show HEAD:js/app.js > /tmp/base.js
+# apply YOUR edits to /tmp/base.js (script or editor)
+git update-index --cacheinfo 100644,$(git hash-object -w /tmp/base.js),js/app.js
+git commit   # working tree untouched; their diff survives intact
+```
+
+After the commit, `git diff` shows exactly the other session's work and none of
+yours — which is also how you check you did it right.
+
 **Verify** (replace with your real domain):
 
 ```bash
