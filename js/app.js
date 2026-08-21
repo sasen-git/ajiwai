@@ -11,8 +11,9 @@ import {
 import { openUploadStudio } from './upload-studio.js?v=2';
 import { openBulkUpload } from './bulk-upload.js?v=1';
 import { checkComment, MAX_COMMENT } from './contact-filter.js?v=1';
+import { readTags } from './tags.js?v=1';
 import {
-  mediumFilterOptions, mediumMatches,
+  MEDIUM_GROUPS, mediumMatches,
   locationHtml, wireLocation, readLocationParts,
 } from './art-taxonomy.js?v=2';
 
@@ -2363,6 +2364,13 @@ async function initAccount() {
   }
   markAccountReady();   // signed in or genuinely signed out: either is an answer
   if (!account) { renderAccount(); return; }
+  // The account's saved Explore filter outranks the device's, so the selection
+  // follows the person to a new machine rather than the machine's last visitor.
+  if (account.prefs?.explore?.mediums && adoptMediumSel(account.prefs.explore.mediums)) {
+    try { localStorage.setItem('ajw_mediums',
+      JSON.stringify(account.prefs.explore.mediums)); } catch { /* fine */ }
+    renderExplore();
+  }
   // Warm the slow one now, in the background, so the Studio opens instantly
   // later. Returning from Stripe onboarding always asks again.
   if (account.roles?.includes('artist')) {
@@ -3292,6 +3300,132 @@ function listingItem(a) {
   };
 }
 
+// The medium filter: whole headings and individual mediums, any mix of them.
+// A checked heading means "any painting" and auto-checks its sub-mediums; the
+// person can then untick a few and keep the rest. Selection is remembered on
+// the device always, and on the account when signed in, so it follows them.
+const mediumSel = { groups: new Set(), items: new Set() };
+
+// One value per selection, in the vocabulary mediumMatches already speaks:
+// 'g:Painting' for a whole heading, the item name for a single medium.
+const mediumSelValues = () =>
+  [...mediumSel.groups].map((g) => `g:${g}`).concat([...mediumSel.items]);
+
+function mediumSelMatches(text) {
+  const vals = mediumSelValues();
+  return !vals.length || vals.some((v) => mediumMatches(v, text));
+}
+
+function mediumSummary() {
+  const parts = [...mediumSel.groups].map((g) => `any ${g.toLowerCase()}`)
+    .concat([...mediumSel.items]);
+  if (!parts.length) return 'any medium';
+  return parts.length === 1 ? parts[0] : `${parts[0]} +${parts.length - 1}`;
+}
+
+function paintMediumUi() {
+  const btn = $('mfilter-btn');
+  if (!btn) return;
+  btn.innerHTML = `${esc(mediumSummary())} <i aria-hidden="true">▾</i>`;
+  btn.classList.toggle('on', !!mediumSelValues().length);
+  const pop = $('mfilter-pop');
+  if (!pop || pop.hidden) return;
+  pop.querySelectorAll('[data-group]').forEach((cb) => {
+    const g = MEDIUM_GROUPS.find((x) => x.label === cb.dataset.group);
+    const whole = mediumSel.groups.has(g.label);
+    cb.checked = whole;
+    cb.indeterminate = !whole && g.items.some((i) => mediumSel.items.has(i));
+  });
+  pop.querySelectorAll('[data-item]').forEach((cb) => {
+    cb.checked = mediumSel.groups.has(cb.dataset.g) || mediumSel.items.has(cb.dataset.item);
+  });
+}
+
+function clearMediumSel({ silent = false } = {}) {
+  mediumSel.groups.clear();
+  mediumSel.items.clear();
+  paintMediumUi();
+  if (!silent) { persistMediumSel(); renderExplore(); }
+}
+
+// Ticking a heading selects the whole group; unticking one of its mediums
+// demotes the heading to the remaining items, so partial picks stay honest.
+function toggleMediumGroup(label, on) {
+  const g = MEDIUM_GROUPS.find((x) => x.label === label);
+  if (!g) return;
+  mediumSel.groups.delete(label);
+  for (const i of g.items) mediumSel.items.delete(i);
+  if (on) mediumSel.groups.add(label);
+}
+
+function toggleMediumItem(item, on) {
+  const g = MEDIUM_GROUPS.find((x) => x.items.includes(item));
+  if (g && mediumSel.groups.has(g.label)) {
+    // the heading was covering it: expand to items, then adjust this one
+    mediumSel.groups.delete(g.label);
+    for (const i of g.items) mediumSel.items.add(i);
+  }
+  if (on) mediumSel.items.add(item); else mediumSel.items.delete(item);
+  // everything ticked again collapses back to the heading
+  if (g && g.items.every((i) => mediumSel.items.has(i))) {
+    for (const i of g.items) mediumSel.items.delete(i);
+    mediumSel.groups.add(g.label);
+  }
+}
+
+function renderMediumPop() {
+  const pop = $('mfilter-pop');
+  pop.innerHTML = `${MEDIUM_GROUPS.map((g) => `
+    <div class="mf-group">
+      <label class="mf-head"><input type="checkbox" data-group="${esc(g.label)}"> ${esc(g.label)}</label>
+      <div class="mf-items">${g.items.map((i) => `
+        <label class="mf-item"><input type="checkbox" data-item="${esc(i)}"
+          data-g="${esc(g.label)}"> ${esc(i)}</label>`).join('')}</div>
+    </div>`).join('')}
+    <button type="button" class="ghost-btn mf-clear">clear all</button>`;
+  pop.addEventListener('change', (e) => {
+    const cb = e.target;
+    if (cb.dataset?.group) toggleMediumGroup(cb.dataset.group, cb.checked);
+    else if (cb.dataset?.item) toggleMediumItem(cb.dataset.item, cb.checked);
+    else return;
+    paintMediumUi();
+    persistMediumSel();
+    renderExplore();
+  });
+  pop.querySelector('.mf-clear').addEventListener('click', () => clearMediumSel());
+}
+
+// Device always; account too when signed in, debounced so a run of ticks is one
+// write. The server merges it under prefs.explore, beside the buyer preferences.
+function persistMediumSel() {
+  const data = { groups: [...mediumSel.groups], items: [...mediumSel.items] };
+  try { localStorage.setItem('ajw_mediums', JSON.stringify(data)); } catch { /* private mode */ }
+  if (!account || account.demo) return;
+  clearTimeout(persistMediumSel._t);
+  persistMediumSel._t = setTimeout(() => {
+    fetch('/api/profile', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ section: 'explore', mediums: data }),
+    }).catch(() => { /* the device copy still holds */ });
+  }, 600);
+}
+
+// Validated against the taxonomy, so a stale save cannot tick boxes that no
+// longer exist.
+function adoptMediumSel(data) {
+  if (!data) return false;
+  mediumSel.groups.clear();
+  mediumSel.items.clear();
+  for (const gl of (Array.isArray(data.groups) ? data.groups : [])) {
+    if (MEDIUM_GROUPS.some((g) => g.label === gl)) mediumSel.groups.add(gl);
+  }
+  for (const it of (Array.isArray(data.items) ? data.items : [])) {
+    if (MEDIUM_GROUPS.some((g) => g.items.includes(it))) toggleMediumItem(it, true);
+  }
+  paintMediumUi();
+  return true;
+}
+
 // A tag someone clicked on, filtering Explore until they clear it. This is what
 // makes the tags an artist types worth typing: they are a way in, not decoration.
 let exploreTag = '';
@@ -3330,10 +3464,9 @@ function exploreItems() {
     // rather than relabelled, because that framing was the misleading part.
     ...(SHOW_STOCK_PHOTOS ? galleryForExplore().map(photoItem) : []),
   ];
-  const medium = $('explore-medium').value;
   const price = $('explore-price').value;
   let out = items.filter((it) => {
-    if (!mediumMatches(medium, itemText(it))) return false;
+    if (!mediumSelMatches(itemText(it))) return false;
     if (exploreTag && !hasTag(it, exploreTag)) return false;
     if (price) {
       const [lo, hi] = price.split('-').map(Number);
@@ -3489,7 +3622,8 @@ function openArtPop(it) {
   document.querySelectorAll('.art-tag').forEach((btn) => btn.addEventListener('click', () => {
     closeArtPop();
     switchTab('gallery');
-    $('explore-medium').value = '';
+    clearMediumSel({ silent: true });
+    persistMediumSel();
     setExploreTag(btn.dataset.tag);
   }));
   $('art-artist-link')?.addEventListener('click', (e) => {
@@ -4246,16 +4380,53 @@ async function renderStudio() {
 
 // A listing or a sale, opened in full: every photo, every detail the artist
 // entered, and any feedback waiting on it.
-function openWorkPop({ title, statusLabel, statusClass, shots, facts, note, extra }) {
+function openWorkPop({ title, statusLabel, statusClass, shots = [],
+  headline = '', tags = [], facts = [], note, extra }) {
   const body = $('work-body');
+  // The same shape a piece has in Explore, turned vertical: the work first and
+  // large, a rail of its other photos, then what it is, then the paperwork
+  // folded away. Clicking the hero opens the full-size viewer; the rail swaps
+  // the hero rather than leaving the modal.
   body.innerHTML = `
-    <h3 class="work-title">${esc(title || 'untitled')}</h3>
-    ${statusLabel ? `<span class="status-pill st-${esc(statusClass)}">${esc(statusLabel)}</span>` : ''}
-    ${shotStrip(shots)}
+    <div class="work-hero">${shots[0]
+    ? `<img id="work-hero-img" src="${esc(shots[0].full || shots[0].thumb)}" alt=""
+        title="open full size">`
+    : '<span class="no-image"></span>'}</div>
+    ${shots.length > 1 ? `<div class="work-thumbs">${shots.map((m, i) => `
+      <button type="button" class="work-thumb${i === 0 ? ' on' : ''}" data-i="${i}"
+        title="${esc(PHOTO_ROLE[m.role] || m.role || `photo ${i + 1}`)}">
+        <img src="${esc(m.thumb || m.full)}" alt="" loading="lazy">
+      </button>`).join('')}</div>` : ''}
+    <div class="work-head">
+      <h3 class="work-title">${esc(title || 'untitled')}</h3>
+      ${statusLabel ? `<span class="status-pill st-${esc(statusClass)}">${esc(statusLabel)}</span>` : ''}
+    </div>
+    ${headline ? `<p class="work-line">${headline}</p>` : ''}
     ${note || ''}
-    ${factList(facts)}
+    ${tags.length || facts.length ? `<details class="work-more">
+      <summary>more details</summary>
+      ${tags.length ? `<div class="art-tags">${tags.map((t) =>
+    `<button type="button" class="art-tag" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
+      ${factList(facts)}
+    </details>` : ''}
     ${extra || ''}`;
-  wireShotStrip(body, shots);
+
+  let at = 0;
+  $('work-hero-img')?.addEventListener('click', () => openPhotoView(shots, at));
+  body.querySelectorAll('.work-thumb').forEach((b) => b.addEventListener('click', () => {
+    at = Number(b.dataset.i);
+    body.querySelectorAll('.work-thumb').forEach((x) => x.classList.toggle('on', x === b));
+    const hero = $('work-hero-img');
+    if (hero) hero.src = shots[at].full || shots[at].thumb;
+  }));
+  // A tag is the same doorway here as in Explore: into the grid, filtered.
+  body.querySelectorAll('.art-tag').forEach((btn) => btn.addEventListener('click', () => {
+    closeWorkPop();
+    switchTab('gallery');
+    clearMediumSel({ silent: true });
+    persistMediumSel();
+    setExploreTag(btn.dataset.tag);
+  }));
   $('work-pop').hidden = false;
   document.body.classList.add('modal-open');
   requestAnimationFrame(() => $('work-pop').classList.add('open'));
@@ -4278,19 +4449,26 @@ const listingShots = (l) => (l.photos ?? []).map((ph) => ({
 function openListingPop(l) {
   let styles = [];
   try { styles = JSON.parse(l.styles || '[]'); } catch { /* none */ }
+  // What a buyer sees first is what the artist should see first: price, size,
+  // medium, right under the title. The rest folds away.
+  const headline = [
+    l.price_cents ? `<b>$${(l.price_cents / 100).toLocaleString('en-US')}</b>` : '',
+    l.width_cm && l.height_cm ? esc(fmtDims(l.width_cm, l.height_cm)) : '',
+    esc([l.medium, l.materials].filter(Boolean).join(', ')),
+  ].filter(Boolean).join(' · ');
   openWorkPop({
     title: l.title,
     statusLabel: LISTING_STATUS_LABEL[l.status] ?? l.status,
     statusClass: l.status,
     shots: listingShots(l),
+    headline,
+    tags: readTags(l.tags),
     note: l.status === 'changes_requested' ? feedbackList(l) : '',
     facts: [
       ['description', l.description],
-      ['medium', [l.medium, l.materials].filter(Boolean).join(', ')],
       ['substrate', l.substrate],
       ['year', l.year],
-      ['size', l.width_cm && l.height_cm
-        ? `${fmtDims(l.width_cm, l.height_cm)}${l.depth_cm ? `, ${l.depth_cm} cm deep` : ''}` : ''],
+      ['depth', l.depth_cm ? `${l.depth_cm} cm` : ''],
       ['framed', l.framed],
       ['type', l.work_type === 'original' ? 'original'
         : [l.work_type, l.edition_info].filter(Boolean).join(' · ')],
@@ -4298,7 +4476,6 @@ function openListingPop(l) {
       ['styles', styles.join(', ')],
       ['signed', l.signed],
       ['provenance', l.provenance],
-      ['price', l.price_cents ? `$${(l.price_cents / 100).toLocaleString('en-US')} ${l.currency || 'USD'}` : ''],
       ['ships from', [l.ship_from, l.lead_time].filter(Boolean).join(' · ')],
       ['ship note', l.ship_note],
     ],
@@ -4346,11 +4523,12 @@ function openSalePop(o) {
     statusLabel: label,
     statusClass: o.orderStatus,
     shots: o.media ?? (o.cover ? [{ thumb: o.cover, full: o.cover, role: '' }] : []),
+    headline: [
+      `sold for <b>$${(o.priceCents / 100).toLocaleString('en-US')}</b>`,
+      share ? `your share ${esc(share)}` : '',
+    ].filter(Boolean).join(' · '),
+    note: payout ? `<p class="work-payout ${payout.tone}">${esc(payout.text)}</p>` : '',
     facts: [
-      ['sold for', `$${(o.priceCents / 100).toLocaleString('en-US')} ${o.currency || 'USD'}`],
-      // only while the money is actually the artist's
-      ['your share', share],
-      ['payout', payout ? payout.text : ''],
       ['ordered', when(o.createdAt)],
       ['payment', o.paymentStatus],
       ['fulfillment', o.fulfillmentStatus && o.fulfillmentStatus !== 'none'
@@ -6486,7 +6664,26 @@ function initMarketplaceUi() {
         x.classList.toggle('active', x === b));
       renderExplore();
     }));
-  $('explore-medium').addEventListener('change', renderExplore);
+  renderMediumPop();
+  try { adoptMediumSel(JSON.parse(localStorage.getItem('ajw_mediums') || 'null')); } catch { /* none */ }
+  $('mfilter-btn').addEventListener('click', () => {
+    const pop = $('mfilter-pop');
+    pop.hidden = !pop.hidden;
+    $('mfilter-btn').setAttribute('aria-expanded', String(!pop.hidden));
+    if (!pop.hidden) paintMediumUi();
+  });
+  document.addEventListener('click', (e) => {
+    if (!$('mfilter-pop').hidden && !e.target.closest('#mfilter')) {
+      $('mfilter-pop').hidden = true;
+      $('mfilter-btn').setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('mfilter-pop').hidden) {
+      $('mfilter-pop').hidden = true;
+      $('mfilter-btn').setAttribute('aria-expanded', 'false');
+    }
+  });
   $('explore-tagchip').addEventListener('click', () => setExploreTag(''));
   $('explore-price').addEventListener('change', renderExplore);
   document.querySelectorAll('#taste-actions [data-choice]').forEach((b) =>
@@ -6528,7 +6725,6 @@ function initMarketplaceUi() {
   // The filter offers the same vocabulary the upload form does: whole groups
   // ("any painting") and every specific medium under it. Museum catalogue text
   // is free-form, so a group still matches on keywords as well as exact names.
-  $('explore-medium').innerHTML = mediumFilterOptions();
 }
 
 // --- mockup export -----------------------------------------------------------------

@@ -99,7 +99,15 @@ export async function onRequestPost(context) {
       .bind(JSON.stringify(tags), user.id).run();
 
   } else if (section === 'prefs') {
+    // This branch owns the buyer-preference keys and nothing else. It used to
+    // overwrite the whole prefs JSON with its fixed shape, which silently wiped
+    // any other key stored there (the Explore filter, for one) every time a
+    // buyer edited their preferences.
+    let kept = {};
+    try { kept = JSON.parse((await db.prepare('SELECT prefs FROM users WHERE id = ?')
+      .bind(user.id).first())?.prefs || '{}') || {}; } catch { /* fresh */ }
     const p = {
+      ...kept,
       types: (body.types ?? []).slice(0, 13).map((v) => clip(v, 40)),
       styles: (body.styles ?? []).slice(0, 17).map((v) => clip(v, 40)),
       colors: clip(body.colors, 160),
@@ -110,6 +118,23 @@ export async function onRequestPost(context) {
     };
     await db.prepare('UPDATE users SET prefs = ? WHERE id = ?')
       .bind(JSON.stringify(p), user.id).run();
+
+  } else if (section === 'explore') {
+    // The Explore medium filter, remembered per account so it follows the
+    // person across devices. Merged rather than overwritten: this section owns
+    // prefs.explore and must not disturb the buyer-preference keys beside it.
+    let prefs = {};
+    try { prefs = JSON.parse((await db.prepare('SELECT prefs FROM users WHERE id = ?')
+      .bind(user.id).first())?.prefs || '{}') || {}; } catch { /* fresh */ }
+    const m = body.mediums || {};
+    prefs.explore = {
+      mediums: {
+        groups: (Array.isArray(m.groups) ? m.groups : []).slice(0, 12).map((v) => clip(v, 40)),
+        items: (Array.isArray(m.items) ? m.items : []).slice(0, 80).map((v) => clip(v, 40)),
+      },
+    };
+    await db.prepare('UPDATE users SET prefs = ? WHERE id = ?')
+      .bind(JSON.stringify(prefs), user.id).run();
 
   } else if (section === 'privacy') {
     // `follows` is who they follow; `followers` is who follows them. Two

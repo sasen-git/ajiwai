@@ -541,9 +541,11 @@
           <button type="button" data-feed="all">All</button>
           <button type="button" data-feed="picks">Tastemaker picks</button>
         </div>
-        <select id="explore-medium">
-          <option value="">any medium</option>
-        </select>
+        <div class="mfilter" id="mfilter">
+          <button type="button" id="mfilter-btn" aria-haspopup="true"
+            aria-expanded="false">any medium <i aria-hidden="true">▾</i></button>
+          <div class="mfilter-pop" id="mfilter-pop" hidden></div>
+        </div>
         <button type="button" id="explore-tagchip" class="tag-chip-live" hidden>
           <span></span><i aria-hidden="true">✕</i></button>
         <select id="explore-price">
