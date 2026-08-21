@@ -213,9 +213,12 @@ carry `provenance = 'artist'` in D1.
 ## Turning on purchasing (not done)
 
 The payment code already exists and works: Connect onboarding, Checkout Sessions
-with destination charges and a 10% application fee, a reservation system that
-cannot double-sell a one-of-one, and HMAC-verified idempotent webhooks covering
-completion, expiry, refunds and disputes. What remains is configuration:
+as platform charges held until delivery (separate charges and transfers, see
+PAYOUTS_ARCHITECTURE.md), a 13% commission (10% platform + ~3% Stripe processing;
+founding artists grandfathered at 10% via connected_accounts.fee_bps), a
+reservation system that cannot double-sell a one-of-one, and HMAC-verified
+idempotent webhooks covering completion, expiry, refunds and disputes. What
+remains is configuration:
 
 1. `npx wrangler pages secret put STRIPE_SECRET_KEY --project-name ajiwai` (live key)
 2. Register the webhook in the Stripe dashboard at
@@ -224,7 +227,10 @@ completion, expiry, refunds and disputes. What remains is configuration:
    and `charge.dispute.created`; then store its signing secret as
    `STRIPE_WEBHOOK_SECRET`.
 3. Activate the Stripe account with real business details.
-4. Optionally set `PLATFORM_FEE_BPS` (default 1000 = 10%).
+4. Apply `schema_v19.sql` (adds `connected_accounts.fee_bps`, grandfathers existing
+   artists at 1000). Optionally set `PLATFORM_FEE_BPS` (default 1300 = 13%); a
+   per-artist `fee_bps` overrides it. Also optional: `IN_TRANSIT_DAYS` (default 7),
+   `RETURN_WINDOW_DAYS` (default 7).
 5. Each artist completes Connect onboarding from their Studio.
 
 Test the whole path in Stripe test mode first with `stripe listen --forward-to

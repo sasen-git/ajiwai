@@ -1,4 +1,5 @@
 import { currentUser, isAdmin, json } from '../lib/session.js';
+import { releaseOrder, releaseDuePayouts } from '../lib/payouts.js';
 
 // Minimal moderation surface, gated by an email allowlist (ADMIN_EMAILS).
 
@@ -86,6 +87,25 @@ export async function onRequestPost(context) {
   let body = {};
   try { body = await context.request.json(); } catch { /* 400 below */ }
   const db = context.env.DB;
+
+  // Payout release (hold-until-delivered). Kept above the listing-moderation
+  // flow because it operates on orders, not on `ids`. Two forms:
+  //   { action: 'run_payouts' }                  -> release everything now due
+  //   { action: 'run_payouts', orderId, force }  -> release one order (force skips the timer)
+  if (body.action === 'run_payouts') {
+    if (!context.env.STRIPE_SECRET_KEY) {
+      return json({ error: 'payments_not_configured' }, 501);
+    }
+    if (body.orderId) {
+      const order = await db.prepare('SELECT * FROM orders WHERE id = ?')
+        .bind(String(body.orderId)).first();
+      if (!order) return json({ error: 'no such order' }, 404);
+      const result = await releaseOrder(context.env, db, order, { force: !!body.force });
+      return json({ ok: true, result });
+    }
+    const summary = await releaseDuePayouts(context.env, db, {});
+    return json({ ok: true, ...summary });
+  }
 
   // One listing or many: `id` stays for older callers, `ids` is the bulk form.
   const ids = [...new Set(

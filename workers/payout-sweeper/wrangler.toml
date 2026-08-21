@@ -1,0 +1,21 @@
+# Standalone scheduled Worker that releases due artist payouts. Pages Functions
+# cannot run cron, so the release engine lives here. It shares the ajiwai D1
+# database with the Pages app and calls the same functions/lib/payouts.js, so
+# the sweep and the admin "run_payouts" endpoint behave identically.
+#
+# Deploy from this directory:
+#   npx wrangler deploy
+# Set the Stripe key here too (separate from the Pages project's secret):
+#   npx wrangler secret put STRIPE_SECRET_KEY
+name = "ajiwai-payout-sweeper"
+main = "index.js"
+compatibility_date = "2026-08-01"
+
+# Top of every hour. Release granularity is a day, so hourly is plenty.
+[triggers]
+crons = ["0 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ajiwai"
+database_id = "8520290f-bd9a-46bb-a1d5-53bf45d4cf09"

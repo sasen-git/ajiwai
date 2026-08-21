@@ -94,10 +94,15 @@ export function transfersStatus(account) {
   return account?.capabilities?.transfers || 'pending';
 }
 
-// --- Checkout (destination charge with platform application fee) ------------
+// --- Checkout (separate charges and transfers: hold-until-delivered) ---------
 
+// Plain platform charge: the FULL amount settles on the platform balance and
+// stays there. No transfer_data and no application_fee here — the artist's
+// share is moved later, once delivered, by createTransfer(). transfer_group
+// ties this charge to that eventual transfer for reporting. See
+// PAYOUTS_ARCHITECTURE.md.
 export async function createCheckoutSession(env, {
-  currency, name, unitAmount, feeCents, destination, orderId, successUrl, cancelUrl,
+  currency, name, unitAmount, orderId, successUrl, cancelUrl,
 }) {
   const session = await request(env, {
     path: '/v1/checkout/sessions',
@@ -113,12 +118,7 @@ export async function createCheckoutSession(env, {
         },
         quantity: 1,
       }],
-      // destination charge: full amount lands on the artist's account, the
-      // platform fee is pulled back, Stripe's processing fee comes out of it.
-      payment_intent_data: {
-        application_fee_amount: feeCents,
-        transfer_data: { destination },
-      },
+      payment_intent_data: { transfer_group: orderId },
       client_reference_id: orderId,
       metadata: { order_id: orderId },
       success_url: successUrl,
@@ -132,16 +132,50 @@ export function retrieveCheckoutSession(env, sessionId) {
   return request(env, { method: 'GET', path: `/v1/checkout/sessions/${sessionId}` });
 }
 
-// Full unwind of a destination charge: pull the transfer back from the artist
-// and return the platform fee. Used to undo a double-sale.
-export function createRefund(env, { paymentIntent, reverseTransfer = true, refundApplicationFee = true }) {
+// Resolve the charge id (ch_...) behind a PaymentIntent — needed as the Transfer
+// source_transaction so release draws from that specific charge.
+export function retrievePaymentIntent(env, paymentIntentId) {
+  return request(env, { method: 'GET', path: `/v1/payment_intents/${paymentIntentId}` });
+}
+
+// Release the artist's share. source_transaction pins the transfer to the
+// artwork's charge, so it is permitted even before the platform's general
+// balance has settled and the two reconcile cleanly. Idempotency-keyed on the
+// order so a retried or re-run sweep can never pay an artist twice.
+export function createTransfer(env, { amountCents, currency, destination, orderId, chargeId }) {
+  return request(env, {
+    path: '/v1/transfers',
+    idempotencyKey: `tr_${orderId}`,
+    form: {
+      amount: amountCents,
+      currency: (currency || 'usd').toLowerCase(),
+      destination,
+      transfer_group: orderId,
+      source_transaction: chargeId || undefined,
+      metadata: { order_id: orderId },
+    },
+  });
+}
+
+// Reclaim a released transfer from the artist — the post-payout dispute path.
+export function reverseTransfer(env, { transferId, orderId }) {
+  return request(env, {
+    path: `/v1/transfers/${transferId}/reversals`,
+    idempotencyKey: `trr_${orderId}`,
+    form: { refund_application_fee: false },
+  });
+}
+
+// Refund the buyer from the platform balance. In the hold model the common case
+// is a refund BEFORE any transfer, so there is no transfer to reverse; callers
+// pass reverseTransfer:true only for the rare post-payout refund.
+export function createRefund(env, { paymentIntent, reverseTransfer = false }) {
   return request(env, {
     path: '/v1/refunds',
     idempotencyKey: `rf_${paymentIntent}`,
     form: {
       payment_intent: paymentIntent,
       reverse_transfer: reverseTransfer,
-      refund_application_fee: refundApplicationFee,
     },
   });
 }

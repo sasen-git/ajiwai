@@ -7,6 +7,13 @@ pages_build_output_dir = "dist"
 [vars]
 ADMIN_EMAILS = "sasen@live.ca"
 GOOGLE_CLIENT_ID = "261059103696-ful2f25e1g4aht1mvamauhacnug8jknd.apps.googleusercontent.com"
+# Payouts (hold-until-delivered). See PAYOUTS_ARCHITECTURE.md.
+# Standard commission is 13% (10% platform + ~3% Stripe processing, since the
+# platform is merchant of record). Founding artists are grandfathered to 10%
+# per-account via connected_accounts.fee_bps, which overrides this.
+PLATFORM_FEE_BPS = "1300"
+IN_TRANSIT_DAYS = "7"         # assumed delivery if the buyer never confirms
+RETURN_WINDOW_DAYS = "7"      # hold after delivery before releasing to the artist
 
 [[d1_databases]]
 binding = "DB"

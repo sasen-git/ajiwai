@@ -16,6 +16,16 @@ function shape(o) {
     orderStatus: o.order_status,
     paymentStatus: o.payment_status,
     fulfillmentStatus: o.fulfillment_status,
+    // payout lifecycle so the buyer can see "confirm received" and the artist
+    // can see when their money releases (hold-until-delivered)
+    payoutStatus: o.payout_status,
+    payoutReleaseAt: o.payout_release_at || null,
+    shippedAt: o.shipped_at || null,
+    deliveredAt: o.delivered_at || null,
+    // artist take-home for this specific sale (respects per-artist fee_bps)
+    feeCents: o.application_fee_cents ?? null,
+    netCents: (o.total_cents != null && o.application_fee_cents != null)
+      ? o.total_cents - o.application_fee_cents : null,
     tracking: o.tracking || '',
     createdAt: o.created_at,
     cover: o.cover ? `/api/media/${o.cover}` : '',
@@ -59,11 +69,17 @@ export async function onRequestGet(context) {
 
 // Artist fulfillment: advance a paid order through preparing → shipped → delivered.
 // Only the selling artist may act, and only along the allowed transitions.
+// Shipping starts the payout clock (see the hold-until-delivered model in
+// PAYOUTS_ARCHITECTURE.md); the artist marking 'delivered' is cosmetic for
+// money, because only the buyer or the timer may release funds.
 const FULFILL = {
   prepare: { from: ['paid'], to: 'preparing' },
   ship: { from: ['paid', 'preparing'], to: 'shipped' },
   deliver: { from: ['shipped'], to: 'delivered' },
 };
+
+const DAY = 86400 * 1000;
+const BLOCKED = ['disputed', 'refunded', 'cancelled'];
 
 export async function onRequestPost(context) {
   const user = await currentUser(context);
@@ -71,23 +87,66 @@ export async function onRequestPost(context) {
   let body = {};
   try { body = await context.request.json(); } catch { /* 400 below */ }
   const db = context.env.DB;
+  const now = Date.now();
 
-  const t = FULFILL[body.action];
-  if (!t) return json({ error: 'unknown action' }, 400);
   const order = await db.prepare('SELECT * FROM orders WHERE id = ?')
     .bind(String(body.id ?? '')).first();
   if (!order) return json({ error: 'no such order' }, 404);
+
+  // Buyer confirms the piece arrived. This starts the return window: the payout
+  // releases at delivered + RETURN_WINDOW_DAYS, which is sooner than the
+  // shipped-based fallback. Buyer-only — the artist cannot confirm delivery of
+  // their own sale and so cannot accelerate their own payout.
+  if (body.action === 'confirm_received') {
+    if (order.buyer_id !== user.id) return json({ error: 'not your order' }, 403);
+    if (order.payment_status !== 'paid') return json({ error: 'order not paid' }, 400);
+    if (BLOCKED.includes(order.order_status)) return json({ error: 'order not active' }, 400);
+    const windowDays = Number(context.env.RETURN_WINDOW_DAYS) || 7;
+    const releaseAt = now + windowDays * DAY;
+    // never push release later than a fallback that shipping already set
+    const nextRelease = order.payout_release_at
+      ? Math.min(order.payout_release_at, releaseAt) : releaseAt;
+    await db.prepare(
+      `UPDATE orders SET fulfillment_status = 'delivered',
+         order_status = CASE WHEN order_status IN ('paid','preparing','shipped')
+                             THEN 'delivered' ELSE order_status END,
+         delivered_at = ?, buyer_confirmed_at = ?, payout_release_at = ?, updated_at = ?
+       WHERE id = ?`)
+      .bind(now, now, nextRelease, now, order.id).run();
+    await db.prepare(
+      'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
+      .bind(order.id, 'buyer_confirmed_receipt', JSON.stringify({ releaseAt: nextRelease }), now).run();
+    return json({ ok: true, status: 'delivered', releaseAt: nextRelease });
+  }
+
+  // Artist fulfillment transitions.
+  const t = FULFILL[body.action];
+  if (!t) return json({ error: 'unknown action' }, 400);
   if (order.artist_id !== user.id) return json({ error: 'not your sale' }, 403);
   if (!t.from.includes(order.order_status)) {
     return json({ error: `can't mark ${t.to} from ${order.order_status}` }, 400);
   }
 
-  const now = Date.now();
   const tracking = body.action === 'ship'
     ? String(body.tracking ?? '').slice(0, 120) : (order.tracking || '');
-  await db.prepare(
-    'UPDATE orders SET order_status = ?, fulfillment_status = ?, tracking = ?, updated_at = ? WHERE id = ?')
-    .bind(t.to, t.to, tracking, now, order.id).run();
+
+  if (body.action === 'ship') {
+    // Shipping sets the fallback payout clock: if the buyer never confirms, the
+    // funds release at shipped + IN_TRANSIT_DAYS + RETURN_WINDOW_DAYS. COALESCE
+    // so a buyer who somehow confirmed first keeps the earlier time.
+    const inTransit = Number(context.env.IN_TRANSIT_DAYS) || 7;
+    const windowDays = Number(context.env.RETURN_WINDOW_DAYS) || 7;
+    const fallbackRelease = now + (inTransit + windowDays) * DAY;
+    await db.prepare(
+      `UPDATE orders SET order_status = ?, fulfillment_status = ?, tracking = ?,
+         shipped_at = ?, payout_release_at = COALESCE(payout_release_at, ?), updated_at = ?
+       WHERE id = ?`)
+      .bind(t.to, t.to, tracking, now, fallbackRelease, now, order.id).run();
+  } else {
+    await db.prepare(
+      'UPDATE orders SET order_status = ?, fulfillment_status = ?, tracking = ?, updated_at = ? WHERE id = ?')
+      .bind(t.to, t.to, tracking, now, order.id).run();
+  }
   await db.prepare(
     'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
     .bind(order.id, `fulfillment_${t.to}`, JSON.stringify({ tracking }), now).run();

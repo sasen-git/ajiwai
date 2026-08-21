@@ -1,5 +1,6 @@
 import { json } from '../../lib/session.js';
 import { confirmOrderPayment } from '../../lib/fulfill.js';
+import { reversePayout } from '../../lib/payouts.js';
 
 // Stripe webhook: signature-verified and idempotent from day one. The browser
 // can NEVER confirm a payment — only this endpoint can. Every financial state
@@ -91,8 +92,15 @@ export async function onRequestPost(context) {
       ? await db.prepare('SELECT * FROM orders WHERE payment_intent_id = ?').bind(obj.payment_intent).first() : null;
     if (order) {
       const full = obj.amount_refunded >= obj.amount;
+      // A refund while funds are still held cancels the pending payout so the
+      // sweeper never pays out a refunded order. An already paid_out (or
+      // reversed) payout is left alone — that unwind goes through the dispute
+      // reversal path, not here.
       await db.prepare(
-        `UPDATE orders SET payment_status = ?, order_status = ?, updated_at = ? WHERE id = ?`)
+        `UPDATE orders SET payment_status = ?, order_status = ?,
+           payout_status = CASE WHEN payout_status IN ('paid_out','reversed')
+                                THEN payout_status ELSE 'canceled' END,
+           updated_at = ? WHERE id = ?`)
         .bind(full ? 'refunded' : 'partially_refunded', full ? 'refunded' : order.order_status, now, order.id).run();
       await logEvent(db, order.id, 'refund',
         { charge: obj.id, amountRefunded: obj.amount_refunded, full });
@@ -104,6 +112,23 @@ export async function onRequestPost(context) {
       await db.prepare("UPDATE orders SET order_status = 'disputed', updated_at = ? WHERE id = ?")
         .bind(now, order.id).run();
       await logEvent(db, order.id, 'dispute_opened', { dispute: obj.id, reason: obj.reason });
+      // If the artist was already paid, claw the transfer back so the platform
+      // is not left covering the disputed amount alone.
+      if (order.payout_status === 'paid_out') {
+        await reversePayout(context.env, db, order);
+      }
+    }
+  } else if (event.type === 'account.updated') {
+    // Connect account status changed at Stripe. Keep our cached transfers
+    // capability fresh so /api/checkout and the payout sweeper read the truth
+    // without waiting for the artist to reopen their payout settings.
+    const acctId = obj.id;
+    if (acctId) {
+      await db.prepare(
+        `UPDATE connected_accounts SET transfers_status = ?,
+           details_submitted = CASE WHEN ? = 1 THEN 1 ELSE details_submitted END,
+           updated_at = ? WHERE stripe_account_id = ?`)
+        .bind(obj.capabilities?.transfers || 'pending', obj.details_submitted ? 1 : 0, now, acctId).run();
     }
   }
 

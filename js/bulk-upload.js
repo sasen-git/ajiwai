@@ -35,7 +35,10 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
     shots: [],      // { file, url, t, w, h }
     groups: [],     // arrays of indexes into shots: one array per piece
     pieces: [],     // built from shots + breaks at the details step
-    common: { medium: '', substrate: '', shipFrom: '', year: '', tags: '' },
+    // the template at the top of the details step: a ✦ copies one field of it
+    // into every piece, so the artist types the common answer once
+    tpl: { medium: '', substrate: '', year: '', price: '', shipFrom: '', tags: '', description: '' },
+    open: new Set(),   // pieces whose extra fields are showing
     busy: false,
     progress: null,
   };
@@ -73,7 +76,15 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
   root.querySelector('.us-close').addEventListener('click', () => { if (!state.busy) close(); });
 
   const STEPS = ['Select', 'Group', 'Details', 'Upload'];
-  const setError = (m) => { $('bu-error').textContent = m || ''; };
+  const setError = (m) => {
+    $('bu-error').textContent = m || '';
+    $('bu-error').classList.remove('ok');
+  };
+  // Same line, different meaning: "medium copied to all 3 pieces" is good news.
+  const setNote = (m) => {
+    $('bu-error').textContent = m || '';
+    $('bu-error').classList.toggle('ok', !!m);
+  };
   function setBusy(v) {
     state.busy = v;
     $('bu-next').disabled = v;
@@ -317,49 +328,169 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
   }
 
   /* ------------------------------------------------------------ details -- */
+  // A piece keeps whatever it already has; a new one starts from the template.
+  // Nothing here overwrites an edited piece, which is the whole point: the ✦
+  // buttons are the only thing that writes across every piece.
   function buildPieces() {
     const groups = pieceIndexes();
-    const keep = state.pieces;
-    state.pieces = groups.map((g, i) => ({
-      shots: g,
-      title: keep[i]?.title || '',
-      widthIn: keep[i]?.widthIn || '',
-      heightIn: keep[i]?.heightIn || '',
-      depthIn: keep[i]?.depthIn || '',
-      price: keep[i]?.price || '',
-      medium: keep[i]?.medium || state.common.medium,
-      substrate: keep[i]?.substrate || state.common.substrate,
-      tags: keep[i]?.tags || state.common.tags,
-      year: keep[i]?.year || state.common.year,
-      shipFrom: keep[i]?.shipFrom || state.common.shipFrom,
-    }));
+    // Match a piece to what was typed about it by the PHOTOS in it, not by its
+    // position in the list. Going back to split or drag something means every
+    // index after it shifts, and matching on position would move an artist's
+    // "this one is acrylic" onto a different painting.
+    const byShot = new Map();
+    for (const prev of state.pieces) for (const i of prev.shots) byShot.set(i, prev);
+    const priorOf = (g) => byShot.get(g[0]) ?? g.map((i) => byShot.get(i)).find(Boolean);
+
+    state.pieces = groups.map((g) => {
+      const was = priorOf(g) ?? {};
+      return {
+        shots: g,
+        title: was.title || '',
+        widthIn: was.widthIn || '',
+        heightIn: was.heightIn || '',
+        depthIn: was.depthIn || '',
+        price: was.price ?? state.tpl.price,
+        medium: was.medium ?? state.tpl.medium,
+        substrate: was.substrate ?? state.tpl.substrate,
+        tags: was.tags ?? state.tpl.tags,
+        year: was.year ?? state.tpl.year,
+        shipFrom: was.shipFrom ?? state.tpl.shipFrom,
+        description: was.description ?? state.tpl.description,
+      };
+    });
+    state.open.clear();   // the cards are about to be rebuilt from scratch
+  }
+
+  // What a collapsed piece says about itself, so the artist can see at a glance
+  // whether it needs opening at all.
+  function pieceSummary(p) {
+    const bits = [
+      [p.medium, p.substrate].filter(Boolean).join(' on '),
+      p.year,
+      p.shipFrom,
+      parseTags(p.tags).length ? `${parseTags(p.tags).length} tags` : '',
+      p.description ? 'description' : '',
+    ].filter(Boolean);
+    return bits.length ? bits.join(' · ') : 'nothing set yet';
+  }
+
+  const TPL_FIELDS = [
+    ['medium', 'Medium'], ['substrate', 'Surface'], ['year', 'Year'], ['price', 'Price (USD)'],
+    ['shipFrom', 'Ships from'], ['tags', 'Tags'], ['description', 'Description'],
+  ];
+
+  // Every shared field reads from the template block by the same key, so the ✦
+  // buttons and "apply everything" need no per-field special cases.
+  const tplRead = {
+    medium: () => readSelectOther('bt-medium'),
+    substrate: () => readSelectOther('bt-substrate'),
+    year: () => $('bt-year').value.trim(),
+    price: () => $('bt-price').value,
+    shipFrom: () => readLocation('bt-ship'),
+    tags: () => $('bt-tags').value.trim(),
+    description: () => $('bt-desc').value.trim(),
+  };
+
+  const star = (key) => `<button type="button" class="bu-star" data-star="${key}"
+    title="copy this to every piece" aria-label="copy this field to every piece">✦</button>`;
+
+  function tplControl(key) {
+    const t = state.tpl;
+    if (key === 'medium') {
+      return selectOtherHtml({ id: 'bt-medium', groups: MEDIUM_GROUPS, value: t.medium, placeholder: 'choose a medium' });
+    }
+    if (key === 'substrate') {
+      return selectOtherHtml({ id: 'bt-substrate', groups: SURFACE_GROUPS, value: t.substrate, placeholder: 'choose a surface' });
+    }
+    if (key === 'year') return `<input id="bt-year" value="${esc(t.year)}" placeholder="2026">`;
+    if (key === 'price') return `<input id="bt-price" type="number" min="0" value="${esc(t.price)}" placeholder="1200">`;
+    if (key === 'shipFrom') return locationHtml({ id: 'bt-ship', value: t.shipFrom, extraCities: homeCities });
+    if (key === 'tags') {
+      return `<input id="bt-tags" value="${esc(t.tags)}" placeholder="quiet, figurative, north light, blue, small">`;
+    }
+    return `<textarea id="bt-desc" rows="2" maxlength="2000"
+      placeholder="What these are, how they were made.">${esc(t.description)}</textarea>`;
+  }
+
+  // Built only when a piece is opened: each one needs its own ids, and a country
+  // select is 240 options, so twelve of them up front would cost real time on a
+  // phone for fields most artists never touch.
+  function pieceExtraHtml(i, p) {
+    return `
+      <div class="bu-pex-grid">
+        <label><span>Medium</span>
+          ${selectOtherHtml({ id: `bp${i}-medium`, groups: MEDIUM_GROUPS, value: p.medium, placeholder: 'choose a medium' })}</label>
+        <label><span>Surface</span>
+          ${selectOtherHtml({ id: `bp${i}-substrate`, groups: SURFACE_GROUPS, value: p.substrate, placeholder: 'choose a surface' })}</label>
+        <label><span>Year</span><input id="bp${i}-year" value="${esc(p.year)}" placeholder="2026"></label>
+        <label class="bp-wide"><span>Ships from</span>
+          ${locationHtml({ id: `bp${i}-ship`, value: p.shipFrom, extraCities: homeCities })}</label>
+        <label class="bp-wide"><span>Tags</span>
+          <input id="bp${i}-tags" value="${esc(p.tags)}" placeholder="quiet, blue, small"></label>
+        <label class="bp-wide"><span>Description</span>
+          <textarea id="bp${i}-desc" rows="2" maxlength="2000">${esc(p.description)}</textarea></label>
+      </div>`;
+  }
+
+  function openPiece(i, on) {
+    const card = $('bu-body').querySelector(`.bu-form[data-p="${i}"]`);
+    if (!card) return;
+    const box = card.querySelector('.bu-pex');
+    const btn = card.querySelector('.bu-more');
+    if (on) {
+      state.open.add(i);
+      box.innerHTML = pieceExtraHtml(i, state.pieces[i]);
+      box.hidden = false;
+      wireSelectOther(`bp${i}-medium`);
+      wireSelectOther(`bp${i}-substrate`);
+      wireLocation(`bp${i}-ship`);
+    } else {
+      readPieceExtra(i);            // never lose what was typed on the way out
+      state.open.delete(i);
+      box.hidden = true;
+      box.innerHTML = '';
+      card.querySelector('.bu-fsum').textContent = pieceSummary(state.pieces[i]);
+    }
+    btn.textContent = on ? 'less' : 'more';
+    btn.setAttribute('aria-expanded', String(on));
+  }
+
+  function readPieceExtra(i) {
+    if (!state.open.has(i) || !document.getElementById(`bp${i}-year`)) return;
+    const p = state.pieces[i];
+    p.medium = readSelectOther(`bp${i}-medium`);
+    p.substrate = readSelectOther(`bp${i}-substrate`);
+    p.year = $(`bp${i}-year`).value.trim();
+    p.shipFrom = readLocation(`bp${i}-ship`);
+    p.tags = $(`bp${i}-tags`).value.trim();
+    p.description = $(`bp${i}-desc`).value.trim();
   }
 
   function renderDetails() {
     buildPieces();
     $('bu-body').innerHTML = `
-      <p class="us-lede">Fill in each piece. The four fields at the top copy down to
-        every piece, so you only type what actually differs.</p>
-      <div class="bu-common">
-        <label><span>Medium</span>
-          ${selectOtherHtml({ id: 'bc-medium', groups: MEDIUM_GROUPS, value: state.common.medium, placeholder: 'choose a medium' })}</label>
-        <label><span>Surface</span>
-          ${selectOtherHtml({ id: 'bc-substrate', groups: SURFACE_GROUPS, value: state.common.substrate, placeholder: 'choose a surface' })}</label>
-        <label><span>Year</span><input id="bc-year" value="${esc(state.common.year)}" placeholder="2026"></label>
-        <label class="bc-wide"><span>Ships from</span>
-          ${locationHtml({ id: 'bc-ship', value: state.common.shipFrom, extraCities: homeCities })}</label>
-        <label class="bc-wide"><span>Tags</span>
-          <input id="bc-tags" value="${esc(state.common.tags)}"
-            placeholder="quiet, figurative, north light, blue, small">
-          <span class="bu-taghint" id="bc-taghint"></span></label>
-        <button class="btn small" type="button" id="bc-apply">apply to all</button>
+      <p class="us-lede">Fill in what these pieces share once, up here. The green
+        <b>✦</b> beside a field copies it into every piece. Then open a piece below
+        and change only what is different about it.</p>
+      <div class="bu-tpl">
+        ${TPL_FIELDS.map(([key, label]) => `
+          <label class="bu-tf${['shipFrom', 'tags', 'description'].includes(key) ? ' wide' : ''}">
+            <span>${label}</span>
+            <div class="bu-tfrow">${tplControl(key)}${star(key)}</div>
+          </label>`).join('')}
+        <div class="bu-tpl-foot">
+          <button class="btn small" type="button" id="bt-all">✦ apply every field</button>
+          <span class="bu-taghint" id="bt-taghint"></span>
+        </div>
       </div>
       <div class="bu-forms">
         ${state.pieces.map((p, i) => `
           <article class="bu-form" data-p="${i}">
             <img class="bu-form-thumb" src="${esc(state.shots[p.shots[0]].url)}" alt="">
             <div class="bu-form-fields">
-              <div class="bu-fhead">Piece ${i + 1} <span>${p.shots.length} photo${p.shots.length === 1 ? '' : 's'}</span></div>
+              <div class="bu-fhead"><b>Piece ${i + 1}</b>
+                <span>${p.shots.length} photo${p.shots.length === 1 ? '' : 's'}</span>
+                <button type="button" class="bu-more" aria-expanded="false">more</button></div>
               <input class="bf-title" placeholder="Title" maxlength="140" value="${esc(p.title)}">
               <div class="bu-fdims">
                 <input class="bf-w" type="number" step="0.25" min="0" placeholder="w in" value="${esc(p.widthIn)}">
@@ -367,38 +498,73 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
                 <input class="bf-d" type="number" step="0.25" min="0" placeholder="d in" value="${esc(p.depthIn)}">
                 <input class="bf-price" type="number" min="0" placeholder="price $" value="${esc(p.price)}">
               </div>
+              <p class="bu-fsum">${esc(pieceSummary(p))}</p>
+              <div class="bu-pex" hidden></div>
             </div>
           </article>`).join('')}
       </div>`;
-    wireSelectOther('bc-medium');
-    wireSelectOther('bc-substrate');
-    wireLocation('bc-ship');
-    const tagsIn = $('bc-tags');
-    const paintTagHint = () => {
-      $('bc-taghint').textContent = tagHint(parseTags(tagsIn.value).length);
-    };
+
+    wireSelectOther('bt-medium');
+    wireSelectOther('bt-substrate');
+    wireLocation('bt-ship');
+    const tagsIn = $('bt-tags');
+    const paintTagHint = () => { $('bt-taghint').textContent = tagHint(parseTags(tagsIn.value).length); };
     tagsIn.addEventListener('input', paintTagHint);
     paintTagHint();
-    $('bc-apply').addEventListener('click', () => {
+
+    // one field to every piece
+    $('bu-body').querySelectorAll('.bu-star').forEach((b) => b.addEventListener('click', () => {
+      const key = b.dataset.star;
       readDetails();
-      state.common = {
-        medium: readSelectOther('bc-medium'), substrate: readSelectOther('bc-substrate'),
-        year: $('bc-year').value.trim(), shipFrom: readLocation('bc-ship'),
-        tags: $('bc-tags').value.trim(),
-      };
-      for (const p of state.pieces) Object.assign(p, state.common);
-      setError(`applied to all ${state.pieces.length} pieces`);
+      const value = tplRead[key]();
+      state.tpl[key] = value;
+      for (const p of state.pieces) p[key] = value;
+      b.classList.add('done');
+      setTimeout(() => b.classList.remove('done'), 700);
+      const label = TPL_FIELDS.find(([k]) => k === key)?.[1].toLowerCase() ?? key;
+      setNote(`${label} copied to all ${state.pieces.length} pieces`);
+      refreshPieces();
+    }));
+
+    // or all of them at once, which is the common case for a single series
+    $('bt-all').addEventListener('click', () => {
+      readDetails();
+      for (const [key] of TPL_FIELDS) state.tpl[key] = tplRead[key]();
+      for (const p of state.pieces) Object.assign(p, state.tpl);
+      setNote(`every field copied to all ${state.pieces.length} pieces`);
+      refreshPieces();
+    });
+
+    $('bu-body').querySelectorAll('.bu-more').forEach((b) => b.addEventListener('click', () => {
+      const i = Number(b.closest('.bu-form').dataset.p);
+      openPiece(i, !state.open.has(i));
+    }));
+
+    for (const i of [...state.open]) openPiece(i, true);
+  }
+
+  // Redraw what the pieces say about themselves after a ✦, without throwing away
+  // an open piece's controls.
+  function refreshPieces() {
+    state.pieces.forEach((p, i) => {
+      const card = $('bu-body').querySelector(`.bu-form[data-p="${i}"]`);
+      if (!card) return;
+      card.querySelector('.bf-price').value = p.price ?? '';
+      card.querySelector('.bu-fsum').textContent = pieceSummary(p);
+      if (state.open.has(i)) openPiece(i, true);   // rebuild with the new values
     });
   }
 
   function readDetails() {
     $('bu-body').querySelectorAll('.bu-form').forEach((el) => {
-      const p = state.pieces[Number(el.dataset.p)];
+      const i = Number(el.dataset.p);
+      const p = state.pieces[i];
       p.title = el.querySelector('.bf-title').value.trim();
       p.widthIn = el.querySelector('.bf-w').value;
       p.heightIn = el.querySelector('.bf-h').value;
       p.depthIn = el.querySelector('.bf-d').value;
       p.price = el.querySelector('.bf-price').value;
+      readPieceExtra(i);
     });
   }
 
@@ -475,7 +641,8 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
           body: JSON.stringify({
             action: 'save',
             fields: {
-              title: piece.title, medium: piece.medium, substrate: piece.substrate,
+              title: piece.title, description: piece.description || '',
+              medium: piece.medium, substrate: piece.substrate,
               year: piece.year, shipFrom: piece.shipFrom, tags: parseTags(piece.tags),
               widthCm: piece.widthIn ? inToCm(piece.widthIn) : null,
               heightCm: piece.heightIn ? inToCm(piece.heightIn) : null,

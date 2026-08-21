@@ -3993,14 +3993,14 @@ async function renderStudio() {
     return;
   }
   $('new-listing').hidden = false;
-  renderPayoutBanner();
+  await renderPayoutBanner();
   renderStudioOrders();
   let listings = [];
   try { listings = (await (await fetch('/api/listings')).json()).listings ?? []; } catch { /* offline */ }
   const by = (s) => listings.filter((l) => l.status === s).length;
   $('studio-stats').textContent =
     `${by('live')} live · ${by('submitted')} in review · ${by('draft') + by('changes_requested')} drafts · ${by('sold')} sold`
-    + ' — you keep 90% of every sale';
+    + ` · you keep ${ARTIST_SHARE_PCT}% of every sale`;
   $('studio-list').replaceChildren(...(listings.length ? listings.map((l) => {
     const card = document.createElement('div');
     card.className = 'listing-card clickable';
@@ -4109,10 +4109,35 @@ function openListingPop(l) {
   });
 }
 
+// Human-readable payout state for the artist (hold-until-delivered). The funds
+// sit with the platform until the piece is delivered and the return window
+// passes; the date is when they release to the artist's Stripe balance.
+function payoutInfo(o) {
+  const when = (ms) => new Date(ms).toLocaleDateString('en-US',
+    { month: 'short', day: 'numeric', year: 'numeric' });
+  switch (o.payoutStatus) {
+    case 'paid_out': return { text: 'Payout sent ✓', tone: 'good' };
+    case 'releasing': return { text: 'Payout releasing…', tone: 'good' };
+    case 'canceled': return { text: 'Payout canceled (refunded)', tone: 'muted' };
+    case 'reversed': return { text: 'Payout reversed (dispute)', tone: 'muted' };
+    case 'held':
+      return o.payoutReleaseAt
+        ? { text: `Payout releases ~${when(o.payoutReleaseAt)}`, tone: 'muted' }
+        : { text: 'Payout held until delivered', tone: 'muted' };
+    default: return null;
+  }
+}
+
 function openSalePop(o) {
   const [label] = ORDER_STATUS[o.orderStatus] || [o.orderStatus];
   const when = (ms) => new Date(ms).toLocaleDateString('en-US',
     { month: 'short', day: 'numeric', year: 'numeric' });
+  // Prefer the exact per-sale net from the API; fall back to the cached rate.
+  const share = o.netCents != null
+    ? `$${(o.netCents / 100).toLocaleString('en-US')}`
+    : (o.paymentStatus === 'paid'
+      ? `$${(Math.round(o.priceCents * ARTIST_SHARE_PCT / 100) / 100).toLocaleString('en-US')}` : '');
+  const payout = payoutInfo(o);
   openWorkPop({
     title: o.title,
     statusLabel: label,
@@ -4121,8 +4146,8 @@ function openSalePop(o) {
     facts: [
       ['sold for', `$${(o.priceCents / 100).toLocaleString('en-US')} ${o.currency || 'USD'}`],
       // only while the money is actually the artist's
-      ['your share', o.paymentStatus === 'paid'
-        ? `$${(Math.round(o.priceCents * 0.9) / 100).toLocaleString('en-US')}` : ''],
+      ['your share', share],
+      ['payout', payout ? payout.text : ''],
       ['ordered', when(o.createdAt)],
       ['payment', o.paymentStatus],
       ['fulfillment', o.fulfillmentStatus && o.fulfillmentStatus !== 'none'
@@ -4135,6 +4160,10 @@ function openSalePop(o) {
   });
 }
 
+// Each artist's take-home percentage, cached from /api/connect. Founding artists
+// are grandfathered at 90 (10% commission); the standard rate is 87 (13%).
+let ARTIST_SHARE_PCT = 87;
+
 // Payout readiness banner in the Studio. Stripe collects and verifies bank
 // details — Ajiwai never sees them. An artist must be payout-ready before a
 // listing can go live (enforced server-side too).
@@ -4143,6 +4172,7 @@ async function renderPayoutBanner() {
   if (!el) return;
   let s = { status: 'none' };
   try { s = await (await fetch('/api/connect')).json(); } catch { el.hidden = true; return; }
+  if (Number.isFinite(s.artistSharePct)) ARTIST_SHARE_PCT = s.artistSharePct;
   el.hidden = false;
   el.style.cssText = 'margin:.5rem 0 1rem;padding:.85rem 1rem;border-radius:10px;'
     + 'font-size:.9rem;line-height:1.45;display:flex;gap:.75rem;align-items:center;'
@@ -4151,8 +4181,8 @@ async function renderPayoutBanner() {
       ? 'background:rgba(42,127,0,.09);color:#2a7f00;'
       : 'background:#f3f3f3;color:#444;');
   if (s.status === 'active') {
-    el.innerHTML = '<span>✓ Payouts are set up. Stripe pays you 90% of each sale directly '
-      + '— Ajiwai’s 10% covers the platform and payment processing.</span>';
+    el.innerHTML = `<span>✓ Payouts are set up. Stripe pays you ${ARTIST_SHARE_PCT}% of each sale `
+      + `directly. Ajiwai’s ${100 - ARTIST_SHARE_PCT}% covers the platform and payment processing.</span>`;
     return;
   }
   if (s.status === 'unconfigured') {
@@ -4251,6 +4281,7 @@ async function renderStudioOrders() {
 
 function studioOrderCard(o) {
   const [label] = ORDER_STATUS[o.orderStatus] || [o.orderStatus];
+  const payout = payoutInfo(o);
   const when = new Date(o.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const card = document.createElement('div');
   card.className = 'listing-card clickable';
@@ -4265,6 +4296,7 @@ function studioOrderCard(o) {
       <span class="lc-line">$${(o.priceCents / 100).toLocaleString('en-US')} · ${when}</span>
       <span class="status-pill st-${esc(o.orderStatus)}">${esc(label)}</span>
       ${o.tracking ? `<span class="lc-note">tracking: ${esc(o.tracking)}</span>` : ''}
+      ${payout ? `<span class="lc-note pay-${payout.tone}">${esc(payout.text)}</span>` : ''}
     </div>
     <div class="lc-actions"></div>`;
   card.addEventListener('click', (e) => {
@@ -4362,6 +4394,10 @@ async function renderOrders() {
     const when = new Date(o.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const card = document.createElement('div');
     card.className = 'listing-card';
+    // The buyer confirms receipt once it has arrived: this releases the artist's
+    // payment sooner than the automatic timer. deliveredAt is set only by this
+    // confirmation, so its absence means the buyer has not confirmed yet.
+    const canConfirm = !o.deliveredAt && ['shipped', 'delivered'].includes(o.orderStatus);
     card.innerHTML = `
       ${o.cover ? `<img src="${esc(o.cover)}" alt="">` : '<div class="lc-blank"></div>'}
       <div class="lc-body">
@@ -4370,7 +4406,26 @@ async function renderOrders() {
         <span class="status-pill st-${esc(o.orderStatus)}">${esc(label)}</span>
         ${note ? `<span class="lc-note">${esc(note)}</span>` : ''}
         ${o.tracking ? `<span class="lc-note">tracking: ${esc(o.tracking)}</span>` : ''}
+        ${canConfirm ? '<span class="lc-note">Received it? Confirm so the artist can be paid.</span>' : ''}
+        <div class="lc-actions"></div>
       </div>`;
+    if (canConfirm) {
+      const b = document.createElement('button');
+      b.className = 'ghost-btn';
+      b.textContent = 'Confirm received';
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        const r = await fetch('/api/orders', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'confirm_received', id: o.id }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { b.disabled = false; showFlash(d.error || 'that didn’t work'); return; }
+        showFlash('Thanks for confirming. ♥');
+        renderOrders();
+      });
+      card.querySelector('.lc-actions').appendChild(b);
+    }
     return card;
   }));
 }
@@ -4482,7 +4537,7 @@ function openListingWizard(existing) {
     },
     {
       title: 'Price & shipping',
-      sub: 'You set the price buyers pay. Ajiwai keeps a 10% commission; you receive 90%.',
+      sub: `You set the price buyers pay. Ajiwai keeps a ${100 - ARTIST_SHARE_PCT}% commission; you receive ${ARTIST_SHARE_PCT}%.`,
       html: `
         <div class="fld-row">
           <div class="fld"><label>price (USD) *</label><input id="lw-price" type="number" min="1" value="${esc(draft.fields.price)}"></div>

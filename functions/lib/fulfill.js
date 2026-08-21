@@ -3,10 +3,12 @@ import { notifySale, background } from './notify.js';
 
 // Confirm a paid checkout for `order`, atomically claiming the one-of-one
 // artwork. Exactly one order can flip the artwork to 'sold'; if another order
-// already claimed it, this payment is a double-sale — we refund it (reversing
-// the transfer + application fee) and mark the order refunded, honoring the
-// first. Idempotent: replaying an already-paid order is a no-op. Shared by the
-// webhook and the success-return reconcile so both behave identically.
+// already claimed it, this payment is a double-sale — we refund it and mark the
+// order refunded, honoring the first. In the hold-until-delivered model the
+// artist has NOT been paid at this point (the funds sit on the platform), so
+// the refund is a plain buyer refund with no transfer to reverse.
+// Idempotent: replaying an already-paid order is a no-op. Shared by the webhook
+// and the success-return reconcile so both behave identically.
 export async function confirmOrderPayment(env, db, order, { paymentIntent, sessionId, ctx } = {}) {
   if (order.payment_status === 'paid') return { result: 'already_paid' };
   const now = Date.now();
@@ -19,7 +21,7 @@ export async function confirmOrderPayment(env, db, order, { paymentIntent, sessi
   if (claim.meta?.changes) {
     await db.prepare(
       `UPDATE orders SET payment_status = 'paid', order_status = 'paid',
-         payout_status = 'transferred', payment_intent_id = ?, updated_at = ?
+         payout_status = 'held', payment_intent_id = ?, updated_at = ?
        WHERE id = ? AND payment_status != 'paid'`)
       .bind(paymentIntent || null, now, order.id).run();
     await db.prepare(
@@ -46,7 +48,7 @@ export async function confirmOrderPayment(env, db, order, { paymentIntent, sessi
   }
   await db.prepare(
     `UPDATE orders SET payment_status = 'refunded', order_status = 'refunded',
-       payment_intent_id = ?, updated_at = ? WHERE id = ?`)
+       payout_status = 'canceled', payment_intent_id = ?, updated_at = ? WHERE id = ?`)
     .bind(paymentIntent || null, now, order.id).run();
   await db.prepare(
     `UPDATE checkout_reservations SET status = 'released'

@@ -5,7 +5,11 @@ import { createCheckoutSession, StripeError } from '../lib/stripe.js';
 // unique index guarantee two buyers can't both purchase the same original.
 // A verified webhook — never this response — is what marks an order paid.
 const RESERVATION_MINUTES = 15;
-const DEFAULT_FEE_BPS = 1000; // 10% platform commission
+// 13% total commission: 10% platform + ~3% Stripe processing (platform is
+// merchant of record and pays the processing fee out of this). A per-artist
+// override lives on connected_accounts.fee_bps — founding artists are
+// grandfathered at 1000 (10%) there. NULL falls back to this default.
+const DEFAULT_FEE_BPS = 1300;
 
 export async function onRequestPost(context) {
   const user = await currentUser(context);
@@ -65,7 +69,9 @@ export async function onRequestPost(context) {
 
   // Create the order up front so the webhook has an id to confirm against.
   const orderId = crypto.randomUUID();
-  const feeBps = Number(context.env.PLATFORM_FEE_BPS) || DEFAULT_FEE_BPS;
+  // Per-artist rate wins (founding cohort = 1000); else the env override; else default.
+  const feeBps = (ca.fee_bps != null ? Number(ca.fee_bps) : 0)
+    || Number(context.env.PLATFORM_FEE_BPS) || DEFAULT_FEE_BPS;
   const feeCents = Math.round((art.price_cents * feeBps) / 10000);
   const snapshot = JSON.stringify({
     title: art.title, price_cents: art.price_cents, currency: art.currency,
@@ -81,9 +87,12 @@ export async function onRequestPost(context) {
       feeCents, now, now).run();
 
   try {
+    // Separate charges and transfers: the session is a plain platform charge.
+    // feeCents is recorded on the order for accounting and drives the artist's
+    // eventual transfer amount; it is NOT applied to the charge itself.
     const session = await createCheckoutSession(context.env, {
       currency: art.currency, name: art.title || 'Artwork',
-      unitAmount: art.price_cents, feeCents, destination: ca.stripe_account_id,
+      unitAmount: art.price_cents,
       orderId,
       successUrl: `${origin}/?checkout=success&order=${orderId}`,
       cancelUrl: `${origin}/?checkout=cancel&order=${orderId}`,
