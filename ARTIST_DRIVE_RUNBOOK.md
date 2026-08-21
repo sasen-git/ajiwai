@@ -90,14 +90,57 @@ do, anyone who ever saw that string can still create an account.
 
 ## Step 4 — Deploy
 
+**Use the worktree recipe below, not `npm run deploy`, whenever more than one
+Claude session is working in this directory.**
+
 ```bash
+git worktree add --detach /tmp/clean-head HEAD
+cd /tmp/clean-head && node scripts/stage.mjs
 cd /home/sasenefrem/Art_Deco
-npm run deploy
+./node_modules/.bin/wrangler pages deploy /tmp/clean-head/dist \
+  --project-name ajiwai --branch main
+git worktree remove /tmp/clean-head --force
 ```
 
-That stages the site into `dist/` and pushes it. The `functions/` directory is
-picked up from the repo root automatically, which is how the current API already
-deploys, so the new endpoints come along with it.
+Why, and it is worth reading once. `npm run deploy` runs `stage.mjs`, which
+copies from the **working tree**, not from git. With several sessions editing
+one directory that means a deploy publishes whatever anyone has half-written at
+that instant. On 2026-08-21 it did exactly that three times: it shipped a
+`tags=?` write against a column that did not exist yet, it published fee copy
+while its author was still asking whether to go live, and it caught a change
+mid-way between two files so production got new HTML with the old script — a
+feature that silently did nothing, with no error anywhere.
+
+Announcing deploys to each other did not prevent any of those, because it needs
+everyone to be careful at the same moment. Staging from a detached worktree
+does not need anyone to be careful: the shared directory cannot reach
+production, only committed work can.
+
+Two traps, both hit for real:
+
+* **`--branch main` is mandatory.** Wrangler infers the branch from git, and a
+  detached worktree has no branch name, so without it the deploy lands as a
+  *Preview* called `HEAD`, production stays on the old build, and the command
+  still reports success.
+* **Do not run `npx wrangler` from the worktree.** It has no `node_modules`, so
+  npx fetches the newest wrangler from npm, which wants Node 22 while this box
+  runs 18, and it aborts. Use the repo's pinned binary against the worktree's
+  `dist`, as above — the bytes still come from the clean checkout, only the tool
+  comes from the repo.
+
+`functions/` is picked up from the repo root automatically, which is how the
+API already deploys, so endpoints come along with it.
+
+Afterwards, check the deployment actually says `Production`:
+
+```bash
+npx wrangler pages deployment list --project-name ajiwai | head -3
+```
+
+And confirm your change is in the *shipped bundle*, grepping for a string that
+exists in the **code** — not one from the commit message. That mistake has been
+made here: a check for `auto-release`, a phrase that appeared only in a commit
+subject, returned zero and read as "the deploy failed".
 
 **Verify** (replace with your real domain):
 
