@@ -623,6 +623,16 @@
           <button type="button" class="ghost-btn" id="taste-reason-done">continue</button>
         </div>
         <p id="taste-count"></p>
+
+        <!-- What they chose, revealed only after the vote. The pair itself
+             stays deliberately anonymous: a price or a familiar name shown
+             before the choice would make "which would you rather live with"
+             a question about something other than the work. -->
+        <section id="taste-liked" hidden>
+          <p class="tl-head">Pieces you chose <span class="opt">tap one to see it and buy</span></p>
+          <div id="taste-liked-strip"></div>
+        </section>
+
         <div id="taste-summary" hidden></div>
       </div>
 

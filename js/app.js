@@ -2017,6 +2017,15 @@ let account = null;
 // server-side from the email allowlist; if a response ever comes back without
 // it (a plain profile shape), keep the flag we already hold rather than
 // silently demoting ourselves and hiding the backstage tab until a reload.
+// /api/me is fetched once at boot, and every account-gated view waits on this
+// before deciding whether someone is signed in. Without it, landing straight on
+// /app?tab=saved raced the fetch: account was still null, so the view bounced
+// away and threw the sign-in modal at someone already signed in. The header on
+// /about, /faq and /privacy links to exactly those deep tabs, so the race was
+// the normal way in, not an edge case.
+let markAccountReady;
+const accountReady = new Promise((resolve) => { markAccountReady = resolve; });
+
 function setAccount(user) {
   if (user && account?.id === user.id && user.isAdmin === undefined) {
     user.isAdmin = account.isAdmin;
@@ -2049,12 +2058,20 @@ function renderAccount() {
 
 let authCloseTimer = null;
 
-function openAuthPop() {
+// #auth-pop fades in on the .open class. Clearing `hidden` alone leaves a
+// full-screen overlay sitting at opacity 0 that still swallows every click,
+// which reads as the whole page freezing — and that is exactly what "edit
+// basics" did. Every caller goes through here so none can half-reveal it.
+function showAuthPop() {
   clearTimeout(authCloseTimer);          // reopening mid-fade must not re-hide
   $('auth-pop').hidden = false;
   // next frame, so the browser has a painted "closed" state to animate from
   requestAnimationFrame(() => $('auth-pop').classList.add('open'));
   document.body.classList.add('modal-open');
+}
+
+function openAuthPop() {
+  showAuthPop();
   const real = account && !account.demo; // a demo account still needs to sign in for real
   const needsOnboard = real && !account.roles.length;
   $('auth-signin').hidden = real;
@@ -2336,10 +2353,12 @@ async function initAccount() {
   } catch { /* static dev server or offline — fall through */ }
   if (!account && sessionStorage.getItem('ajw_demo') === '1') {
     enterDemo(true); // demo view survives navigation and reloads
+    markAccountReady();
     const boot = new URLSearchParams(location.search).get('tab');
     if (boot) switchTab(boot); // re-render the requested view as the demo user
     return;
   }
+  markAccountReady();   // signed in or genuinely signed out: either is an answer
   if (!account) { renderAccount(); return; }
   try {
     renderAccount();
@@ -2811,8 +2830,7 @@ function resizeToDataUrl(file, size) {
 // mode: 'onboard' (role question first, then all chunks) or a single step key
 // for edits from the profile page.
 function startWizard(mode) {
-  $('auth-pop').hidden = false;
-  document.body.classList.add('modal-open');
+  showAuthPop();
   $('auth-signin').hidden = true;
   $('wizard').hidden = false;
   wiz.edit = mode !== 'onboard';
@@ -2988,7 +3006,8 @@ function renderProfileLikes() {
 }
 
 async function renderProfile() {
-  if (!account) { switchTab('match'); openAuthPop(); return; }
+  await accountReady;
+  if (!account) { switchTab('gallery'); openAuthPop(); return; }
   if (account.demo) {
     $('pf-edits').replaceChildren();
     const vg = await loadVanGogh();
@@ -3461,8 +3480,10 @@ function talkItem(c) {
   li.innerHTML = `
     ${talkAvatar(c.author)}
     <div class="talk-col">
-      <p class="talk-meta"><b>${esc(c.author.name)}</b>${c.author.isArtist
-        ? '<span class="talk-tag">artist</span>' : ''}<span>${anWhen(c.at)}</span></p>
+      <p class="talk-meta"><b>${esc(c.author.name)}</b>${c.author.isAdmin
+        ? '<span class="talk-tag admin">admin</span>'
+        : c.author.isArtist ? '<span class="talk-tag">artist</span>' : ''
+}<span>${anWhen(c.at)}</span></p>
       <p class="talk-text">${talkBody(c)}</p>
     </div>
     <span class="talk-tools">
@@ -3797,7 +3818,8 @@ function openRoomImage(src) {
 }
 
 async function renderSaved() {
-  if (!account) { openAuthPop(); switchTab('match'); return; }
+  await accountReady;
+  if (!account) { openAuthPop(); switchTab('gallery'); return; }
   await Promise.all([catalogReady, loadLiveArtworks()]);
   const items = exploreItemsAll().filter((it) => likedSet.has(it.id));
   $('sv-art').classList.toggle('empty', !items.length);
@@ -3935,7 +3957,8 @@ function feedbackList(l) {
 }
 
 async function renderStudio() {
-  if (!account?.roles.includes('artist')) { switchTab('match'); return; }
+  await accountReady;
+  if (!account?.roles.includes('artist')) { switchTab('gallery'); return; }
   // the storefront header — how the shop fronts to the world
   $('storefront').innerHTML = `
     ${account.avatar ? `<img src="${esc(account.avatar)}" alt="">` : '<div class="ac-blank sf-blank"></div>'}
@@ -4215,8 +4238,9 @@ async function renderPayoutBanner() {
 }
 
 // Settings (the blue gear): profile-visibility toggles, moved off the profile.
-function renderSettings() {
-  if (!account) { switchTab('match'); return; }
+async function renderSettings() {
+  await accountReady;
+  if (!account) { switchTab('gallery'); return; }
   const priv = account.pubSections ?? {};
   $('settings-privacy').innerHTML = `
     <label class="mini-toggle"><input type="checkbox" id="pv-public"${account.publicProfile ? ' checked' : ''}> public profile</label>
@@ -4376,7 +4400,8 @@ const ORDER_STATUS = {
 };
 
 async function renderOrders() {
-  if (!account || account.demo) { switchTab('match'); return; }
+  await accountReady;
+  if (!account || account.demo) { switchTab('gallery'); return; }
   const wrap = $('orders-list');
   wrap.replaceChildren(Object.assign(document.createElement('p'),
     { className: 'gallery-note', textContent: 'loading…' }));
@@ -4579,8 +4604,7 @@ function openListingWizard(existing) {
   ];
 
   let idx = 0;
-  $('auth-pop').hidden = false;
-  document.body.classList.add('modal-open');
+  showAuthPop();
   $('auth-signin').hidden = true;
   $('wizard').hidden = false;
 
@@ -5571,6 +5595,7 @@ async function renderTaste() {
     `<button type="button" class="wchip" data-v="${esc(r)}">${esc(r)}</button>`).join('');
   document.querySelectorAll('#taste-reason-chips .wchip').forEach((b) =>
     b.addEventListener('click', () => b.classList.toggle('on')));
+  renderTasteLiked();
   nextTastePair();
 }
 
@@ -5606,6 +5631,15 @@ async function tasteVote(choice) {
     // accumulate features from what they chose
     const chosen = choice === 'left' ? [a] : choice === 'right' ? [b]
       : choice === 'both' ? [a, b] : [];
+    // Remember them so the choice is not a dead end. Someone who has just
+    // said "I would rather live with this one" is the most likely person on
+    // the site to want to know what it is and buy it, and until now the vote
+    // discarded that.
+    for (const it of chosen) {
+      tasteState.liked = tasteState.liked ?? [];
+      if (!tasteState.liked.some((o) => o.id === it.id)) tasteState.liked.unshift(it);
+    }
+    renderTasteLiked();
     for (const it of chosen) {
       const f = tasteState.features;
       f.styles = f.styles ?? [];
@@ -5633,6 +5667,29 @@ async function tasteVote(choice) {
     return;
   }
   nextTastePair();
+}
+
+// Newest first, and every entry opens the same detail pop Explore uses, so the
+// price, the artist, save, see-it-in-my-room and buy are all the ones that
+// already exist rather than a second half-built version of them.
+function renderTasteLiked() {
+  const wrap = $('taste-liked');
+  const strip = $('taste-liked-strip');
+  if (!wrap || !strip) return;
+  const items = tasteState.liked ?? [];
+  wrap.hidden = !items.length;
+  if (!items.length) return;
+  strip.replaceChildren(...items.map((it) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tl-item';
+    b.innerHTML = `<img src="${esc(it.image)}" alt="${esc(it.title ?? '')}" loading="lazy" decoding="async">
+      <span class="tl-title">${esc(it.title || 'Untitled')}</span>
+      <span class="tl-meta">${esc(it.artistName || '')}</span>
+      <span class="tl-price">${artPrice(it)}</span>`;
+    b.addEventListener('click', () => openArtPop(it));
+    return b;
+  }));
 }
 
 function tasteSummaryText() {
