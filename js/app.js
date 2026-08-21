@@ -3549,9 +3549,13 @@ function renderTalk() {
     }
     return rows;
   }));
-  $('talk-count').textContent = talk.items.length
-    ? `${talk.items.length} ${talk.items.length === 1 ? 'note' : 'notes'}`
-    : '';
+  const count = $('talk-count');
+  count.textContent = talk.failed
+    ? 'could not load the notes'
+    : talk.items.length
+      ? `${talk.items.length} ${talk.items.length === 1 ? 'note' : 'notes'}`
+      : '';
+  count.classList.toggle('failed', !!talk.failed);
 }
 
 function startReply(c) {
@@ -3667,6 +3671,7 @@ async function postComment() {
 async function mountComments(workId) {
   talk.workId = workId;
   talk.items = [];
+  talk.failed = false;
   talk.replyTo = null;
   talk.known.clear();
   const host = $('art-talk');
@@ -3700,11 +3705,26 @@ async function mountComments(workId) {
     $('talk-signin')?.addEventListener('click', () => { closeArtPop(); openAuthPop(); });
   }
 
+  // "No notes yet" and "we could not load the notes" are different sentences and
+  // this used to say the first for both. Worse, a 500 did not even throw: the
+  // API answers errors in JSON, so `d.comments ?? []` read a failure as an empty
+  // thread. A twenty-comment thread and a broken endpoint looked identical.
+  let failed = false;
   try {
-    const d = await (await fetch(`/api/comments?work=${encodeURIComponent(workId)}`)).json();
+    const r = await fetch(`/api/comments?work=${encodeURIComponent(workId)}`);
     if (talk.workId !== workId) return;   // they clicked through to another piece
-    talk.items = d.comments ?? [];
-  } catch { /* offline: the composer still works, the list is just empty */ }
+    const d = r.ok ? await r.json() : null;
+    if (Array.isArray(d?.comments)) talk.items = d.comments;
+    else failed = true;
+  } catch {
+    // A dropped connection is the one case where silence is honest: an empty
+    // list reads as "nothing here yet", the composer still works, and a banner
+    // about the network is noise. Everything else is a real failure and saying
+    // "no notes yet" would be a lie.
+    failed = navigator.onLine !== false;
+  }
+  if (talk.workId !== workId) return;
+  talk.failed = failed;
   renderTalk();
 }
 
@@ -4030,6 +4050,12 @@ async function renderStudio() {
   let listings = [];
   try { listings = (await (await fetch('/api/listings')).json()).listings ?? []; } catch { /* offline */ }
   const by = (s) => listings.filter((l) => l.status === s).length;
+  // The banner is what sets ARTIST_SHARE_PCT from /api/connect, and the line
+  // below reads it. Starting them together left that read racing the fetch:
+  // harmless while every artist is on the default 87, wrong the day one has
+  // a manual fee_bps. /api/connect is warmed at sign-in, so this waits on
+  // nothing in practice.
+  await banner;
   $('studio-stats').textContent =
     `${by('live')} live · ${by('submitted')} in review · ${by('draft') + by('changes_requested')} drafts · ${by('sold')} sold`
     + ` · you keep ${ARTIST_SHARE_PCT}% of every sale`;
@@ -8396,7 +8422,12 @@ function switchTab(name) {
   const prev = analytics.tab();
   const seq = ++viewSeq;
   for (const v of ['match', 'gallery', 'profile', 'saved', 'taste', 'studio', 'artist', 'admin', 'rooms', 'orders', 'settings']) {
-    $(`${v}-view`).hidden = v !== name;
+    const el = $(`${v}-view`);
+    el.hidden = v !== name;
+    // A view that was mid-settle when we left it never gets its reveal, because
+    // the newer switch owns the screen. Clear the class on the way out so it
+    // cannot resurface invisible if something later shows it directly.
+    if (v !== name) el.classList.remove('view-settling');
   }
   // A narrow screen gets an explanation in place of the view, not a dead end:
   // the header stays usable so they can go somewhere that does work.

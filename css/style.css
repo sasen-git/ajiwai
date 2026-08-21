@@ -506,6 +506,8 @@ main {
    row only exists once there is something to post. */
 .art-talk { margin-top: 1.4rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
 .talk-head { font-size: 0.78rem; color: var(--muted); margin: 0 0 0.5rem; min-height: 1em; }
+/* a thread that failed to load must not read as a thread with nothing in it */
+#talk-count.failed { color: #a33; font-style: italic; }
 .talk-list { list-style: none; margin: 0 0 0.6rem; padding: 0; }
 
 .talk-item {
