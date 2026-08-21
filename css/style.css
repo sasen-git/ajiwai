@@ -2737,3 +2737,18 @@ img[data-fade].loaded { opacity: 1; }
   .tl-item { width: 116px; }
   .tl-item img { height: 116px; }
 }
+
+/* ---- tab views settle before they are shown -------------------------------
+   A view used to be revealed the instant you clicked, then filled in stages as
+   /api/me, the catalogue and each fetch came back — so you watched it assemble
+   and jump. Now switchTab holds the view at opacity 0 until its render settles,
+   then fades it in at its final size. The transition lives here, on the section
+   itself, rather than inside .view-settling: a rule that disappears with the
+   class cannot animate the way back. #photo-view is deliberately not matched;
+   it is an overlay, not a tab. */
+main > section[id$="-view"] { transition: opacity .18s ease; }
+main > section[id$="-view"].view-settling { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  main > section[id$="-view"] { transition: none; }
+}
