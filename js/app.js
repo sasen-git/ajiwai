@@ -4423,8 +4423,12 @@ function studioOrderCard(o) {
   if (o.orderStatus === 'paid') addBtn('mark preparing', () => act('prepare'));
   if (o.orderStatus === 'paid' || o.orderStatus === 'preparing') {
     addBtn('mark shipped', () => {
-      const t = window.prompt('Tracking number (optional):', o.tracking || '');
+      const t = window.prompt('Tracking number (required for payout):', o.tracking || '');
       if (t === null) return; // cancelled the prompt
+      if (!t.trim()) {
+        showFlash('A tracking number is required to mark this shipped. For a hand-delivered piece, have the buyer confirm receipt instead.');
+        return;
+      }
       act('ship', t.trim());
     });
   }
@@ -4490,6 +4494,10 @@ async function renderOrders() {
       { className: 'pf-empty', textContent: 'no orders yet — when you buy a piece it’ll appear here with its status.' }));
     return;
   }
+  const ymd = (ms) => {
+    const d = new Date(ms);
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  };
   wrap.replaceChildren(...orders.map((o) => {
     const [label, note] = ORDER_STATUS[o.orderStatus] || [o.orderStatus, ''];
     const when = new Date(o.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -4498,7 +4506,10 @@ async function renderOrders() {
     // The buyer confirms receipt once it has arrived: this releases the artist's
     // payment sooner than the automatic timer. deliveredAt is set only by this
     // confirmation, so its absence means the buyer has not confirmed yet.
-    const canConfirm = !o.deliveredAt && ['shipped', 'delivered'].includes(o.orderStatus);
+    // The buyer can confirm receipt from the moment it's on the way, including a
+    // hand-delivered piece that never got a tracking number. Confirming releases
+    // the artist's payment (delivered + return window), sooner than the timer.
+    const canConfirm = !o.deliveredAt && ['preparing', 'shipped', 'delivered'].includes(o.orderStatus);
     card.innerHTML = `
       ${o.cover ? `<img src="${esc(o.cover)}" alt="">` : '<div class="lc-blank"></div>'}
       <div class="lc-body">
@@ -4508,6 +4519,7 @@ async function renderOrders() {
         ${note ? `<span class="lc-note">${esc(note)}</span>` : ''}
         ${o.tracking ? `<span class="lc-note">tracking: ${esc(o.tracking)}</span>` : ''}
         ${canConfirm ? '<span class="lc-note">Received it? Confirm so the artist can be paid.</span>' : ''}
+        ${canConfirm && o.payoutReleaseAt ? `<span class="lc-note">Note: if you don’t confirm receipt by ${ymd(o.payoutReleaseAt)}, payment releases to the artist automatically.</span>` : ''}
         <div class="lc-actions"></div>
       </div>`;
     if (canConfirm) {

@@ -70,6 +70,10 @@ Release policy, all overridable by vars:
   Artists are never stuck waiting on a passive buyer.
 - The sweeper skips any order in `disputed` / `refunded` / `canceled`, and requires the
   artist's `transfers_status = 'active'` at transfer time.
+- Payout requires proof of delivery: a tracking number (mandatory to mark a piece shipped)
+  OR the buyer having confirmed receipt (the hand-delivered / couriered path, no tracking).
+  An order with neither never auto-releases. The buyer sees a note stating the automatic
+  release date, so a silent buyer is never surprised.
 
 The artist marking an order delivered does not release funds on its own (they would be
 releasing their own money). Delivery comes from the buyer or the timer.

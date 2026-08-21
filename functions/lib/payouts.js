@@ -41,6 +41,14 @@ export async function releaseOrder(env, db, order, { force = false } = {}) {
     return { orderId: order.id, result: 'skipped', reason: 'not_due' };
   }
 
+  // Proof of delivery is required to pay the artist: either a tracking number
+  // (the carrier-shipped path) or the buyer having explicitly confirmed receipt
+  // (a hand-delivered / couriered piece with no tracking). Neither one present
+  // means we never auto-release. An admin force still overrides.
+  if (!force && !order.tracking && !order.buyer_confirmed_at) {
+    return { orderId: order.id, result: 'skipped', reason: 'no_tracking_or_confirmation' };
+  }
+
   // The artist must be able to receive funds right now. If our cached status is
   // stale, take one live look before giving up so a freshly-onboarded artist is
   // not held back a whole sweep cycle.

@@ -130,6 +130,14 @@ export async function onRequestPost(context) {
   const tracking = body.action === 'ship'
     ? String(body.tracking ?? '').slice(0, 120) : (order.tracking || '');
 
+  // Tracking is required to mark a piece shipped, because a tracked shipment is
+  // what lets the timer release payout automatically. A hand-delivered piece
+  // with no tracking takes the other route: the buyer confirms receipt.
+  if (body.action === 'ship' && !tracking) {
+    return json({ error: 'tracking_required',
+      message: 'Add a tracking number to mark this shipped. Tracking is required before payout; for a hand-delivered piece, have the buyer confirm receipt instead.' }, 400);
+  }
+
   if (body.action === 'ship') {
     // Shipping sets the fallback payout clock: if the buyer never confirms, the
     // funds release at shipped + IN_TRANSIT_DAYS + RETURN_WINDOW_DAYS. COALESCE
