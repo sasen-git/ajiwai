@@ -3306,6 +3306,14 @@ function exploreItems() {
     }
     return true;
   });
+  if (exploreFeed === 'picks') {
+    // Chronological, newest first, and only what they actually chose. Server
+    // history for signed-in visitors; this session's picks otherwise.
+    const order = new Map((tasteState.pickIds ?? []).map((id, i) => [String(id), i]));
+    out = out.filter((it) => order.has(String(it.id)))
+      .sort((a, b) => order.get(String(a.id)) - order.get(String(b.id)));
+    return out;   // no For You re-ranking and no photo interleaving over a personal list
+  }
   if (exploreFeed === 'foryou' && tasteState.features.styles) {
     const liked = new Set(tasteState.features.styles);
     out = out.map((it) => ({
@@ -3334,7 +3342,18 @@ function exploreItems() {
 
 function renderExplore() {
   const grid = $('gallery-grid');
-  grid.replaceChildren(...exploreItems().map((it, _i) => {
+  const items = exploreItems();
+  // An empty grid under "Tastemaker picks" reads as a broken filter rather than
+  // an empty history, so say which it is.
+  if (exploreFeed === 'picks' && !items.length) {
+    grid.replaceChildren();
+    grid.innerHTML = `<p class="picks-empty">No picks yet. Open
+      <button type="button" class="picks-go">Tastemaker</button> and choose a few pieces —
+      whatever you pick shows up here, newest first.</p>`;
+    grid.querySelector('.picks-go')?.addEventListener('click', () => switchTab('taste'));
+    return;
+  }
+  grid.replaceChildren(...items.map((it, _i) => {
     const fig = document.createElement('figure');
     fig.className = 'gallery-item';
     fig.innerHTML = `
@@ -5644,19 +5663,31 @@ const TASTE_REASONS = ['Color', 'Mood', 'Subject', 'Texture', 'Composition',
 async function renderTaste() {
   tasteTab('taste'); // always land on Match my Taste when opening Tastemaker
   await Promise.all([catalogReady, loadLiveArtworks()]);
-  tasteState.pool = exploreItemsAll().filter((it) => it.image);
+  // Same exclusion Explore makes, and for the same reason: the stock
+  // photographs were shown as artworks for sale under the photographer's name
+  // at invented prices, and that framing was the misleading part. Asking
+  // "which would you rather live with" and then offering a way to buy it is
+  // the same framing. It also fixed a silent drop — a picked photograph could
+  // never appear under Tastemaker picks, because Explore filters it out, so
+  // the choice went nowhere with no indication it had.
+  tasteState.pool = exploreItemsAll()
+    .filter((it) => it.image && (SHOW_STOCK_PHOTOS || it.kind !== 'photo'));
   if (account) {
     try {
       const d = await (await fetch('/api/taste')).json();
       tasteState.count = d.votes ?? 0;
       if (d.profile?.features) tasteState.features = d.profile.features;
+      // Picks survive a reload because taste_votes has always recorded them;
+      // this is the first thing to read them back. Signed out there is no
+      // history, so the session's own picks are all there is.
+      if (Array.isArray(d.picks)) tasteState.pickIds = d.picks.map((x) => x.id);
     } catch { /* offline */ }
   }
   $('taste-reason-chips').innerHTML = TASTE_REASONS.map((r) =>
     `<button type="button" class="wchip" data-v="${esc(r)}">${esc(r)}</button>`).join('');
   document.querySelectorAll('#taste-reason-chips .wchip').forEach((b) =>
     b.addEventListener('click', () => b.classList.toggle('on')));
-  renderTasteLiked();
+  renderTasteLiked(null);   // a fresh visit starts with nothing revealed
   nextTastePair();
 }
 
@@ -5699,8 +5730,11 @@ async function tasteVote(choice) {
     for (const it of chosen) {
       tasteState.liked = tasteState.liked ?? [];
       if (!tasteState.liked.some((o) => o.id === it.id)) tasteState.liked.unshift(it);
+      tasteState.pickIds = [it.id, ...(tasteState.pickIds ?? []).filter((x) => x !== it.id)];
     }
-    renderTasteLiked();
+    // "both" chooses two; show the left one, since that is the side they were
+    // looking at when they decided. The other is still in the picks feed.
+    if (chosen.length) renderTasteLiked(chosen[0]);
     for (const it of chosen) {
       const f = tasteState.features;
       f.styles = f.styles ?? [];
@@ -5730,27 +5764,32 @@ async function tasteVote(choice) {
   nextTastePair();
 }
 
-// Newest first, and every entry opens the same detail pop Explore uses, so the
-// price, the artist, save, see-it-in-my-room and buy are all the ones that
-// already exist rather than a second half-built version of them.
-function renderTasteLiked() {
+// One piece — the one just chosen — fading in and replaced on the next vote.
+// It opens the same detail pop Explore uses, so price, artist, save,
+// see-it-in-my-room and buy are the existing ones rather than a second
+// half-built set. The accumulated history lives in Explore's picks feed.
+function renderTasteLiked(it) {
   const wrap = $('taste-liked');
-  const strip = $('taste-liked-strip');
-  if (!wrap || !strip) return;
-  const items = tasteState.liked ?? [];
-  wrap.hidden = !items.length;
-  if (!items.length) return;
-  strip.replaceChildren(...items.map((it) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'tl-item';
-    b.innerHTML = `<img src="${esc(it.image)}" alt="${esc(it.title ?? '')}" loading="lazy" decoding="async">
+  const slot = $('taste-liked-one');
+  if (!wrap || !slot) return;
+  if (!it) { wrap.hidden = true; slot.replaceChildren(); return; }
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'tl-item';
+  b.innerHTML = `<img src="${esc(it.image)}" alt="${esc(it.title ?? '')}" decoding="async">
+    <span class="tl-text">
       <span class="tl-title">${esc(it.title || 'Untitled')}</span>
       <span class="tl-meta">${esc(it.artistName || '')}</span>
-      <span class="tl-price">${artPrice(it)}</span>`;
-    b.addEventListener('click', () => openArtPop(it));
-    return b;
-  }));
+      <span class="tl-price">${artPrice(it)}</span>
+    </span>`;
+  b.addEventListener('click', () => openArtPop(it));
+  slot.replaceChildren(b);
+  wrap.hidden = false;
+  // restart the fade even when one card replaces another: without the reflow
+  // the animation is already running and the swap happens with no transition
+  b.style.animation = 'none';
+  void b.offsetWidth;
+  b.style.animation = '';
 }
 
 function tasteSummaryText() {
@@ -6289,6 +6328,16 @@ function initMarketplaceUi() {
   document.querySelectorAll('#explore-tabs button').forEach((b) =>
     b.addEventListener('click', () => {
       exploreFeed = b.dataset.feed;
+      // Someone can land on Explore without ever opening Tastemaker, so the
+      // history has to be fetched here too rather than only in renderTaste.
+      if (exploreFeed === 'picks' && account && !(tasteState.pickIds ?? []).length) {
+        fetch('/api/taste').then((r) => (r.ok ? r.json() : null)).then((d) => {
+          if (Array.isArray(d?.picks)) {
+            tasteState.pickIds = d.picks.map((x) => x.id);
+            if (exploreFeed === 'picks') renderExplore();
+          }
+        }).catch(() => { /* the empty state is still honest */ });
+      }
       document.querySelectorAll('#explore-tabs button').forEach((x) =>
         x.classList.toggle('active', x === b));
       renderExplore();

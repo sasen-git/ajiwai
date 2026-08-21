@@ -538,6 +538,7 @@
           <button type="button" data-feed="foryou">For You</button>
           <button type="button" data-feed="new" class="active">New</button>
           <button type="button" data-feed="all">All</button>
+          <button type="button" data-feed="picks">Tastemaker picks</button>
         </div>
         <select id="explore-medium">
           <option value="">any medium</option>
@@ -624,13 +625,17 @@
         </div>
         <p id="taste-count"></p>
 
-        <!-- What they chose, revealed only after the vote. The pair itself
-             stays deliberately anonymous: a price or a familiar name shown
-             before the choice would make "which would you rather live with"
-             a question about something other than the work. -->
+        <!-- The piece just chosen, revealed only after the vote. The pair
+             itself stays deliberately anonymous: a price or a familiar name
+             shown before the choice would make "which would you rather live
+             with" a question about something other than the work.
+             One at a time, replaced on every vote — the running list lives
+             under Tastemaker picks in Explore, where it can be read properly
+             instead of squeezed into a strip under a task you are mid-way
+             through. -->
         <section id="taste-liked" hidden>
-          <p class="tl-head">Pieces you chose <span class="opt">tap one to see it and buy</span></p>
-          <div id="taste-liked-strip"></div>
+          <p class="tl-head">Piece you chose <span class="opt">tap it to see details and buy</span></p>
+          <div id="taste-liked-one"></div>
         </section>
 
         <div id="taste-summary" hidden></div>

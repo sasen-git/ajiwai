@@ -11,8 +11,28 @@ export async function onRequestGet(context) {
     .bind(user.id).first();
   const profile = await db.prepare('SELECT * FROM taste_profiles WHERE user_id = ?')
     .bind(user.id).first();
+  // Every pick, newest first, so Explore can show them back chronologically.
+  // taste_votes already records this — a vote names both sides and which one
+  // was chosen — so there is nothing new to store, only a read. 'both' yields
+  // two picks from one vote; 'neither' and 'skip' yield none.
+  let picks = [];
+  try {
+    const { results } = await db.prepare(
+      `SELECT left_id, right_id, choice, created_at FROM taste_votes
+        WHERE user_id = ? AND undone = 0 AND choice IN ('left','right','both')
+        ORDER BY created_at DESC LIMIT 200`).bind(user.id).all();
+    const seen = new Set();
+    for (const v of results || []) {
+      for (const id of v.choice === 'both' ? [v.left_id, v.right_id]
+        : [v.choice === 'left' ? v.left_id : v.right_id]) {
+        if (id && !seen.has(id)) { seen.add(id); picks.push({ id: String(id), at: v.created_at }); }
+      }
+    }
+  } catch { /* older schema: no picks rather than a failed page */ }
+
   return json({
     votes: n.n,
+    picks,
     profile: profile
       ? { summary: profile.summary, features: JSON.parse(profile.features || '{}'),
           version: profile.version }
