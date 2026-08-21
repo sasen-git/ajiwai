@@ -51,6 +51,14 @@ modeling/**/contact_sheets/
 dev/frames/
 dev/fonts-lab/
 
+# ---------------------------------------------------------- scratch scripts --
+# Throwaway Playwright/diagnostic runners. Both Claude sessions working in this
+# directory write these, use them once and delete them, so tracking them is
+# pure churn. (An earlier `rm -f _*.mjs` cleanup here also caught four files it
+# did not create — the underscore convention is shared, so treat it as shared.)
+_*.mjs
+_*.py
+
 # ------------------------------------------------------------------- noise --
 .DS_Store
 Thumbs.db
