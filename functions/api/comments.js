@@ -21,7 +21,7 @@ async function listFor(env, workId, viewer, admin) {
   let results = [];
   const withLikes =
     `SELECT c.id, c.parent_id, c.body, c.mentions, c.created_at, c.user_id,
-            u.name, u.artist_display, u.avatar, u.roles,
+            u.name, u.artist_display, u.avatar, u.roles, u.email,
             (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id) AS likes,
             (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?) AS mine
        FROM comments c JOIN users u ON u.id = c.user_id
@@ -32,7 +32,7 @@ async function listFor(env, workId, viewer, admin) {
   } catch {
     ({ results } = await env.DB.prepare(
       `SELECT c.id, c.parent_id, c.body, c.mentions, c.created_at, c.user_id,
-              u.name, u.artist_display, u.avatar, u.roles
+              u.name, u.artist_display, u.avatar, u.roles, u.email
          FROM comments c JOIN users u ON u.id = c.user_id
         WHERE c.work_id = ? AND c.status = 'live'
         ORDER BY c.created_at LIMIT ${MAX_PER_WORK}`).bind(workId).all());
@@ -62,6 +62,9 @@ async function listFor(env, workId, viewer, admin) {
       name: displayName(r),
       avatar: r.avatar || '',
       isArtist: (r.roles || '').includes('artist'),
+      // Resolved from the ADMIN_EMAILS allowlist. The address itself is read
+      // for this and never leaves the Worker; only the boolean is published.
+      isAdmin: isAdmin(env, { email: r.email }),
     },
     mentions: (() => {
       try {
