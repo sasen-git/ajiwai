@@ -8346,8 +8346,38 @@ function drawFramedArt(ctx, W, H, placement) {
 // --- gallery -------------------------------------------------------------------------
 
 // Explore = artist listings + the open-access catalog, one surface.
+// Returns a promise, which switchTab's settle gate depends on. It did not, and
+// that is why the gate never worked: `building` was undefined, Promise.resolve
+// settled on the next microtask, and the view was revealed a frame later —
+// before renderExplore had even run, let alone before any image had decoded.
+// The machinery was correct and was waiting on nothing.
+//
+// It also waits for the first screenful of images. Without that the grid fades
+// in as a field of grey boxes that then fill in one by one, which is the
+// staggered effect the gate was meant to remove in the first place.
 function renderGallery() {
-  Promise.all([loadLiveArtworks(), loadGallery()]).then(renderExplore);
+  return Promise.all([loadLiveArtworks(), loadGallery()])
+    .then(() => { renderExplore(); return firstPaintReady($('gallery-grid')); });
+}
+
+// Resolve once the images that will actually be on screen have decoded. Never
+// rejects and never outlasts its budget: a broken image resolves, and the race
+// caps the wait well under switchTab's 1200ms floor, so this can only ever
+// shorten the hold, never extend it.
+function firstPaintReady(root, n = 8, budgetMs = 550) {
+  if (!root) return Promise.resolve();
+  const imgs = [...root.querySelectorAll('img')].slice(0, n);
+  if (!imgs.length) return Promise.resolve();
+  const settled = imgs.map((im) => ((im.complete && im.naturalWidth)
+    ? Promise.resolve()
+    : new Promise((res) => {
+      im.addEventListener('load', res, { once: true });
+      im.addEventListener('error', res, { once: true });
+    })));
+  return Promise.race([
+    Promise.all(settled),
+    new Promise((res) => { setTimeout(res, budgetMs); }),
+  ]);
 }
 
 // --- tabs & init -----------------------------------------------------------------------
