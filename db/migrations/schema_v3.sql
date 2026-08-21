@@ -1,8 +1,9 @@
 -- Marketplace core: listings, reservations, orders, taste, moderation.
 -- Additive only. Verify after running (see bottom query in docs).
---   npx wrangler d1 execute ajiwai --local  --file=schema_v3.sql
---   npx wrangler d1 execute ajiwai --remote --file=schema_v3.sql
-
+--   node scripts/apply-schema-remote.mjs schema_v3.sql --local
+--   node scripts/apply-schema-remote.mjs schema_v3.sql
+--   (never `wrangler --remote --file=`: that routes through D1's import API,
+--    which an OAuth login token cannot use — Authentication error 10000)
 CREATE TABLE IF NOT EXISTS artworks (
   id TEXT PRIMARY KEY,
   artist_id TEXT NOT NULL,

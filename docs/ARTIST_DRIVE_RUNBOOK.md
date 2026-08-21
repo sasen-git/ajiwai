@@ -257,7 +257,7 @@ carry `provenance = 'artist'` in D1.
 
 The payment code already exists and works: Connect onboarding, Checkout Sessions
 as platform charges held until delivery (separate charges and transfers, see
-PAYOUTS_ARCHITECTURE.md), a 13% commission (10% platform + ~3% Stripe processing;
+docs/PAYOUTS_ARCHITECTURE.md), a 13% commission (10% platform + ~3% Stripe processing;
 connected_accounts.fee_bps is a dormant per-artist override, no automatic grandfather), a
 reservation system that cannot double-sell a one-of-one, and HMAC-verified
 idempotent webhooks covering completion, expiry, refunds and disputes. What
@@ -270,7 +270,7 @@ remains is configuration:
    and `charge.dispute.created`; then store its signing secret as
    `STRIPE_WEBHOOK_SECRET`.
 3. Activate the Stripe account with real business details.
-4. Apply `schema_v19.sql` (adds `connected_accounts.fee_bps`; no data seeding, every
+4. Apply `db/migrations/schema_v19.sql` (adds `connected_accounts.fee_bps`; no data seeding, every
    artist takes the default). Optionally set `PLATFORM_FEE_BPS` (default 1300 = 13%); a
    per-artist `fee_bps` overrides it. Also optional: `IN_TRANSIT_DAYS` (default 7),
    `RETURN_WINDOW_DAYS` (default 7).
@@ -293,3 +293,65 @@ localhost:8788/api/webhooks/stripe`.
   Fine for an invite drive, not for open signup.
 - Sessions cannot be revoked individually; a stolen cookie stays valid for 30 days
   unless you rotate `SESSION_SECRET`, which signs everyone out.
+
+---
+
+## Deploying: two paths, and why the git one is safer
+
+There are two ways code reaches production, and they behave very differently.
+
+**`npm run deploy` (direct upload).** `scripts/stage.mjs` copies from the
+**working tree** — line 18 is a `cpSync` from the repo root and it never
+consults git. So this ships whatever is on disk at that instant, including
+files another session is halfway through editing, and including work that has
+never been committed. With one person at the keyboard that is convenient. With
+several sessions in one directory it means nobody can say what a deploy
+contains without diffing the served bundle afterwards.
+
+**Git-connected build (Cloudflare Pages).** Cloudflare builds from a pushed
+commit, so the deployed artifact equals something reviewable, attributable and
+revertable. Prefer this.
+
+### Turning the git path on
+
+Dashboard ▸ Pages ▸ ajiwai ▸ Settings ▸ Build:
+
+    Build command          node scripts/stage.mjs
+    Build output directory dist
+    Environment variable   NPM_FLAGS = --production
+
+Then Settings ▸ Build ▸ Branch control ▸ **Automatic deployments: Enabled**.
+
+Two things that will bite otherwise:
+
+1. **`NPM_FLAGS=--production` is not optional.** `package.json` has no
+   `dependencies` at all and three `devDependencies` — Playwright,
+   onnxruntime-web and Wrangler — which come to ~318MB of `node_modules`, and
+   Playwright downloads browsers on install. `stage.mjs` imports only
+   `node:fs`, `node:crypto` and `node:path`, so the build needs none of it.
+   Without the flag every build spends minutes installing a browser automation
+   stack in order to run a file copy.
+
+2. **Prove `functions/` deploys on the git path before you trust it.**
+   `functions/` lives at the repo root, outside `dist/`. Direct uploads pick it
+   up because Wrangler runs from the repo. Git builds are supposed to as well,
+   but the only git build ever attempted here (f96ed190) failed on the missing
+   output directory and never got far enough to show it. If functions do not
+   deploy, every `/api/*` route 404s: sign-in, comments, checkout, all of it.
+
+   Test it without risking production — push a throwaway branch, let it build a
+   preview, and check the preview URL:
+
+       git push origin HEAD:refs/heads/build-test
+       # Pages builds a preview; take its URL from the dashboard, then:
+       curl -s -o /dev/null -w "%{http_code}\n" https://<preview>.ajiwai.pages.dev/api/artworks
+
+   200 means functions deployed. 404 means they did not, and automatic
+   deployments must stay off until that is solved.
+
+### Afterwards
+
+Decide what happens to `npm run deploy`. If it stays, the working-tree path is
+still there and still the fastest thing to type, so the safety is optional.
+Removing or renaming it is what makes the git path the real one.
+

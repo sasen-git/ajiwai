@@ -10,8 +10,10 @@
 --   UPDATE connected_accounts SET fee_bps = 1000 WHERE user_id = '<id>';
 --
 -- Additive only. Apply LOCAL first, verify, then remote once approved:
---   npx wrangler d1 execute ajiwai --local  --file=schema_v19.sql
---   npx wrangler d1 execute ajiwai --remote --file=schema_v19.sql
+--   node scripts/apply-schema-remote.mjs schema_v19.sql --local
+--   node scripts/apply-schema-remote.mjs schema_v19.sql
+--   (never `wrangler --remote --file=`: that routes through D1's import API,
+--    which an OAuth login token cannot use — Authentication error 10000)
 -- Verify:
 --   SELECT name FROM pragma_table_info('connected_accounts') WHERE name = 'fee_bps';
 -- (Already applied to remote on 2026-08-21; the column exists in production.)

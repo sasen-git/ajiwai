@@ -1,6 +1,8 @@
 -- ajiw.ai accounts — applied with:
---   npx wrangler d1 execute ajiwai --local --file=schema.sql   (dev)
---   npx wrangler d1 execute ajiwai --remote --file=schema.sql  (production)
+--   node scripts/apply-schema-remote.mjs schema.sql --local   (dev)
+--   node scripts/apply-schema-remote.mjs schema.sql            (production)
+--   (never `wrangler --remote --file=`: that routes through D1's import API,
+--    which an OAuth login token cannot use — Authentication error 10000)
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,

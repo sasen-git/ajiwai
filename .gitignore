@@ -63,3 +63,18 @@ _*.py
 .DS_Store
 Thumbs.db
 *.log
+
+# ---- training data and scrape archives -------------------------------------
+# Derived data, regenerable from scripts/, and far too large for git: images do
+# not delta-compress, so every re-crop stores a fresh full copy and the repo can
+# never be pruned without rewriting history. The manifest in dataset/ is what
+# actually defines a training run and is small enough to version; the bytes live
+# on disk and in R2. Named patterns rather than one filename at a time, which is
+# how Scrape_2.zip (63M) slipped through.
+*.zip
+*.xlsx
+Scrape_2/
+ad_art_rooms/
+tdf_art_rooms/
+woi_art_rooms/
+*_art_rooms/

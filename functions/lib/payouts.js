@@ -6,7 +6,7 @@ import {
 // Payout release for the hold-until-delivered model. Funds sit on the platform
 // from checkout; this is where the artist's share finally moves to their
 // connected account. Shared by the hourly sweeper Worker and the admin
-// run_payouts endpoint so both behave identically. See PAYOUTS_ARCHITECTURE.md.
+// run_payouts endpoint so both behave identically. See docs/PAYOUTS_ARCHITECTURE.md.
 
 const RELEASE_BLOCKED = ['disputed', 'refunded', 'cancelled'];
 const STALE_RELEASING_MS = 10 * 60 * 1000; // reclaim a release that crashed mid-flight

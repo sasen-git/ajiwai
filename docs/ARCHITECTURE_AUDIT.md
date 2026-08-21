@@ -41,7 +41,7 @@ API (Pages Functions):
 | `/api/follows` | GET/POST | session (POST) |
 | `/api/artists` | GET | public (visibility-respecting cards) |
 
-## 3. Database tables (D1, after schema.sql + schema_v2.sql)
+## 3. Database tables (D1, after db/migrations/schema.sql + db/migrations/schema_v2.sql)
 
 - `users` — auth identity + the whole profile: roles CSV, avatar dataURL, pronouns,
   full_name/show_full_name, dob/show_age, city/show_city/country, bio, links, languages,
@@ -56,7 +56,7 @@ Mapping to the brief's conceptual model (per §16, "map, don't rename"):
 | users + profiles + artist_profiles + buyer_preferences + sensitive attrs + tag assignments | single `users` table (columns + JSON) |
 | saves | `likes` |
 | follows | `follows` |
-| artworks/orders/taste/etc. | **absent** — added by `schema_v3.sql` |
+| artworks/orders/taste/etc. | **absent** — added by `db/migrations/schema_v3.sql` |
 
 Known migration gotcha: one remote `d1 execute` silently no-oped; every migration is
 verified with `pragma_table_info` counts afterwards.
@@ -119,7 +119,7 @@ Checkout Sessions, and payouts require account keys — product-owner integratio
 
 ## 10. Milestones in this build (all reversible, additive)
 
-1. `schema_v3.sql` — artworks, artwork_media, checkout_reservations, orders, payments,
+1. `db/migrations/schema_v3.sql` — artworks, artwork_media, checkout_reservations, orders, payments,
    financial_events, taste_votes, taste_profiles, moderation_cases, webhook_events.
 2. IA rename: Explore nav, Saved surface, artwork detail, public artist profiles.
 3. Artist Studio: dashboard-lite + chunked listing wizard + state machine + R2 media.

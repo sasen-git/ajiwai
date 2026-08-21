@@ -93,7 +93,7 @@ releasing their own money). Delivery comes from the buyer or the timer.
   via `GET /api/connect` and can go stale); `charge.dispute.created` now branches on whether
   the payout already happened.
 
-## 6. Schema (additive, `schema_v18.sql`)
+## 6. Schema (additive, `db/migrations/schema_v18.sql`)
 
 New columns on `orders`:
 
@@ -120,7 +120,7 @@ No destructive changes. Existing `application_fee_cents` and `payment_intent_id`
 | `functions/api/orders.js` | capture `shipped_at`; buyer "confirm received" action; surface held/paid_out |
 | `functions/lib/payouts.js` | new: `releaseDuePayouts()` shared by sweeper and admin |
 | `workers/payout-sweeper/` | new: hourly cron Worker |
-| `schema_v18.sql` | new columns above |
+| `db/migrations/schema_v18.sql` | new columns above |
 
 ## 8. Residual risk
 
@@ -154,9 +154,9 @@ pending set is `v18` (payouts, this doc), `v19` (per-artist `fee_bps`), `v20` (`
 #    trusting the exit, e.g.:
 #    npx wrangler d1 execute ajiwai --remote --command \
 #      "SELECT name FROM pragma_table_info('orders') WHERE name='payout_release_at';"
-npx wrangler d1 execute ajiwai --remote --file=schema_v18.sql
-npx wrangler d1 execute ajiwai --remote --file=schema_v19.sql
-npx wrangler d1 execute ajiwai --remote --file=schema_v20.sql
+npx wrangler d1 execute ajiwai --remote --file=db/migrations/schema_v18.sql
+npx wrangler d1 execute ajiwai --remote --file=db/migrations/schema_v19.sql
+npx wrangler d1 execute ajiwai --remote --file=db/migrations/schema_v20.sql
 
 # 2. Pages secrets (interactive — paste the value when prompted)
 npx wrangler pages secret put STRIPE_SECRET_KEY   --project-name ajiwai   # live sk_...

@@ -14,8 +14,10 @@
 -- about that lives in the schema: a blocked comment is never stored.
 --
 -- Additive only. Apply LOCAL first, verify, then remote once approved:
---   npx wrangler d1 execute ajiwai --local  --file=schema_v14.sql
---   npx wrangler d1 execute ajiwai --remote --file=schema_v14.sql
+--   node scripts/apply-schema-remote.mjs schema_v14.sql --local
+--   node scripts/apply-schema-remote.mjs schema_v14.sql
+--   (never `wrangler --remote --file=`: that routes through D1's import API,
+--    which an OAuth login token cannot use — Authentication error 10000)
 -- Verify:
 --   SELECT name FROM sqlite_master WHERE type='table' AND name='comments';
 

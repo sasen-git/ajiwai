@@ -3,6 +3,12 @@
 -- so it's stable across revisits; `session` is minted fresh on each page load.
 -- Geo (city/region/country) is stamped server-side from Cloudflare's edge
 -- (request.cf) — coarse only, and we never store the IP address.
+-- Apply with:
+--   node scripts/apply-schema-remote.mjs schema_v7.sql --local
+--   node scripts/apply-schema-remote.mjs schema_v7.sql
+--   (never `wrangler --remote --file=`: that routes through D1's import API,
+--    which an OAuth login token cannot use — Authentication error 10000)
+
 CREATE TABLE IF NOT EXISTS analytics_events (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   ts       INTEGER NOT NULL,   -- server receive time (epoch ms) — used for windows/geo

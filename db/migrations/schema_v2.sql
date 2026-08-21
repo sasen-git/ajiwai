@@ -1,6 +1,8 @@
 -- Profile fields + likes/follows.
---   npx wrangler d1 execute ajiwai --local  --file=schema_v2.sql
---   npx wrangler d1 execute ajiwai --remote --file=schema_v2.sql
+--   node scripts/apply-schema-remote.mjs schema_v2.sql --local
+--   node scripts/apply-schema-remote.mjs schema_v2.sql
+--   (never `wrangler --remote --file=`: that routes through D1's import API,
+--    which an OAuth login token cannot use — Authentication error 10000)
 ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT '';
 ALTER TABLE users ADD COLUMN pronouns TEXT DEFAULT '';
 ALTER TABLE users ADD COLUMN full_name TEXT DEFAULT '';

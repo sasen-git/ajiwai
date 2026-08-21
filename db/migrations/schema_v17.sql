@@ -12,8 +12,10 @@
 -- mail that actually went out.
 --
 -- Additive only. Apply LOCAL first, verify, then remote once approved:
---   npx wrangler d1 execute ajiwai --local  --file=schema_v17.sql
---   npx wrangler d1 execute ajiwai --remote --file=schema_v17.sql
+--   node scripts/apply-schema-remote.mjs schema_v17.sql --local
+--   node scripts/apply-schema-remote.mjs schema_v17.sql
+--   (never `wrangler --remote --file=`: that routes through D1's import API,
+--    which an OAuth login token cannot use — Authentication error 10000)
 -- Verify:
 --   SELECT name FROM sqlite_master WHERE type='table' AND name='comment_likes';
 --   SELECT name FROM pragma_table_info('notifications') WHERE name = 'actor_id';

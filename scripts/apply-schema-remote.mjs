@@ -9,12 +9,16 @@
 // already-applied rather than failures, so a partial run can be repeated safely.
 //
 // Usage: node scripts/apply-schema-remote.mjs schema_v11.sql [--local]
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
-const file = process.argv[2];
+const arg = process.argv[2];
+// Migrations moved to db/migrations/. A bare filename still resolves, so the
+// command in the runbook and in everyone's muscle memory keeps working.
+const file = arg && !existsSync(arg) && existsSync(`db/migrations/${arg}`)
+  ? `db/migrations/${arg}` : arg;
 const target = process.argv.includes('--local') ? '--local' : '--remote';
 if (!file) {
   console.error('usage: node scripts/apply-schema-remote.mjs <schema.sql> [--local]');

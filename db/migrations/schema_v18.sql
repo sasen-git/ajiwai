@@ -4,7 +4,7 @@
 -- on the PLATFORM balance from checkout until the artist has delivered and a
 -- return window has elapsed; only then is the artist's share transferred. These
 -- columns carry the timing and the Stripe transfer identifiers that release
--- needs. See PAYOUTS_ARCHITECTURE.md.
+-- needs. See docs/PAYOUTS_ARCHITECTURE.md.
 --
 --   * charge_id          — ch_..., resolved from the PaymentIntent; used as the
 --                          Transfer source_transaction at release time.
@@ -21,8 +21,10 @@
 -- 'transferred' predate this model and are left untouched.
 --
 -- Additive only. Apply LOCAL first, verify, then remote once approved:
---   npx wrangler d1 execute ajiwai --local  --file=schema_v18.sql
---   npx wrangler d1 execute ajiwai --remote --file=schema_v18.sql
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v18.sql --local
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v18.sql
+--   (never `wrangler --remote --file=`: that routes through D1's import API,
+--    which an OAuth login token cannot use — Authentication error 10000)
 -- Verify:
 --   SELECT name FROM pragma_table_info('orders')
 --     WHERE name IN ('charge_id','shipped_at','delivered_at','buyer_confirmed_at',

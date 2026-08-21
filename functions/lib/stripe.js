@@ -100,7 +100,7 @@ export function transfersStatus(account) {
 // stays there. No transfer_data and no application_fee here — the artist's
 // share is moved later, once delivered, by createTransfer(). transfer_group
 // ties this charge to that eventual transfer for reporting. See
-// PAYOUTS_ARCHITECTURE.md.
+// docs/PAYOUTS_ARCHITECTURE.md.
 export async function createCheckoutSession(env, {
   currency, name, unitAmount, orderId, successUrl, cancelUrl,
 }) {

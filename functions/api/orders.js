@@ -70,7 +70,7 @@ export async function onRequestGet(context) {
 // Artist fulfillment: advance a paid order through preparing → shipped → delivered.
 // Only the selling artist may act, and only along the allowed transitions.
 // Shipping starts the payout clock (see the hold-until-delivered model in
-// PAYOUTS_ARCHITECTURE.md); the artist marking 'delivered' is cosmetic for
+// docs/PAYOUTS_ARCHITECTURE.md); the artist marking 'delivered' is cosmetic for
 // money, because only the buyer or the timer may release funds.
 const FULFILL = {
   prepare: { from: ['paid'], to: 'preparing' },
