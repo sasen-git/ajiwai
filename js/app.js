@@ -4074,7 +4074,11 @@ async function renderStudio() {
   // harmless while every artist is on the default 87, wrong the day one has
   // a manual fee_bps. /api/connect is warmed at sign-in, so this waits on
   // nothing in practice.
-  await banner;
+  // Ordering only, never coupling: the Studio must still render if the banner
+  // fails. loadConnect cannot reject, but renderPayoutBanner does DOM work after
+  // it, so without this catch a throw in there would abort the whole view here
+  // and leave it revealed but empty.
+  await banner.catch((e) => console.error('payout banner failed', e?.message));
   $('studio-stats').textContent =
     `${by('live')} live · ${by('submitted')} in review · ${by('draft') + by('changes_requested')} drafts · ${by('sold')} sold`
     + ` · you keep ${ARTIST_SHARE_PCT}% of every sale`;
