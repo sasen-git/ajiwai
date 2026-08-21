@@ -7,8 +7,8 @@ import { createCheckoutSession, StripeError } from '../lib/stripe.js';
 const RESERVATION_MINUTES = 15;
 // 13% total commission: 10% platform + ~3% Stripe processing (platform is
 // merchant of record and pays the processing fee out of this). A per-artist
-// override lives on connected_accounts.fee_bps — founding artists are
-// grandfathered at 1000 (10%) there. NULL falls back to this default.
+// override lives on connected_accounts.fee_bps (dormant — a manual hook for a
+// future perk); NULL falls back to this default, which every artist takes today.
 const DEFAULT_FEE_BPS = 1300;
 
 export async function onRequestPost(context) {

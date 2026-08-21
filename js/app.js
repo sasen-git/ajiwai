@@ -4160,8 +4160,8 @@ function openSalePop(o) {
   });
 }
 
-// Each artist's take-home percentage, cached from /api/connect. Founding artists
-// are grandfathered at 90 (10% commission); the standard rate is 87 (13%).
+// Each artist's take-home percentage, cached from /api/connect. Standard is 87
+// (13% commission); a per-artist fee_bps override could differ (dormant for now).
 let ARTIST_SHARE_PCT = 87;
 
 // Payout readiness banner in the Studio. Stripe collects and verifies bank
