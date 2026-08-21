@@ -274,6 +274,9 @@ html {
 
   #account,
   #acct-links {
+    /* reserve one row even while empty (first visit, state unknown), so the
+       page below does not drop when the account row fades in */
+    min-height: calc(var(--nav-item-h) + var(--nav-row-pad));
     flex-wrap: wrap;
     justify-content: center;
     row-gap: 0.35rem;
@@ -299,3 +302,13 @@ html {
 @media (hover: none) {
   .header-right { opacity: 1; }
 }
+
+/* ---- the account row is known before first paint, or the nav waits ---------
+   js/header.js paints the row from the last known state before the browser's
+   first paint, so the tabs never take two positions. On a first-ever visit
+   there is no known state: the nav holds at opacity 0 and fades in ONCE, at
+   its final position, when /api/me lands (or at header.js's 900ms floor).
+   The base .header-right already carries transition: opacity 0.2s, so adding
+   hdr-ready is itself the fade. Specificity (0,3,1) beats the hover and
+   mobile opacity rules regardless of source order. */
+html:not(.hdr-ready) .site-header .header-right { opacity: 0; }

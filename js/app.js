@@ -2052,6 +2052,9 @@ function renderAccount() {
   $('settings-btn').hidden = !account; // gear visible in demo too (view-only there)
   if (account) $('signin-hint')?.classList.remove('show'); // signed in — nudge no longer needed
   if (account) $('account-name').textContent = account.name || account.email;
+  // keep the pre-paint header cache current, so the next page load renders
+  // this exact row before first paint instead of assembling it afterwards
+  window.ajwHdr?.sync(account, !!account?.demo);
   loadNotifications();
   renderSavedRooms();
 }
@@ -2441,7 +2444,13 @@ function initAuthUi() {
     renderAccount();
     switchTab('match');
   });
-  renderAccount(); // apply logged-out gating immediately on load
+  // The pre-paint preview (js/header.js) has already painted the header from
+  // the last known state. Eagerly repainting signed-out here clobbered it: on
+  // every signed-in load the tabs took three positions in ~150ms — preview,
+  // this signed-out paint, then the resolved account. initAccount repaints as
+  // soon as /api/me settles either way; the eager call remains only for a page
+  // that somehow loads without header.js, where it is still the gating.
+  if (!window.ajwHdr) renderAccount();
   $('account-name').addEventListener('click', () => switchTab('profile'));
   initAccount();
 }

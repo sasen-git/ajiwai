@@ -281,6 +281,7 @@
     </div>
   </div>
 </header>
+<script src="js/header.js?v=2"></script>
 
 <div id="signin-hint" aria-hidden="true">
   <span class="sh-textwrap">
@@ -636,6 +637,7 @@ document.getElementById('settings-btn').addEventListener('click', go('/app?tab=s
 document.getElementById('notif-btn').addEventListener('click', go('/app?notifications=1'));
 document.getElementById('signin-btn').addEventListener('click', go('/app?signin=1'));
 document.getElementById('signout-btn').addEventListener('click', async () => {
+  window.ajwHdr?.clear(); // or the next load previews a signed-in row, then swaps
   if (sessionStorage.getItem('ajw_demo') === '1') { sessionStorage.removeItem('ajw_demo'); location.reload(); return; }
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
   location.reload();
@@ -659,6 +661,7 @@ whoami.then((user) => {
   // The bell lives here too so the row does not change shape between pages, but
   // the panel is /app's — this one is a doorway, not a copy of it.
   show('notif-btn', !!user);
+  window.ajwHdr?.sync(user, demo); // refresh the pre-paint cache for next load
   if (user && !demo) {
     fetch('/api/notifications').then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d) return;
