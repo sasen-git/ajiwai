@@ -4000,6 +4000,59 @@ function feedbackList(l) {
     </div>`;
 }
 
+// What the piece has collected in public. The artist could previously only
+// find this by hunting their own work down in Explore, which is a strange way
+// to learn that someone left them a note.
+function engagementLine(l) {
+  const likes = Number(l.like_count ?? 0);
+  const notes = Number(l.comment_count ?? 0);
+  if (!likes && !notes) return '';
+  const bits = [];
+  if (likes) bits.push(`♥ ${likes}`);
+  if (notes) bits.push(`${notes} note${notes === 1 ? '' : 's'}`);
+  return `<span class="lc-engage">${bits.join(' · ')}</span>`;
+}
+
+// Counts first, names on demand. The panel is only fetched when opened, and an
+// empty list says so rather than opening blank.
+let followCache = null;
+async function loadFollowCounts() {
+  try {
+    const r = await fetch('/api/follows');
+    if (!r.ok) return;
+    followCache = await r.json();
+  } catch { return; }   // leave the dashes; a failed count must not read as zero
+  for (const b of document.querySelectorAll('.sf-count')) {
+    const n = b.dataset.list === 'followers'
+      ? followCache.followersCount : followCache.followingCount;
+    b.querySelector('b').textContent = Number(n ?? 0).toLocaleString('en-US');
+    b.addEventListener('click', () => openFollowList(b.dataset.list));
+  }
+}
+
+function openFollowList(which) {
+  if (!followCache) return;
+  const people = which === 'followers' ? followCache.followers : followCache.following;
+  const title = which === 'followers' ? 'Followers' : 'Following';
+  const body = $('follow-list');
+  body.innerHTML = people.length
+    ? people.map((a) => `<button type="button" class="fl-row" data-id="${esc(a.id)}">
+        ${a.avatar ? `<img src="${esc(a.avatar)}" alt="">` : `<span class="fl-blank">${esc((a.name || '?').charAt(0).toUpperCase())}</span>`}
+        <span class="fl-name">${esc(a.name || 'Someone')}</span>
+      </button>`).join('')
+    : `<p class="fl-empty">${which === 'followers'
+      ? 'No followers yet. They appear here as people follow you.'
+      : 'You are not following anyone yet. Follow an artist from their page.'}</p>`;
+  body.querySelectorAll('.fl-row').forEach((r) => r.addEventListener('click', () => {
+    closeFollowPop();
+    openArtistView(r.dataset.id);
+  }));
+  $('follow-title').textContent = title;
+  $('follow-pop').hidden = false;
+}
+
+function closeFollowPop() { $('follow-pop').hidden = true; }
+
 async function renderStudio() {
   await accountReady;
   if (!account?.roles.includes('artist')) { switchTab('gallery'); return; }
@@ -4011,7 +4064,12 @@ async function renderStudio() {
       ${account.demo ? '<p style="color:#0000f6;font-weight:600;font-size:.85rem;margin:.15rem 0 .3rem">Demo artist account</p>' : ''}
       ${account.bio ? `<p>${esc(account.bio)}</p>` : '<p class="pf-empty">add a bio from your profile — it headlines your storefront</p>'}
       ${(account.tags ?? []).length ? `<span class="ac-tags">${account.tags.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}
+      <p class="sf-follow">
+        <button type="button" class="sf-count" data-list="followers"><b>–</b> followers</button>
+        <button type="button" class="sf-count" data-list="following"><b>–</b> following</button>
+      </p>
     </div>`;
+  loadFollowCounts();
   studioTab('listings'); // always land on Listings when opening the Studio
   if (account.demo) {
     // the demo storefront: public-domain works listed as they would be by a
@@ -4097,6 +4155,7 @@ async function renderStudio() {
         <span class="lc-line">${l.price_cents ? `$${(l.price_cents / 100).toLocaleString('en-US')}` : 'no price yet'}
           ${l.width_cm ? ` · ${fmtDims(l.width_cm, l.height_cm)}` : ''}</span>
         <span class="status-pill st-${l.status}">${LISTING_STATUS_LABEL[l.status] ?? l.status}</span>
+        ${engagementLine(l)}
         ${l.status === 'changes_requested' ? feedbackList(l) : ''}
       </div>
       <div class="lc-actions">
@@ -4322,15 +4381,17 @@ async function renderSettings() {
     <label class="mini-toggle"><input type="checkbox" id="pv-public"${account.publicProfile ? ' checked' : ''}> public profile</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-likes"${priv.likes ? ' checked' : ''}> show my liked pieces</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-follows"${priv.follows ? ' checked' : ''}> show who I follow</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-followers"${priv.followers ? ' checked' : ''}> show who follows me</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-purch"${priv.purchases ? ' checked' : ''}> show my purchases</label>`;
-  for (const pid of ['pv-public', 'pv-likes', 'pv-follows', 'pv-purch']) {
+  for (const pid of ['pv-public', 'pv-likes', 'pv-follows', 'pv-followers', 'pv-purch']) {
     $(pid).addEventListener('change', async () => {
       if (account.demo) { $(pid).checked = !$(pid).checked; openAuthPop(); return; } // demo: sign in to change
       const r = await fetch('/api/profile', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ section: 'privacy',
           publicProfile: $('pv-public').checked, likes: $('pv-likes').checked,
-          follows: $('pv-follows').checked, purchases: $('pv-purch').checked }),
+          follows: $('pv-follows').checked, followers: $('pv-followers').checked,
+          purchases: $('pv-purch').checked }),
       });
       if (r.ok) setAccount((await r.json()).user);
     });
@@ -5165,6 +5226,14 @@ function closeNotifPop() {
   notif.open = false;
   $('notif-pop').hidden = true;
   $('notif-btn')?.setAttribute('aria-expanded', 'false');
+}
+
+function initFollowPop() {
+  $('follow-close').addEventListener('click', closeFollowPop);
+  $('follow-pop').addEventListener('click', (e) => { if (e.target.id === 'follow-pop') closeFollowPop(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('follow-pop').hidden) closeFollowPop();
+  });
 }
 
 function initNotifications() {
@@ -8716,6 +8785,7 @@ function init() {
   initWorkspaceInteractions();
   initPieceBar();
   initNotifications();
+  initFollowPop();
   loadCatalog();
   loadGallery(); // curated photography, ready for Explore/Saved/Tastemaker
 

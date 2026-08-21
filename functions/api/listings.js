@@ -23,8 +23,14 @@ async function ownListing(db, user, id) {
 export async function onRequestGet(context) {
   const user = await currentUser(context);
   if (!user) return json({ error: 'sign in first' }, 401);
+  // The same engagement the piece shows in Explore. An artist could see who
+  // had commented on their work only by finding it in the public grid, which
+  // is a strange way to learn that someone left them a note.
   const { results } = await context.env.DB.prepare(
-    `SELECT a.*, ${MEDIA_SELECT}
+    `SELECT a.*, ${MEDIA_SELECT},
+       (SELECT COUNT(*) FROM likes l WHERE l.work_id = a.id) AS like_count,
+       (SELECT COUNT(*) FROM comments c
+         WHERE c.work_id = a.id AND c.status = 'live') AS comment_count
      FROM artworks a WHERE a.artist_id = ? AND a.status != 'archived'
      ORDER BY a.updated_at DESC`).bind(user.id).all();
   return json({ listings: results.map(shapeOwn) });

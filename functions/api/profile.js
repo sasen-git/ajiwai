@@ -112,7 +112,13 @@ export async function onRequestPost(context) {
       .bind(JSON.stringify(p), user.id).run();
 
   } else if (section === 'privacy') {
-    const pub = { likes: !!body.likes, follows: !!body.follows, purchases: !!body.purchases };
+    // `follows` is who they follow; `followers` is who follows them. Two
+    // switches because they leak different things — one is taste, the other
+    // is audience size and identity.
+    const pub = {
+      likes: !!body.likes, follows: !!body.follows,
+      followers: !!body.followers, purchases: !!body.purchases,
+    };
     await db.prepare('UPDATE users SET public_profile = ?, pub_sections = ? WHERE id = ?')
       .bind(body.publicProfile === false ? 0 : 1, JSON.stringify(pub), user.id).run();
 
