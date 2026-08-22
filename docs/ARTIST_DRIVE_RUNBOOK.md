@@ -160,6 +160,11 @@ git commit   # working tree untouched; their diff survives intact
 After the commit, `git diff` shows exactly the other session's work and none of
 yours — which is also how you check you did it right.
 
+**And never `git commit -q` here.** The staged stat line is the check: if it
+says `js/app.js | 334 +++` and you wrote fifteen lines, you are about to commit
+someone else's work. `-q` silences exactly that flag — it did, once, hours
+after this section was first written, and the sweep shipped.
+
 **Verify** (replace with your real domain):
 
 ```bash
