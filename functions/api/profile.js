@@ -165,14 +165,36 @@ export async function onRequestPost(context) {
       if (!v.ok) return json({ error: `${label}: ${v.message}`, reason: v.reason }, 422);
     }
 
-    // The entrance piece must be their own; anything else is silently dropped
+    // Featured pieces must be their own; anything else is silently dropped
     // rather than erroring, so a deleted work cannot strand the whole save.
-    let featured = clip(raw.featured, 60);
-    if (featured) {
+    // Up to three, ordered, each with an optional frame id. The legacy single
+    // `featured` stays populated with slot one, so every older reader — the
+    // demo canon included — keeps working unchanged.
+    const rawList = Array.isArray(raw.featuredList) ? raw.featuredList.slice(0, 3) : [];
+    const featuredList = [];
+    const seen = new Set();
+    for (const f of rawList) {
+      const id = clip(f?.id, 60);
+      if (!id || seen.has(id)) continue;
       const own = await db.prepare(
         "SELECT 1 AS x FROM artworks WHERE id = ? AND artist_id = ? AND status != 'archived'")
-        .bind(featured, user.id).first();
-      if (!own) featured = '';
+        .bind(id, user.id).first();
+      if (!own) continue;
+      seen.add(id);
+      // frame ids are validated at render (unknown ids hang the piece bare),
+      // so the server only shape-checks: a short token, nothing else
+      const frame = clip(f?.frame, 24);
+      featuredList.push({ id, frame: /^[a-z0-9_-]*$/i.test(frame) ? frame : '' });
+    }
+    let featured = featuredList[0]?.id ?? '';
+    if (!featured) {
+      featured = clip(raw.featured, 60);
+      if (featured) {
+        const own = await db.prepare(
+          "SELECT 1 AS x FROM artworks WHERE id = ? AND artist_id = ? AND status != 'archived'")
+          .bind(featured, user.id).first();
+        if (!own) featured = '';
+      }
     }
     let listeningUrl = clip(raw.listeningUrl, 300);
     if (listeningUrl && !/^https:\/\/|^http:\/\//i.test(listeningUrl)) listeningUrl = '';
@@ -185,6 +207,7 @@ export async function onRequestPost(context) {
       wall: WALLS.includes(raw.wall) ? raw.wall : 'gesso',
       hang: HANGS.includes(raw.hang) ? raw.hang : 'gallery',
       featured,
+      featuredList,
       note: clip(raw.note, 200),
       listening: clip(raw.listening, 120),
       listeningUrl,

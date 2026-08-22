@@ -39,13 +39,28 @@ export async function onRequestPost(context) {
   if (listeningUrl && !/^https?:\/\//i.test(listeningUrl)) listeningUrl = '';
   let banner = clip(raw.banner, 120);
   if (banner && !/^[a-z]_[A-Za-z0-9-]+$/.test(banner)) banner = '';
-  let featured = clip(raw.featured, 60);
+  // Identical shape to profile.js's studio branch (matched validation, per the
+  // cross-session agreement), minus ownership: canon ids are vangogh.json's,
+  // which live in no table. Without this the endpoint's whitelist silently
+  // dropped featuredList and the demo room quietly fell back to one piece.
+  const rawList = Array.isArray(raw.featuredList) ? raw.featuredList.slice(0, 3) : [];
+  const featuredList = [];
+  const seenF = new Set();
+  for (const f of rawList) {
+    const id = clip(f?.id, 60);
+    if (!id || seenF.has(id) || !/^[a-z0-9-]+$/i.test(id)) continue;
+    seenF.add(id);
+    const frame = clip(f?.frame, 24);
+    featuredList.push({ id, frame: /^[a-z0-9_-]*$/i.test(frame) ? frame : '' });
+  }
+  let featured = featuredList[0]?.id ?? clip(raw.featured, 60);
   if (featured && !/^[a-z0-9-]+$/i.test(featured)) featured = '';
 
   const studio = {
     wall: WALLS.includes(raw.wall) ? raw.wall : 'gesso',
     hang: HANGS.includes(raw.hang) ? raw.hang : 'gallery',
     featured,
+    featuredList,
     note: clip(raw.note, 200),
     listening: clip(raw.listening, 120),
     listeningUrl,

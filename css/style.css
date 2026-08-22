@@ -3091,12 +3091,16 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 /* the studio photograph: a wide quiet strip across the very top of the room */
 .av-banner {
   display: block; width: 100vw; margin: -0.6rem calc(50% - 50vw) 0;
-  height: clamp(150px, 26vw, 260px); object-fit: cover;
-  /* the lower fifth dissolves into the page, so the banner reads as part of
-     the room rather than a rectangle sitting on it */
-  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+  /* thicker than the first cut, and the fade owns the lower ~35%: the banner
+     pulls the header up over its dissolving tail (negative bottom margin), so
+     the point where it reaches zero is where the artist's name begins */
+  height: clamp(210px, 34vw, 360px); object-fit: cover;
+  margin-bottom: clamp(-96px, -9vw, -44px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent 99%);
+  mask-image: linear-gradient(to bottom, #000 65%, transparent 99%);
 }
+/* the head rides up into the faded tail; being later in flow it paints above */
+#artist-view #profile-head { position: relative; }
 
 /* the arrival: a thick curtain comes down and settles into plain colour.
    Three ingredients, all behind the content: the curtain itself (::before, a
@@ -3107,15 +3111,58 @@ main > section[id$="-view"].view-settling { opacity: 0; }
    from the start, so the curtain parks seamlessly and nothing needs cleanup.
    Reduced-motion visitors get the wall instantly, as before. */
 #artist-view { position: relative; z-index: 0; }
-#artist-view.room-arrive { background: var(--bg); animation: room-base 0.1s 2.9s forwards; }
-@keyframes room-base { to { background: var(--wall); } }
+
+/* The wall is draped, not painted: a handful of wide, uneven folds (velvet-
+   curtain inspiration — big soft shadows and sheens at irregular positions,
+   nothing repeating), a floor-shadow at the hem, and a thin gold trim hanging
+   near the right edge. All alpha layers over var(--wall), so every wall colour
+   the artist can pick keeps its own character. Gesso stays flat: it is primed
+   canvas, and drama is not its job. */
+#artist-view:not([data-wall='gesso']) {
+  background-color: var(--wall);
+  background-image: var(--drape);
+}
+#artist-view {
+  --drape:
+    /* hem shadow: the cloth pools at the floor */
+    linear-gradient(to bottom, transparent 82%, rgba(0, 0, 0, 0.16) 97%, rgba(0, 0, 0, 0.22) 100%),
+    /* knots on the cord, the ornament from the reference photo */
+    radial-gradient(circle 6px at calc(100% - 5.02rem) 150px,
+      rgba(238, 205, 122, 0.95) 0 3px, rgba(150, 104, 32, 0.9) 3px 5px, transparent 6px),
+    radial-gradient(circle 5px at calc(100% - 5.02rem) 315px,
+      rgba(232, 196, 110, 0.9) 0 2px, rgba(150, 104, 32, 0.85) 2px 4px, transparent 5px),
+    radial-gradient(circle 6px at calc(100% - 5.02rem) 470px,
+      rgba(238, 205, 122, 0.95) 0 3px, rgba(150, 104, 32, 0.9) 3px 5px, transparent 6px),
+    /* the gold cord, hung a hand's width from the right edge */
+    linear-gradient(90deg, transparent calc(100% - 5.2rem),
+      rgba(122, 84, 22, 0.5) calc(100% - 5.15rem), rgba(238, 205, 122, 0.65) calc(100% - 5.05rem),
+      rgba(184, 137, 47, 0.55) calc(100% - 4.95rem), transparent calc(100% - 4.9rem)),
+    /* large uneven folds: shadows and sheens, none the same width or depth */
+    linear-gradient(93deg, transparent 0%, rgba(0, 0, 0, 0.10) 6%, transparent 13%),
+    linear-gradient(88deg, transparent 15%, rgba(255, 255, 255, 0.055) 21%, transparent 26%),
+    linear-gradient(92deg, transparent 27%, rgba(0, 0, 0, 0.13) 36%, transparent 41%),
+    linear-gradient(87deg, transparent 44%, rgba(255, 255, 255, 0.04) 49%, transparent 57%),
+    linear-gradient(94deg, transparent 55%, rgba(0, 0, 0, 0.08) 66%, transparent 71%),
+    linear-gradient(91deg, transparent 72%, rgba(0, 0, 0, 0.12) 80%, transparent 84%),
+    linear-gradient(89deg, transparent 85%, rgba(255, 255, 255, 0.05) 90%, transparent 96%);
+}
+
+/* During the arrival the section itself stays bare — the descending curtain
+   carries the cloth. Folds painted on the section from t=0 would ghost through
+   below the curtain's hem, on the page background, before the room exists.
+   The keyframe swaps the drape in at 2.9s, the moment the identical curtain
+   parks over it, so the hand-off is invisible. */
+#artist-view.room-arrive { background-color: var(--bg); background-image: none;
+  animation: room-base 0.1s 2.9s forwards; }
+@keyframes room-base { to { background-color: var(--wall); background-image: var(--drape); } }
 #artist-view.room-arrive::before,
 #artist-view.room-arrive::after {
   content: ''; position: absolute; top: 0; left: 0; right: 0; height: 0;
   z-index: -1; pointer-events: none;
 }
 #artist-view.room-arrive::before {
-  background: var(--wall);
+  background-color: var(--wall);
+  background-image: var(--drape);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
   animation: curtain-drop 2.8s cubic-bezier(0.3, 0.75, 0.3, 1) forwards;
 }
@@ -3226,3 +3273,33 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .rw-alpha { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.55rem; font-size: 0.76rem; color: var(--muted); }
 .rw-alpha input[type='range'] { flex: 1; accent-color: var(--accent-ink); }
 .rw-alpha em { font-style: normal; min-width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+
+/* ------------------------- featured pieces: order badges + frame rows ----
+   In the room editor: a tapped work gains its hanging order in a corner
+   badge, and each featured piece gets a one-line row with its frame choice. */
+.rw-work { position: relative; }
+.rw-work[data-ord]::after {
+  content: attr(data-ord);
+  position: absolute; top: -7px; right: -7px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--logo-blue); color: #fff;
+  font-size: 0.72rem; font-weight: 600;
+  display: grid; place-items: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+#rw-featrows { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.6rem; }
+.rw-featrow {
+  display: flex; align-items: center; gap: 0.6rem; font-size: 0.84rem;
+}
+.rw-featrow b {
+  flex: none; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--logo-blue); color: #fff; font-size: 0.72rem;
+  display: grid; place-items: center; font-weight: 600;
+}
+.rw-featrow span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rw-featrow select {
+  margin-left: auto; font: inherit; font-size: 0.8rem;
+  padding: 0.2rem 0.4rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--card); color: var(--ink); max-width: 11rem;
+}

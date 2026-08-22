@@ -4064,6 +4064,30 @@ async function copyRoomLink(artistId, btn) {
   }
 }
 
+// Hang an ornate frame on a DOM image, the same way the Match workspace does
+// (border-image from the atlas the canvas renderer builds). The border width
+// scales with the rendered piece and the atlas arrives async, so both sides
+// are wired: cached atlas applies now, a fresh build applies on ready.
+function ornateBorder(img, frameId) {
+  const cfg = ORNATE_BY_ID[frameId];
+  if (!cfg) return;   // unknown id (old data, bad save): the piece hangs bare
+  const apply = (atlas) => {
+    if (!atlas) return;
+    atlas.url ??= atlas.canvas.toDataURL('image/png');
+    const w = img.getBoundingClientRect().width || img.naturalWidth || 600;
+    const px = Math.round(Math.min(44, Math.max(16, w * 0.055)));
+    img.style.border = `${px}px solid transparent`;
+    img.style.borderImage = `url(${atlas.url}) ${atlas.band} stretch`;
+    img.style.borderRadius = '0';
+  };
+  const go = () => {
+    const aspect = (img.naturalWidth || 3) / (img.naturalHeight || 4);
+    apply(getAtlas(frameId, cfg.defaultTone, aspect, apply));
+  };
+  if (img.complete && img.naturalWidth) go();
+  else img.addEventListener('load', go, { once: true });
+}
+
 async function openArtistView(artistId) {
   // Vincent's room is the demo: same renderer, different sources. Works come
   // from the static dataset, the dressing from demoStudio(), and pieces open
@@ -4111,8 +4135,17 @@ async function openArtistView(artistId) {
   // default rather than to an unstyled section.
   const wall = ROOM_WALLS.some(([k]) => k === studio.wall) ? studio.wall : 'gesso';
   const hang = ROOM_HANGS.some(([k]) => k === studio.hang) ? studio.hang : 'gallery';
-  const entrance = works.find((w) => w.id === studio.featured) ?? null;
-  const gridWorks = works.map((w, i) => ({ w, i })).filter(({ w }) => w !== entrance);
+  // Up to three pieces hang large, in the artist's order, each optionally in
+  // an ornate frame. The old single `featured` string is the fallback, so
+  // rooms saved before this (and the demo canon) keep their entrance.
+  const featuredList = (Array.isArray(studio.featuredList) && studio.featuredList.length
+    ? studio.featuredList : (studio.featured ? [{ id: studio.featured, frame: '' }] : []))
+    .slice(0, 3)
+    .map((f) => ({ frame: f.frame || '', w: works.find((w) => w.id === f.id) }))
+    .filter((f) => f.w);
+  const entrance = featuredList[0]?.w ?? null;   // the demo branch still reads this
+  const featuredIds = new Set(featuredList.map((f) => f.w.id));
+  const gridWorks = works.map((w, i) => ({ w, i })).filter(({ w }) => !featuredIds.has(w.id));
   // Signed out, a room shows the work but not the price: title, medium, and how
   // the piece is received (likes, notes). Membership is the way to the rest.
   const workMeta = (w) => (account
@@ -4153,14 +4186,14 @@ async function openArtistView(artistId) {
           ${SHARE_SVG}<span class="share-label">share</span></button>
       </div>
     </div>
-    ${entrance ? `
-    <figure class="av-entrance" id="av-entrance">
-      <img src="${esc(entrance.media[0] ?? '')}" alt="${esc(entrance.title)}">
-      <figcaption><strong>${esc(entrance.title)}</strong>
-        <span>${esc(workMeta(entrance))}</span>
-        ${studio.note ? `<em class="av-walltext">${esc(studio.note)}</em>` : ''}
+    ${featuredList.map((f, k) => `
+    <figure class="av-entrance" id="av-feat-${k}" data-k="${k}">
+      <img src="${esc(f.w.media[0] ?? '')}" alt="${esc(f.w.title)}"${f.frame ? ` data-frame="${esc(f.frame)}"` : ''}>
+      <figcaption><strong>${esc(f.w.title)}</strong>
+        <span>${esc(workMeta(f.w))}</span>
+        ${k === 0 && studio.note ? `<em class="av-walltext">${esc(studio.note)}</em>` : ''}
       </figcaption>
-    </figure>` : ''}
+    </figure>`).join('')}
     ${sections.following?.length ? `<div class="pf-section"><h3>following</h3>
       <p class="pf-empty">${sections.following.map(esc).join(' · ')}</p></div>` : ''}
     ${sections.likedIds ? `<div class="pf-section"><h3>liked pieces</h3>
@@ -4207,10 +4240,13 @@ async function openArtistView(artistId) {
       : openArtPop(listingItem(works[Number(fig.dataset.i)])))));
   document.querySelectorAll('#artist-view .met-work').forEach((fig) =>
     fig.addEventListener('click', () => openArtPop(metItem(metWorks[Number(fig.dataset.m)]))));
-  if (entrance) {
-    $('av-entrance')?.addEventListener('click', () => (isDemo
-      ? openDemoWork(vgById[entrance.id]) : openArtPop(listingItem(entrance))));
-  }
+  featuredList.forEach((f, k) => {
+    const fig = $(`av-feat-${k}`);
+    fig?.addEventListener('click', () => (isDemo
+      ? openDemoWork(vgById[f.w.id]) : openArtPop(listingItem(f.w))));
+    const img = fig?.querySelector('img');
+    if (img && f.frame) ornateBorder(img, f.frame);
+  });
   $('av-play')?.addEventListener('click', () => {
     const slot = $('av-player-slot');
     if (!slot || slot.firstChild) return;
@@ -4580,6 +4616,10 @@ async function openRoomEditor(opts = {}) {
     ...(isDemo ? baseStudio : (account.studio ?? {})),
   };
   sel.bannerAlpha = Math.min(100, Math.max(5, Number(sel.bannerAlpha) || 50));
+  // up to three, ordered; the legacy single `featured` seeds slot one
+  sel.featuredList = (Array.isArray(sel.featuredList) && sel.featuredList.length
+    ? sel.featuredList : (sel.featured ? [{ id: sel.featured, frame: '' }] : []))
+    .slice(0, 3).map((f) => ({ id: f.id, frame: f.frame || '' }));
   let works = [];
   if (isDemo) {
     const vg = await loadVanGogh();
@@ -4611,11 +4651,11 @@ async function openRoomEditor(opts = {}) {
         <button type="button" class="rw-hang${sel.hang === k ? ' on' : ''}" data-hang="${k}">
           <svg viewBox="0 0 44 30" aria-hidden="true">${ROOM_HANG_ART[k]}</svg>
           <b>${label}</b><span>${hint}</span></button>`).join('')}</div></div>
-    <div class="rw-field"><span>The entrance <i class="opt">one piece greets every visitor (optional)</i></span>
+    <div class="rw-field"><span>Featured pieces <i class="opt">up to three hang large, in the order you pick — the rest are the gallery</i></span>
       ${works.length ? `<div class="rw-entrance">${works.map((w) => `
-        <button type="button" class="rw-work${sel.featured === w.id ? ' on' : ''}"
-          data-id="${esc(w.id)}" title="${esc(w.title || 'untitled')}">
-          <img src="${esc(w.media?.[0] ?? '')}" alt=""></button>`).join('')}</div>`
+        <button type="button" class="rw-work" data-id="${esc(w.id)}" title="${esc(w.title || 'untitled')}">
+          <img src="${esc(w.media?.[0] ?? '')}" alt=""></button>`).join('')}</div>
+      <div id="rw-featrows"></div>`
     : '<p class="pf-empty">your live works will appear here to choose from</p>'}
       <input id="rw-note" maxlength="200" value="${esc(sel.note)}"
         placeholder="wall text under it, a line in your own voice"></div>
@@ -4663,12 +4703,36 @@ async function openRoomEditor(opts = {}) {
     sel.hang = b.dataset.hang;
     $('room-body').querySelectorAll('.rw-hang').forEach((o) => o.classList.toggle('on', o === b));
   }));
+  const FRAME_CHOICES = [['', 'no frame'], ...ORNATE_FRAMES.map((f) => [f.id, f.name || f.id])];
+  const paintFeatured = () => {
+    sel.featured = sel.featuredList[0]?.id ?? '';   // legacy mirror, always slot one
+    $('room-body').querySelectorAll('.rw-work').forEach((o) => {
+      const at = sel.featuredList.findIndex((f) => f.id === o.dataset.id);
+      o.classList.toggle('on', at >= 0);
+      if (at >= 0) o.dataset.ord = at + 1; else delete o.dataset.ord;
+    });
+    const rows = $('rw-featrows');
+    if (!rows) return;
+    rows.innerHTML = sel.featuredList.map((f, k) => {
+      const w = works.find((x) => x.id === f.id);
+      return `<div class="rw-featrow">
+        <b>${k + 1}</b><span>${esc(w?.title || 'untitled')}</span>
+        <select data-k="${k}">${FRAME_CHOICES.map(([v, label]) =>
+    `<option value="${esc(v)}"${f.frame === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
+      </div>`;
+    }).join('');
+    rows.querySelectorAll('select').forEach((se) => se.addEventListener('change', () => {
+      sel.featuredList[Number(se.dataset.k)].frame = se.value;
+    }));
+  };
   $('room-body').querySelectorAll('.rw-work').forEach((b) => b.addEventListener('click', () => {
-    // tapping the chosen piece again clears the entrance
-    sel.featured = sel.featured === b.dataset.id ? '' : b.dataset.id;
-    $('room-body').querySelectorAll('.rw-work').forEach((o) =>
-      o.classList.toggle('on', o.dataset.id === sel.featured));
+    // tap to feature (order = the order you tap), tap again to unhang
+    const at = sel.featuredList.findIndex((f) => f.id === b.dataset.id);
+    if (at >= 0) sel.featuredList.splice(at, 1);
+    else if (sel.featuredList.length < 3) sel.featuredList.push({ id: b.dataset.id, frame: '' });
+    paintFeatured();
   }));
+  paintFeatured();
   // the studio photograph rides the same pipeline as artwork photos
   $('rw-banner-file')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
@@ -4746,6 +4810,7 @@ async function openRoomEditor(opts = {}) {
   $('rw-save').addEventListener('click', async () => {
     const payload = {
       wall: sel.wall, hang: sel.hang, featured: sel.featured,
+      featuredList: sel.featuredList,
       note: $('rw-note').value.trim(),
       listening: $('rw-listening').value.trim(),
       listeningUrl: $('rw-listening-url').value.trim(),
@@ -4778,6 +4843,7 @@ async function openRoomEditor(opts = {}) {
   $('rw-canon')?.addEventListener('click', async () => {
     const payload = {
       wall: sel.wall, hang: sel.hang, featured: sel.featured,
+      featuredList: sel.featuredList,
       note: $('rw-note').value.trim(),
       listening: $('rw-listening').value.trim(),
       listeningUrl: $('rw-listening-url').value.trim(),
