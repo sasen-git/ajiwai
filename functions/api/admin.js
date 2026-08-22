@@ -28,8 +28,30 @@ export async function onRequestGet(context) {
         FROM artwork_media m WHERE m.artwork_id = a.id) AS media
      FROM artworks a JOIN users u ON u.id = a.artist_id
      WHERE a.status = 'submitted' ORDER BY a.updated_at ASC`).all();
+  // Seller reports, written by /api/report (kind 'seller_report'). Without this
+  // reader a report was a row and a best-effort email and nothing else — the
+  // moderation tab showed no trace of it.
+  let reports = [];
+  try {
+    const { results: reps } = await context.env.DB.prepare(
+      `SELECT c.id, c.subject_id, c.note, c.created_at,
+              u.artist_display, u.name AS plain_name, u.email AS artist_email
+         FROM moderation_cases c LEFT JOIN users u ON u.id = c.subject_id
+        WHERE c.kind = 'seller_report' AND c.status = 'open'
+        ORDER BY c.created_at LIMIT 100`).all();
+    reports = (reps || []).map((r) => ({
+      id: r.id,
+      artistId: r.subject_id,
+      artist: r.artist_display || r.plain_name || '(unknown account)',
+      email: r.artist_email || '',
+      note: r.note || '',
+      at: r.created_at,
+    }));
+  } catch { /* no reports is the normal case */ }
+
   return json({
     feedbackItems: FEEDBACK_ITEMS,
+    reports,
     pending: results.map((a) => {
       let media = [];
       try { media = JSON.parse(a.media || '[]'); } catch { /* none */ }
@@ -105,6 +127,18 @@ export async function onRequestPost(context) {
     }
     const summary = await releaseDuePayouts(context.env, db, {});
     return json({ ok: true, ...summary });
+  }
+
+  // Closing a seller report: status flips, the resolving admin goes in actor —
+  // the same meaning actor has on every other resolved row in this table.
+  if (body.action === 'resolveReport') {
+    const rid = String(body.id ?? '').slice(0, 60);
+    if (!rid) return json({ error: 'bad report' }, 400);
+    await db.prepare(
+      `UPDATE moderation_cases SET status = 'resolved', actor = ?, resolved_at = ?
+        WHERE id = ? AND kind = 'seller_report' AND status = 'open'`)
+      .bind(user.email, Date.now(), rid).run();
+    return json({ ok: true });
   }
 
   // One listing or many: `id` stays for older callers, `ids` is the bulk form.

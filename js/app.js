@@ -5808,14 +5808,57 @@ function modMissing(p) {
   return gaps;
 }
 
+// One seller report: who was reported, why, by whom, and a way to close it.
+// The note is the three-line format /api/report writes; parsed for display,
+// shown verbatim if a line is missing.
+function modReportCard(r) {
+  const lines = String(r.note || '').split('\n');
+  const take = (prefix) => (lines.find((l) => l.startsWith(prefix)) || '').slice(prefix.length).trim();
+  const reason = take('reason:');
+  const noteLn = take('note:');
+  const by = take('reported by:');
+  const card = document.createElement('div');
+  card.className = 'mod-report';
+  card.innerHTML = `
+    <div class="mr-body">
+      <p class="mr-head">
+        <button type="button" class="mod-artist">${esc(r.artist)}</button>
+        ${reason ? `<span class="mr-reason">${esc(reason)}</span>` : ''}
+      </p>
+      ${noteLn ? `<p class="mr-note">${esc(noteLn)}</p>` : ''}
+      ${!reason && !noteLn && r.note ? `<p class="mr-note">${esc(r.note)}</p>` : ''}
+      <p class="mr-meta">${by ? `reported by ${esc(by)} · ` : ''}${esc(anWhen(r.at))}${r.email ? ` · ${esc(r.email)}` : ''}</p>
+    </div>
+    <button type="button" class="ghost-btn mr-resolve">resolve</button>`;
+  card.querySelector('.mod-artist').addEventListener('click', () => openArtistView(r.artistId));
+  card.querySelector('.mr-resolve').addEventListener('click', async () => {
+    await fetch('/api/admin', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'resolveReport', id: r.id }),
+    }).catch(() => { /* the refresh below shows the truth either way */ });
+    renderModeration();
+  });
+  return card;
+}
+
 async function renderModeration() {
+  let modReports = [];
   try {
     const r = await fetch('/api/admin');
     if (!r.ok) { switchTab('match'); return; }
     const d = await r.json();
     modPending = d.pending ?? [];
     modFeedbackItems = d.feedbackItems ?? {};
+    modReports = d.reports ?? [];
   } catch { return; }
+
+  // Reports render before the early return below: an empty listing queue must
+  // not hide a waiting report — invisible reports were the gap this closes.
+  $('mod-reports').hidden = !modReports.length;
+  if (modReports.length) {
+    $('mod-reports-count').textContent = String(modReports.length);
+    $('mod-reports-list').replaceChildren(...modReports.map(modReportCard));
+  }
 
   // drop anything that has left the queue since the last selection
   const live = new Set(modPending.map((p) => p.id));

@@ -3044,3 +3044,20 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .work-more[open] summary::after { content: ' –'; }
 .work-more .art-tags { margin: 0 0 0.8rem; }
 .work-more .fact-list { margin-bottom: 0.6rem; }
+
+/* ---- seller reports in the moderation tab ---------------------------------- */
+.mod-sub { font-family: 'EBGaramond', Georgia, serif; font-weight: 500;
+  font-size: 1.15rem; margin: 0.6rem 0 0.5rem; }
+#mod-reports-count { font-size: 0.75rem; color: var(--muted); }
+#mod-reports { margin-bottom: 1.4rem; }
+#mod-reports-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.mod-report { display: flex; align-items: flex-start; gap: 1rem;
+  border: 1px solid rgba(200, 100, 0, 0.35); border-radius: 12px;
+  background: rgba(200, 100, 0, 0.04); padding: 0.7rem 1rem; }
+.mr-body { flex: 1; min-width: 0; }
+.mr-head { margin: 0; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.mr-reason { font-size: 0.72rem; letter-spacing: 0.04em; color: #a15c00;
+  border: 1px solid rgba(200, 100, 0, 0.4); border-radius: 999px; padding: 0.05rem 0.55rem; }
+.mr-note { margin: 0.25rem 0 0; font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
+.mr-meta { margin: 0.3rem 0 0; font-size: 0.78rem; color: var(--muted); }
+.mr-resolve { flex: none; }
