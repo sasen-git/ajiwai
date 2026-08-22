@@ -1,0 +1,61 @@
+import { currentUser, isAdmin, json } from '../lib/session.js';
+import { checkComment } from '../../js/contact-filter.js';
+
+// The canonical dressing of the Van Gogh demo room. Anyone can read it — it is
+// what every demo session opens with and what a shared demo link shows. Only an
+// admin can write it: visitors' redecorations live in their own sessionStorage
+// and never reach this endpoint, which is the whole reset mechanism.
+
+const clip = (v, n) => String(v ?? '').slice(0, n).trim();
+const KEY = 'demo_studio';
+
+export async function onRequestGet(context) {
+  const row = await context.env.DB.prepare(
+    'SELECT value FROM site_config WHERE key = ?').bind(KEY).first();
+  let studio = {};
+  try { studio = JSON.parse(row?.value || '{}'); } catch { /* default */ }
+  return json({ studio });
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const user = await currentUser(context);
+  if (!isAdmin(env, user)) return json({ error: 'admins only' }, 403);
+
+  let body = {};
+  try { body = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
+  const raw = body.studio ?? {};
+
+  // same vocabulary and the same filter as a real artist's room
+  const WALLS = ['gesso', 'bone', 'dove', 'slate', 'charcoal', 'viridian', 'oxblood', 'prussian'];
+  const HANGS = ['gallery', 'eyeline', 'salon'];
+  for (const [label, text] of [['wall text', raw.note], ['listening', raw.listening]]) {
+    const t = String(text ?? '').trim();
+    if (!t) continue;
+    const v = checkComment(t);
+    if (!v.ok) return json({ error: `${label}: ${v.message}` }, 422);
+  }
+  let listeningUrl = clip(raw.listeningUrl, 300);
+  if (listeningUrl && !/^https?:\/\//i.test(listeningUrl)) listeningUrl = '';
+  let banner = clip(raw.banner, 120);
+  if (banner && !/^[a-z]_[A-Za-z0-9-]+$/.test(banner)) banner = '';
+  let featured = clip(raw.featured, 60);
+  if (featured && !/^[a-z0-9-]+$/i.test(featured)) featured = '';
+
+  const studio = {
+    wall: WALLS.includes(raw.wall) ? raw.wall : 'gesso',
+    hang: HANGS.includes(raw.hang) ? raw.hang : 'gallery',
+    featured,
+    note: clip(raw.note, 200),
+    listening: clip(raw.listening, 120),
+    listeningUrl,
+    banner,
+    reveal: raw.reveal !== false,
+  };
+  await env.DB.prepare(
+    `INSERT INTO site_config (key, value, updated_by, updated_at) VALUES (?,?,?,?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+       updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+    .bind(KEY, JSON.stringify(studio), user.email, Date.now()).run();
+  return json({ ok: true, studio });
+}
