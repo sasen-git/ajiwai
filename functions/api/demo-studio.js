@@ -50,6 +50,8 @@ export async function onRequestPost(context) {
     listening: clip(raw.listening, 120),
     listeningUrl,
     banner,
+    // the banner sits ON the wall: half-transparent by default so the two blend
+    bannerAlpha: Math.min(100, Math.max(5, Math.round(Number(raw.bannerAlpha)) || 50)),
     reveal: raw.reveal !== false,
   };
   await env.DB.prepare(

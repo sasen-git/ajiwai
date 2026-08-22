@@ -3094,21 +3094,48 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   height: clamp(150px, 26vw, 260px); object-fit: cover;
 }
 
-/* the arrival: the wall bleeds in from the top over three seconds. The gradient
-   is three times the section tall and slides down, so the boundary is a soft
-   moving feather, not a wipe. Reduced-motion visitors get the wall instantly. */
-#artist-view.room-arrive {
-  background-image: linear-gradient(180deg, var(--wall) 0%, var(--wall) 55%, var(--bg) 70%, var(--bg) 100%);
-  background-size: 100% 320%;
-  background-repeat: no-repeat;
-  animation: room-bleed 3s ease-out forwards;
+/* the arrival: a thick curtain comes down and settles into plain colour.
+   Three ingredients, all behind the content: the curtain itself (::before, a
+   solid sheet of the wall descending with a weighted ease and a soft hem
+   shadow), its folds (::after, faint vertical fabric ripples riding the same
+   descent), and the settle (the folds dissolve once the curtain lands, which
+   is the moment cloth becomes wall). The section's own background is the wall
+   from the start, so the curtain parks seamlessly and nothing needs cleanup.
+   Reduced-motion visitors get the wall instantly, as before. */
+#artist-view { position: relative; z-index: 0; }
+#artist-view.room-arrive { background: var(--bg); animation: room-base 0.1s 2.9s forwards; }
+@keyframes room-base { to { background: var(--wall); } }
+#artist-view.room-arrive::before,
+#artist-view.room-arrive::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 0;
+  z-index: -1; pointer-events: none;
 }
-@keyframes room-bleed {
-  from { background-position: 0 100%; }
-  to   { background-position: 0 0; }
+#artist-view.room-arrive::before {
+  background: var(--wall);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  animation: curtain-drop 2.8s cubic-bezier(0.3, 0.75, 0.3, 1) forwards;
+}
+#artist-view.room-arrive::after {
+  /* the folds: soft ripples, never stripes — kept faint enough to feel rather
+     than see, and wider than they are dark */
+  background-image:
+    repeating-linear-gradient(90deg,
+      rgba(0, 0, 0, 0) 0 14px, rgba(0, 0, 0, 0.05) 24px,
+      rgba(0, 0, 0, 0) 34px, rgba(255, 255, 255, 0.025) 44px,
+      rgba(0, 0, 0, 0) 54px);
+  animation: curtain-drop 2.8s cubic-bezier(0.3, 0.75, 0.3, 1) forwards,
+    curtain-settle 0.9s 2.5s ease-out forwards;
+}
+@keyframes curtain-drop {
+  from { height: 0; }
+  to   { height: 165vh; }
+}
+@keyframes curtain-settle {
+  to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #artist-view.room-arrive { animation: none; background-image: none; }
+  #artist-view.room-arrive { animation: none; background: var(--wall); }
+  #artist-view.room-arrive::before, #artist-view.room-arrive::after { animation: none; height: 0; }
 }
 
 /* the play glyph: part of the listening line until asked for more */
@@ -3190,3 +3217,8 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 /* the demo room says what it is, in the room's own quiet voice */
 .av-demo { font-size: 0.8rem; font-style: italic; color: var(--wall-muted, var(--muted)); margin: 0.35rem 0 0.2rem; }
 .rw-foot-btns { display: flex; gap: 0.6rem; align-items: center; }
+
+/* the banner's presence slider: quiet, only there when a banner is */
+.rw-alpha { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.55rem; font-size: 0.76rem; color: var(--muted); }
+.rw-alpha input[type='range'] { flex: 1; accent-color: var(--accent-ink); }
+.rw-alpha em { font-style: normal; min-width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; }

@@ -4126,7 +4126,8 @@ async function openArtistView(artistId) {
   av.classList.remove('room-arrive');
   const playerSrc = musicPlayersOff() ? '' : spotifyEmbed(studio.listeningUrl);
   av.innerHTML = `
-    ${studio.banner ? `<img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy">` : ''}`
+    ${studio.banner ? `<img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy"
+      style="opacity:${(Math.min(100, Math.max(5, Number(studio.bannerAlpha) || 50)) / 100).toFixed(2)}">` : ''}`
     + `
     <div id="profile-head">
       ${card.avatar ? `<img id="pf-avatar" src="${esc(card.avatar)}" alt="">` : '<div class="ac-blank" style="width:108px;height:108px"></div>'}
@@ -4575,9 +4576,10 @@ async function openRoomEditor(opts = {}) {
   else if (!requireReal()) return;
   const sel = {
     wall: 'gesso', hang: 'gallery', featured: '', note: '', listening: '', listeningUrl: '',
-    banner: '', reveal: true,
+    banner: '', bannerAlpha: 50, reveal: true,
     ...(isDemo ? baseStudio : (account.studio ?? {})),
   };
+  sel.bannerAlpha = Math.min(100, Math.max(5, Number(sel.bannerAlpha) || 50));
   let works = [];
   if (isDemo) {
     const vg = await loadVanGogh();
@@ -4624,7 +4626,12 @@ async function openRoomEditor(opts = {}) {
         <button type="button" class="ghost-btn" id="rw-banner-clear"${sel.banner ? '' : ' hidden'}>remove</button>
         <input type="file" id="rw-banner-file" accept="image/jpeg,image/png,image/webp" hidden>
         <em class="rw-banner-note" id="rw-banner-note"></em>
-      </div></div>` : ''}
+      </div>
+      <label class="rw-alpha" id="rw-alpha-row"${sel.banner ? '' : ' hidden'}>
+        <span>presence</span>
+        <input type="range" id="rw-banner-alpha" min="5" max="100" step="5" value="${sel.bannerAlpha}">
+        <em id="rw-alpha-val">${sel.bannerAlpha}%</em>
+      </label></div>` : ''}
     <div class="rw-field"><span>In the studio &#9834;</span>
       <div class="rw-listenwrap">
         <input id="rw-listening" maxlength="120" value="${esc(sel.listening)}"
@@ -4678,8 +4685,10 @@ async function openRoomEditor(opts = {}) {
         $('room-body').querySelector('.rw-banner').prepend(el);
       }
       el.src = URL.createObjectURL(disp.blob);
+      el.style.opacity = (sel.bannerAlpha / 100).toFixed(2);
       $('rw-banner-add').textContent = 'replace it';
       $('rw-banner-clear').hidden = false;
+      $('rw-alpha-row').hidden = false;
       $('rw-banner-note').textContent = '';
     } catch (err) {
       $('rw-banner-note').textContent = err.message || 'upload failed';
@@ -4690,7 +4699,15 @@ async function openRoomEditor(opts = {}) {
     $('rw-banner-img')?.remove();
     $('rw-banner-add').textContent = 'add one';
     $('rw-banner-clear').hidden = true;
+    $('rw-alpha-row').hidden = true;
   });
+  const alphaPreview = () => {
+    sel.bannerAlpha = Number($('rw-banner-alpha').value);
+    $('rw-alpha-val').textContent = `${sel.bannerAlpha}%`;
+    const img = $('rw-banner-img');
+    if (img?.style) img.style.opacity = (sel.bannerAlpha / 100).toFixed(2);
+  };
+  $('rw-banner-alpha')?.addEventListener('input', alphaPreview);
 
   // Spotify search under the listening line. Dormant until the server has
   // credentials: `unavailable` stops the querying for the session, and the
@@ -4733,6 +4750,7 @@ async function openRoomEditor(opts = {}) {
       listening: $('rw-listening').value.trim(),
       listeningUrl: $('rw-listening-url').value.trim(),
       banner: sel.banner ?? '',
+      bannerAlpha: sel.bannerAlpha,
       reveal: $('rw-reveal').checked,
     };
     // instant feedback; the server runs the same filter as the authority
@@ -4764,6 +4782,7 @@ async function openRoomEditor(opts = {}) {
       listening: $('rw-listening').value.trim(),
       listeningUrl: $('rw-listening-url').value.trim(),
       banner: sel.banner ?? '',
+      bannerAlpha: sel.bannerAlpha,
       reveal: $('rw-reveal').checked,
     };
     const r = await fetch('/api/demo-studio', {
