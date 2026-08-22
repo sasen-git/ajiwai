@@ -2933,11 +2933,15 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .rw-field { margin: 1rem 0 0; }
 .rw-field > span { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.45rem; }
 .rw-field .opt { font-style: italic; text-transform: none; }
-.rw-field input {
+/* text inputs only: width:100% on the bare `input` selector also stretched
+   the reveal CHECKBOX across the whole row, painting its tick in the middle
+   of an invisible box with the label shoved to the far side */
+.rw-field input:not([type='checkbox']) {
   width: 100%; font: inherit; font-size: 0.9rem; padding: 0.4rem 0.55rem; margin-top: 0.4rem;
   border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink);
 }
 .rw-field input:focus { outline: none; border-color: var(--accent); }
+.rw-reveal input { flex: none; }
 
 .rw-swatches { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; }
 .rw-swatch {
@@ -3224,9 +3228,10 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   background: var(--card); color: var(--ink); resize: vertical;
 }
 
-/* the visible customize button on the storefront card */
-#storefront { position: relative; }
-.sf-room { position: absolute; top: 0.85rem; right: 1rem; }
+/* customize + share: one quiet actions row inside the card's flow. The old
+   absolute top-right float sat on top of the artist's name on a phone. */
+.sf-actions { display: flex; align-items: center; gap: 1.1rem; flex-wrap: wrap; margin-top: 0.65rem; }
+.sf-actions .share-btn { margin: 0; }
 
 /* editor round two: the reveal toggle, the banner row, the search menu */
 .rw-reveal { display: flex; gap: 0.45rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted); }
@@ -3263,7 +3268,6 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .share-btn:hover { color: var(--ink); }
 .share-btn.copied { color: var(--go-green, #1fa063); font-style: normal; }
 #pf-id .share-btn { margin-left: 0.8rem; }
-#sf-share { margin-top: 0.45rem; }
 
 /* the demo room says what it is, in the room's own quiet voice */
 .av-demo { font-size: 0.8rem; font-style: italic; color: var(--wall-muted, var(--muted)); margin: 0.35rem 0 0.2rem; }

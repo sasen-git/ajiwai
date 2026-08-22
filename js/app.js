@@ -4922,9 +4922,11 @@ async function renderStudio() {
         <button type="button" class="sf-count" data-list="followers"><b>–</b> followers</button>
         <button type="button" class="sf-count" data-list="following"><b>–</b> following</button>
       </p>
+      <div class="sf-actions" id="sf-actions">
+        ${account.demo ? '' : `<button type="button" class="share-btn" id="sf-share"
+          title="Copy a link to your page">${SHARE_SVG}<span class="share-label">share your page</span></button>`}
+      </div>
       <div class="sf-edits" id="sf-edits"></div>
-      ${account.demo ? '' : `<button type="button" class="share-btn" id="sf-share"
-        title="Copy a link to your page">${SHARE_SVG}<span class="share-label">share your page</span></button>`}
     </div>`;
   $('sf-share')?.addEventListener('click', () => copyRoomLink(account.id, $('sf-share')));
   if (!account.demo) {
@@ -4941,14 +4943,16 @@ async function renderStudio() {
   {
     // the room editor gets a visible button of its own — the demo included,
     // where playing with the room is half the point of the tour
+    // In the card's flow, first in the actions row — not floated over the
+    // corner, where it sat on top of the artist's name on a phone.
     const rb = document.createElement('button');
     rb.className = 'btn small sf-room';
     rb.type = 'button';
-    rb.textContent = '\u2726 customize';
+    rb.textContent = '\u2726 customize your room';
     rb.title = account.demo ? "Dress Vincent's room: it resets for every visitor"
       : 'Your room: the wall, the hang, the entrance';
     rb.addEventListener('click', openRoomEditor);
-    $('storefront').appendChild(rb);
+    $('sf-actions').prepend(rb);
   }
   wireAvatarClick($('storefront').querySelector('img, .sf-blank'));
   loadFollowCounts();
