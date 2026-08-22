@@ -3464,6 +3464,13 @@ function exploreItems() {
     // rather than relabelled, because that framing was the misleading part.
     ...(SHOW_STOCK_PHOTOS ? galleryForExplore().map(photoItem) : []),
   ];
+  // Signed out, Explore is a plain wall of the newest work: no feed choice,
+  // no filters. The controls are hidden (renderExplore), and ignoring their
+  // state here is what makes that honest — a filter set while signed in, or a
+  // stale exploreFeed like 'picks', must not silently shape the grid after
+  // sign-out.
+  if (!account) return items;
+
   const price = $('explore-price').value;
   let out = items.filter((it) => {
     if (!mediumSelMatches(itemText(it))) return false;
@@ -3511,6 +3518,10 @@ function exploreItems() {
 
 function renderExplore() {
   const grid = $('gallery-grid');
+  // The whole control bar — feed tabs, medium filter, tag chip, price — is a
+  // signed-in feature. Signed out there is nothing to press.
+  const bar = $('explore-bar');
+  if (bar) bar.hidden = !account;
   const items = exploreItems();
   // An empty grid under "Tastemaker picks" reads as a broken filter rather than
   // an empty history, so say which it is.
@@ -3533,7 +3544,9 @@ function renderExplore() {
         : ''}
       <figcaption>
         <strong>${esc(it.title)}</strong>
-        <span>${esc(it.artistName)} · ${artPrice(it)}</span>
+        ${account
+    ? `<span>${esc(it.artistName)} · ${artPrice(it)}</span>`
+    : '<span class="cap-join">create an account to see the artist</span>'}
       </figcaption>`;
     fig.appendChild(heartBtn(it.id));
     const img = fig.querySelector('img');
@@ -3555,6 +3568,43 @@ function homeCities() {
 // --- artwork detail -------------------------------------------------------------
 
 function openArtPop(it) {
+  // Signed out, a piece opens as a preview: the image, its title, and the way
+  // in. The artist, price, story, similar works and notes are what an account
+  // is for — Sasen's call: the grid is the teaser, the rest is membership.
+  if (!account) {
+    // Sasen's ruling on the signed-out view: title, description and medium
+    // only — no artist, no price, no size. Comments and likes stay VISIBLE
+    // (the conversation is the gallery's atmosphere); writing one, and
+    // everything else, is what the account is for.
+    const desc = it.listing?.description || '';
+    const medium = it.medium || it.listing?.medium || '';
+    const likes = Number(it.listing?.likeCount ?? 0);
+    $('art-pop-body').innerHTML = `
+      <div class="art-main"><img src="${esc(it.image)}" alt="${esc(it.title)}"></div>
+      <div class="art-info art-preview">
+        <h2>${esc(it.title)}</h2>
+        ${medium ? `<p class="art-facts">${esc(medium)}</p>` : ''}
+        ${desc ? `<p class="art-desc">${esc(desc)}</p>` : ''}
+        ${likes ? `<p class="art-facts">♥ ${likes}</p>` : ''}
+        <p class="art-join-lede">The artist and the price are for members —
+          joining is free.</p>
+        <div class="art-actions">
+          <button type="button" class="btn small solid" id="art-join">create an account</button>
+        </div>
+        <p class="art-join-note">Already have one?
+          <button type="button" class="linkish" id="art-join-signin">sign in</button></p>
+        <p class="art-report-out"><a href="/faq#reporting">Is this your work? Report it</a></p>
+        <section class="art-talk" id="art-talk"></section>
+      </div>`;
+    $('art-pop').hidden = false;
+    document.body.classList.add('modal-open');
+    const toAuth = () => { closeArtPop(); openAuthPop(); };
+    $('art-join').addEventListener('click', toAuth);
+    $('art-join-signin').addEventListener('click', toAuth);
+    mountComments(it.id); // read-only thread; its composer line offers sign-in
+    return;
+  }
+
   const a = it.listing;
   const notForSale = it.kind === 'photo' || String(it.id).startsWith('demo-');
   const dims = it.widthCm ? fmtDims(it.widthCm, it.heightCm) : '';

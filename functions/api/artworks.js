@@ -39,6 +39,10 @@ function shapePublic(a) {
     // where the image came from: 'artist' for real uploads, otherwise seeded
     // content that carries a badge on Explore and can be pulled cleanly later
     provenance: a.provenance || 'artist',
+    // public engagement — likes and notes are visible to everyone, signed out
+    // included (Sasen: "make comments/likes visible too"); the cost is not
+    likeCount: a.like_count ?? 0,
+    commentCount: a.comment_count ?? 0,
     media: media.map((m) => `/api/media/${m.key}`),
     photos: media.map((m) => ({
       url: `/api/media/${m.key}`,
@@ -66,6 +70,9 @@ export async function onRequestGet(context) {
   // needs it: without it the tile falls back to the artwork's physical size,
   // which is not the photograph's shape.
   const base = `SELECT a.*, u.artist_display AS artist_name, u.name AS user_name,
+      (SELECT COUNT(*) FROM likes l WHERE l.work_id = a.id) AS like_count,
+      (SELECT COUNT(*) FROM comments c
+        WHERE c.work_id = a.id AND c.status = 'live') AS comment_count,
       (SELECT json_group_array(json_object(
           'key', m.r2_key, 'sort', m.sort, 'role', m.role, 'thumb', m.thumb_key,
           'pxW', COALESCE(m.px_w, mu.px_w), 'pxH', COALESCE(m.px_h, mu.px_h)))

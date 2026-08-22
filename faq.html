@@ -37,7 +37,16 @@
     .faq .foot { margin-top: 2.6rem; font-size: 0.85rem; color: var(--muted); }
     .faq .foot a { color: var(--muted); }
     .back { font-size: 0.85rem; color: var(--muted); }
-  </style>
+    /* arriving at /faq#reporting (the signed-out report path from a listing):
+     the browser scrolls here natively, and the highlight makes the landing
+     unmistakable — the closest an anchor gets to "auto expands". */
+  #reporting:target {
+    background: #f2f0ff;
+    border-radius: 10px;
+    padding: 0.2rem 0.9rem 0.6rem;
+    margin: 0 -0.9rem;
+  }
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -127,6 +136,18 @@
       <p>An original is its own fixed size; a frame only ever adds to a piece, never shrinks it.
       When you preview work in your room you can try different frame sizes and finishes to see what
       feels right, and the finish is yours to choose.</p>
+
+      <section id="reporting">
+      <h2>Reporting a work that isn't the seller's</h2>
+      <p>If you believe a piece on ajiwai was listed by someone who didn't make it —
+      especially if it's <em>your</em> work — tell us and we'll act on it. You don't
+      need an account: email
+      <a href="mailto:hello@ajiw.ai?subject=Reporting%20a%20listing">hello@ajiw.ai</a>
+      with a link to the listing (or the artist's page) and, if you're the artist,
+      a link to the original. Signed-in members can also report directly from any
+      listing. Reports go straight to a human, the listing is reviewed against the
+      artist's onboarding record, and stolen work comes down.</p>
+      </section>
 
       <h2>Why does ajiwai exist?</h2>
       <p>Because discovering art you connect with shouldn’t require knowing the right galleries or

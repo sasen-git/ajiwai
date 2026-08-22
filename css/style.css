@@ -3050,6 +3050,26 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .work-more .art-tags { margin: 0 0 0.8rem; }
 .work-more .fact-list { margin-bottom: 0.6rem; }
 
+
+/* ===================================== signed-out Explore: the teaser wall ==
+   No controls, newest first, captions carry the title and an invitation. A
+   piece opens as a preview — image, title, join CTA — because the artist, the
+   price and the notes are what the account is for. */
+.cap-join { font-style: italic; opacity: 0.85; }
+
+.art-preview { display: flex; flex-direction: column; }
+.art-join-lede { font-size: 0.95rem; line-height: 1.55; color: var(--muted); margin: 0.3rem 0 1rem; max-width: 34ch; }
+.art-preview .art-actions { margin: 0 0 0.7rem; }
+.art-preview #art-join { background: var(--logo-blue); border-color: var(--logo-blue); color: #fff; }
+.art-join-note { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.linkish {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font: inherit; color: var(--logo-blue); text-decoration: underline;
+}
+.art-report-out { font-size: 0.76rem; margin: 0.2rem 0 0; }
+.art-report-out a { color: var(--muted); }
+.art-report-out a:hover { color: var(--ink); }
+
 /* ---- seller reports in the moderation tab ---------------------------------- */
 .mod-sub { font-family: 'EBGaramond', Georgia, serif; font-weight: 500;
   font-size: 1.15rem; margin: 0.6rem 0 0.5rem; }
