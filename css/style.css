@@ -3318,6 +3318,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .rw-sw img { width: 42px; height: 32px; object-fit: contain; display: block; }
 .rw-sw:hover { border-color: var(--line); }
 .rw-sw.on { border-color: var(--logo-blue); }
+.rw-fr-all { margin-left: 0.7rem; font-size: 0.72rem; flex: none; }
 .rw-featrow b {
   flex: none; width: 20px; height: 20px; border-radius: 50%;
   background: var(--logo-blue); color: #fff; font-size: 0.72rem;

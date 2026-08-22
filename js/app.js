@@ -4079,7 +4079,25 @@ async function copyRoomLink(artistId, btn) {
 // (border-image from the atlas the canvas renderer builds). The border width
 // scales with the rendered piece and the atlas arrives async, so both sides
 // are wired: cached atlas applies now, a fresh build applies on ready.
+const frameName = (id) => ORNATE_BY_ID[id]?.name
+  || WOOD_POOL.find((w) => w.id === id)?.name || 'no frame';
+
 function ornateBorder(img, frameId, { minPx = 16, maxPx = 44 } = {}) {
+  // wood mouldings render synchronously; the golds build an atlas per aspect
+  if (frameId && frameId.startsWith('wood-')) {
+    const atlas = woodAtlas(frameId);
+    if (!atlas) { img.style.border = ''; img.style.borderImage = ''; return; }
+    const paint = () => {
+      const w = img.getBoundingClientRect().width || img.naturalWidth || 600;
+      const px = Math.round(Math.min(maxPx, Math.max(minPx, w * 0.045)));
+      img.style.border = `${px}px solid transparent`;
+      img.style.borderImage = `url(${atlas.url}) ${atlas.band} stretch`;
+      img.style.borderRadius = '0';
+    };
+    if (img.complete && img.naturalWidth) paint();
+    else img.addEventListener('load', paint, { once: true });
+    return;
+  }
   const cfg = ORNATE_BY_ID[frameId];
   if (!cfg) { img.style.border = ''; img.style.borderImage = ''; return; }
   const apply = (atlas) => {
@@ -4726,13 +4744,17 @@ async function openRoomEditor(opts = {}) {
       const w = works.find((x) => x.id === f.id);
       return `<div class="rw-featrow" data-k="${k}">
         <div class="rw-fr-head"><b>${k + 1}</b><span>${esc(w?.title || 'untitled')}</span>
-          <i class="rw-fr-name">${esc(ORNATE_BY_ID[f.frame]?.name || 'no frame')}</i></div>
+          <i class="rw-fr-name">${esc(frameName(f.frame))}</i>
+          ${sel.featuredList.length > 1 ? `<button type="button" class="ghost-btn rw-fr-all"
+            title="every featured piece gets this frame">apply to all</button>` : ''}</div>
         <div class="rw-fr-body">
           <img class="rw-fr-prev" src="${esc(w?.media?.[0] ?? '')}" alt="">
           <div class="rw-swatches">
             <button type="button" class="rw-sw rw-sw-none${f.frame ? '' : ' on'}"
               data-frame="" title="no frame">none</button>
             ${ORNATE_FRAMES.map((fr) => `<button type="button" class="rw-sw${f.frame === fr.id ? ' on' : ''}"
+              data-frame="${esc(fr.id)}" title="${esc(fr.name)}"><img alt=""></button>`).join('')}
+            ${WOOD_POOL.map((fr) => `<button type="button" class="rw-sw rw-sw-wood${f.frame === fr.id ? ' on' : ''}"
               data-frame="${esc(fr.id)}" title="${esc(fr.name)}"><img alt=""></button>`).join('')}
           </div>
         </div>
@@ -4749,15 +4771,33 @@ async function openRoomEditor(opts = {}) {
         const id = sw.dataset.frame;
         const thumbImg = sw.querySelector('img');
         if (id && thumbImg) {
-          frameThumb(id, ORNATE_BY_ID[id].defaultTone, 84, 64)
-            .then((url) => { if (url) thumbImg.src = url; });
+          if (id.startsWith('wood-')) {
+            // the atlas is a hollow 720px ring; shown raw at swatch size the
+            // transparent middle swallows it. Scale the whole ring down.
+            const a = woodAtlas(id);
+            if (a) {
+              const c = document.createElement('canvas');
+              c.width = 84; c.height = 64;
+              c.getContext('2d').drawImage(a.canvas, 0, 0, a.w, a.h, 0, 0, 84, 64);
+              thumbImg.src = c.toDataURL('image/png');
+            }
+          } else {
+            frameThumb(id, ORNATE_BY_ID[id].defaultTone, 84, 64)
+              .then((url) => { if (url) thumbImg.src = url; });
+          }
         }
         sw.addEventListener('click', () => {
           sel.featuredList[k].frame = id;
           row.querySelectorAll('.rw-sw').forEach((o) => o.classList.toggle('on', o === sw));
-          row.querySelector('.rw-fr-name').textContent = ORNATE_BY_ID[id]?.name || 'no frame';
+          row.querySelector('.rw-fr-name').textContent = frameName(id);
           wear();
         });
+      });
+      // one choice, every wall: copy this row's frame to all featured pieces
+      row.querySelector('.rw-fr-all')?.addEventListener('click', () => {
+        const f = sel.featuredList[k].frame;
+        sel.featuredList.forEach((x) => { x.frame = f; });
+        paintFeatured();
       });
     });
   };

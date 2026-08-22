@@ -428,6 +428,26 @@ const WOOD_PROFILES = {
     [[0, '#0f0a07'], [0.06, '#33231a'], [0.28, '#261812'], [0.55, '#2c1d15'], [0.82, '#20130d'], [0.94, '#170d08'], [1, '#0a0504']] },
   'wood-mahogany': { name: 'mahogany', streak: 0.6, noise: 0.035, profile:
     [[0, '#200b07'], [0.07, '#6b2f1c'], [0.22, '#4a2015'], [0.48, '#5a2a1a'], [0.72, '#38180e'], [0.9, '#2c130b'], [1, '#1a0a06']] },
+  // nine more, so the room editor offers as many woods as ornate golds —
+  // same recipe: a profile ramp across the band, streak for grain, noise for tooth
+  'wood-cherry': { name: 'cherry', streak: 0.55, noise: 0.035, profile:
+    [[0, '#2a0f08'], [0.08, '#8a3d22'], [0.24, '#6e2f1a'], [0.5, '#96482a'], [0.74, '#5c2614'], [0.92, '#3a170c'], [1, '#220d06']] },
+  'wood-teak': { name: 'teak', streak: 0.75, noise: 0.045, profile:
+    [[0, '#241507'], [0.09, '#7a5522'], [0.3, '#5c3f18'], [0.55, '#8a6228'], [0.78, '#4c3414'], [0.93, '#33220c'], [1, '#1c1206']] },
+  'wood-honey': { name: 'honey oak', streak: 0.85, noise: 0.05, profile:
+    [[0, '#3a250c'], [0.08, '#a87a34'], [0.28, '#8a6228'], [0.55, '#b8863c'], [0.78, '#7a5522'], [0.92, '#553a15'], [1, '#2c1c09']] },
+  'wood-birch': { name: 'birch', streak: 0.95, noise: 0.055, profile:
+    [[0, '#4a3a22'], [0.08, '#c8ae7e'], [0.3, '#ab9066'], [0.55, '#d2ba8c'], [0.78, '#9a805a'], [0.93, '#6e5a3c'], [1, '#3c2f1c']] },
+  'wood-driftwood': { name: 'driftwood', streak: 0.9, noise: 0.06, profile:
+    [[0, '#2c2a26'], [0.08, '#8c867c'], [0.3, '#6e685e'], [0.55, '#9a948a'], [0.78, '#5c564c'], [0.93, '#44403a'], [1, '#26241f']] },
+  'wood-ebony': { name: 'ebony', streak: 0.4, noise: 0.025, profile:
+    [[0, '#050403'], [0.08, '#1e1a16'], [0.3, '#14110e'], [0.55, '#191512'], [0.8, '#0e0b09'], [1, '#040302']] },
+  'wood-rosewood': { name: 'rosewood', streak: 0.6, noise: 0.04, profile:
+    [[0, '#1c0a0c'], [0.08, '#5c2430'], [0.26, '#42181f'], [0.52, '#6a2c36'], [0.76, '#38121a'], [0.92, '#280c10'], [1, '#160608']] },
+  'wood-ash': { name: 'ash', streak: 0.9, noise: 0.05, profile:
+    [[0, '#3a342a'], [0.08, '#b0a488'], [0.3, '#948870'], [0.55, '#beb296'], [0.78, '#807460'], [0.93, '#585040'], [1, '#302a20']] },
+  'wood-pine': { name: 'pine', streak: 0.8, noise: 0.055, profile:
+    [[0, '#3c2c12'], [0.08, '#b89250'], [0.28, '#96763c'], [0.55, '#c6a05c'], [0.78, '#846632'], [0.92, '#5a441e'], [1, '#30240f']] },
 };
 export const WOOD_POOL = Object.entries(WOOD_PROFILES).map(([id, p]) => ({ id, name: p.name }));
 

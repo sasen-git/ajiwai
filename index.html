@@ -335,7 +335,12 @@
 
 <script type="module">
 const Q = new URLSearchParams(location.search);
-const SPEED = +Q.get('speed') || 1;
+let SPEED = +Q.get('speed') || 1;
+// The mobile arrival rush: the first demo fast-forwards to its finished state
+// so the phone's first paint is a matched room, not white space. Cleared the
+// moment the sequence reaches 'matched' (or 'restored' for analysis-only
+// rooms), so the hold and the collapse run at human speed.
+let arrivalRush = false;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ms = v => v / SPEED;
 const easeIO = p => p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;
@@ -379,7 +384,16 @@ function rawFade(el, from, to, dur) {          // not cancellable: used by teard
     })(t0);
   });
 }
-const setPhase = p => { window.__phase = p; };
+const setPhase = p => {
+  window.__phase = p;
+  // The arrival rush ends where the story completes. 'carousel' must NOT be
+  // a catch here: boot() sets it right after starting the rush, and using it
+  // cancelled the fast-forward on the very first frame — the 6s floor in
+  // boot() is the failure catch instead.
+  if (arrivalRush && (p === 'matched' || p === 'restored')) {
+    arrivalRush = false; SPEED = +Q.get('speed') || 1;
+  }
+};
 setPhase('loading');
 
 const DATA = await (await fetch('hero/hero-data.json?v=' + Date.now())).json();
@@ -600,8 +614,26 @@ async function centerTile(id) {
   DATA.decoys.forEach(n => { new Image().src = A(n); });
   if (Q.get('demo')) {
     jumpTo(Q.get('demo'));
+  } else if (matchMedia('(max-width: 820px)').matches
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // A phone arrives on the finished thing. The hero's empty vertical space
+    // reads as a blank page on a small screen, so the first demo fast-forwards
+    // through its whole sequence to the matched state (SPEED × 14 — every real
+    // paint path runs, just quickly), then the phase hook above restores human
+    // speed for the hold and the collapse, and the belt continues as normal.
+    // Reduced-motion visitors keep the quiet carousel: a fast-forward is the
+    // opposite of what they asked for.
+    arrivalRush = true;
+    SPEED = 14;
+    carSpeed = 0;             // the belt must not race at 14x while fonts load
+    setTimeout(() => {        // failure floor: never leave the page running hot
+      if (arrivalRush) { arrivalRush = false; SPEED = +Q.get('speed') || 1; }
+    }, 6000);
+    // the first room that carries a real match — an analysis-only filler
+    // would end the story at the measuring tape, without the reveal
+    requestDemo((demoRooms.find((r) => r.rects) ?? demoRooms[0]).id);
   } else {
-    // let the carousel breathe first: opening demo tile ~3s from center
+    // desktop: let the carousel breathe first, opening demo tile ~3s from center
     const first = nearestTile(demoRooms[0].id);
     if (first) {
       const r = first.getBoundingClientRect();
