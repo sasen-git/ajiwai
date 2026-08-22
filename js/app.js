@@ -3624,8 +3624,17 @@ function openArtPop(it) {
     .filter((o) => o.id !== it.id && (o.styles.some((s) => it.styles.includes(s))
       || (o.tags ?? []).some((t) => mine.has(t.toLowerCase()))))
     .slice(0, 4);
+  // Every photo the artist attached, not just the cover, so the main image
+  // pages through them. Met pieces and photographs have exactly one.
+  const shots = (a?.photos?.length
+    ? a.photos.map((ph) => ({ thumb: ph.thumbUrl || ph.url, full: ph.url, role: ph.role || '' }))
+    : [{ thumb: it.image, full: it.image, role: '' }]).filter((sh) => sh.full);
   $('art-pop-body').innerHTML = `
-    <div class="art-main"><img src="${esc(it.image)}" alt="${esc(it.title)}"></div>
+    <div class="art-main">
+      <img class="art-zoom" src="${esc(it.image)}" alt="${esc(it.title)}"
+        title="${shots.length > 1 ? 'view all photos' : 'view full size'}">
+      ${shots.length > 1 ? `<span class="art-count">${shots.length} photos</span>` : ''}
+    </div>
     <div class="art-info">
       <h2>${esc(it.title)}</h2>
       <p class="art-artist">${a
@@ -3655,6 +3664,8 @@ function openArtPop(it) {
     </div>`;
   $('art-pop').hidden = false;
   document.body.classList.add('modal-open');
+  $('art-pop-body').querySelector('.art-zoom')?.addEventListener('click',
+    () => openPhotoView(shots, 0));
   $('art-save').addEventListener('click', async () => {
     await toggleLike(it.id, null);
     $('art-save').textContent = likedSet.has(it.id) ? '♥ saved' : '♡ save';

@@ -3303,3 +3303,12 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   padding: 0.2rem 0.4rem; border: 1px solid var(--line); border-radius: 6px;
   background: var(--card); color: var(--ink); max-width: 11rem;
 }
+
+/* ---- the artwork panel's main image pages through every photo ------------- */
+.art-main { position: relative; }
+.art-main img.art-zoom { cursor: zoom-in; }
+.art-count {
+  position: absolute; right: 10px; bottom: 10px;
+  font-size: 0.72rem; color: #f2f2f2; background: rgba(12, 12, 12, 0.62);
+  border-radius: 999px; padding: 0.15rem 0.6rem; pointer-events: none;
+}
