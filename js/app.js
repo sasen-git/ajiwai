@@ -4141,11 +4141,11 @@ async function openArtistView(artistId) {
     p.commissions ? 'commissions open' : '',
     (p.types ?? []).slice(0, 3).join(', '),
   ].filter(Boolean).map(esc).join(' · ')}</p>
-        ${studio.listening && !playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
-    ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening)}</a>`
-    : esc(studio.listening)}</p>` : ''}
-        ${playerSrc ? `<iframe class="av-player" src="${esc(playerSrc)}" loading="lazy"
-          allow="encrypted-media" title="in the studio"></iframe>` : ''}
+        ${studio.listening || playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
+    ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening || 'in the studio')}</a>`
+    : esc(studio.listening || 'in the studio')}${playerSrc
+    ? ' <button type="button" id="av-play" title="play it here">\u25b8 play</button>' : ''}</p>
+        <div id="av-player-slot"></div>` : ''}
         ${isDemo ? '<p class="av-demo">a demonstration room \u00b7 museum classics, not for sale \u00b7 dress it yourself from the studio</p>'
     : '<button type="button" class="btn small" id="av-follow">follow</button>'}
         <button type="button" class="share-btn" id="av-share" title="Copy a link to this page">
@@ -4210,6 +4210,17 @@ async function openArtistView(artistId) {
     $('av-entrance')?.addEventListener('click', () => (isDemo
       ? openDemoWork(vgById[entrance.id]) : openArtPop(listingItem(entrance))));
   }
+  $('av-play')?.addEventListener('click', () => {
+    const slot = $('av-player-slot');
+    if (!slot || slot.firstChild) return;
+    const f = document.createElement('iframe');
+    f.className = 'av-player';
+    f.src = playerSrc;
+    f.title = 'in the studio';
+    f.setAttribute('allow', 'encrypted-media');
+    slot.appendChild(f);
+    $('av-play').remove();
+  });
   $('av-report')?.addEventListener('click', () => openReportPop(artistId, card.name));
   // A room has an address: ?tab=artist&artist=<id> survives refresh and can be
   // shared like a gallery hands out its own. switchTab writes the tab param;

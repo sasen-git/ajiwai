@@ -3111,6 +3111,14 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   #artist-view.room-arrive { animation: none; background-image: none; }
 }
 
+/* the play glyph: part of the listening line until asked for more */
+#av-play {
+  background: none; border: 0; padding: 0 0 0 0.35rem; cursor: pointer;
+  font: inherit; font-size: 0.8rem; font-style: normal;
+  color: var(--wall-muted, var(--muted));
+}
+#av-play:hover { color: var(--wall-ink, var(--ink)); }
+
 /* the embedded player: spotify's compact card, sitting quietly under the bio */
 .av-player {
   display: block; width: min(100%, 24rem); height: 80px;
