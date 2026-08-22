@@ -27,7 +27,7 @@ export async function onRequestPost(context) {
     catch { continue; }
     if (session.payment_status !== 'paid') continue;
     const r = await confirmOrderPayment(context.env, db, order,
-      { paymentIntent: session.payment_intent, sessionId: session.id, ctx: context });
+      { paymentIntent: session.payment_intent, sessionId: session.id, session, ctx: context });
     if (r.result === 'confirmed') reconciled++;
     else if (r.result === 'double_sale_refunded') refunded++;
   }

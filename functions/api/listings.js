@@ -148,7 +148,10 @@ export async function onRequestPost(context) {
           : Number(f.widthCm) < Number(f.heightCm) ? 'portrait' : 'square',
         ['unframed', 'framed', 'framing_optional'].includes(f.framed) ? f.framed : 'unframed',
         Math.max(0, Math.round(Number(f.price) * 100)) || null,
-        Math.max(1, Math.min(500, Number(f.quantity) || 1)),
+        // One-of-ones only for launch: checkout and the sold-claim treat every
+        // artwork as unique, so a quantity above 1 would silently under-sell an
+        // edition (first sale marks it sold). Clamp until editions are real.
+        1,
         clip(f.shipFrom, 120), clip(f.shipNote, 300), clip(f.leadTime, 60),
         aiNow ? 1 : 0, AI_CONFIRM_VERSION, aiNow ? 1 : 0, now,
         now, id)

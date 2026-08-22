@@ -52,13 +52,19 @@ export async function onRequestPost(context) {
   try { event = JSON.parse(payload); } catch { return json({ error: 'bad payload' }, 400); }
   const db = context.env.DB;
 
-  // idempotency: first delivery wins, replays are acknowledged and ignored
+  // idempotency: first delivery wins, replays are acknowledged and ignored.
+  // Only a genuine duplicate gets the 200 — any other insert failure (a
+  // transient D1 error, say) must 500 so Stripe retries; acknowledging it
+  // would silently drop the event and strand the order it was confirming.
   try {
     await db.prepare(
       'INSERT INTO webhook_events (provider_event_id, provider, kind, received_at) VALUES (?,?,?,?)')
       .bind(event.id, 'stripe', event.type, Date.now()).run();
-  } catch {
-    return json({ ok: true, duplicate: true });
+  } catch (e) {
+    if (/UNIQUE constraint/i.test(String(e?.message))) {
+      return json({ ok: true, duplicate: true });
+    }
+    return json({ error: 'transient — retry' }, 500);
   }
 
   const obj = event.data?.object || {};
@@ -69,9 +75,10 @@ export async function onRequestPost(context) {
     const order = orderId
       ? await db.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first() : null;
     if (order) {
-      // atomically confirm (or refund a double-sale) — same logic as reconcile
+      // atomically confirm (or refund a double-sale) — same logic as reconcile.
+      // The full session rides along so the buyer's shipping address is stored.
       await confirmOrderPayment(context.env, db, order,
-        { paymentIntent: obj.payment_intent, sessionId: obj.id, ctx: context });
+        { paymentIntent: obj.payment_intent, sessionId: obj.id, session: obj, ctx: context });
     }
   } else if (event.type === 'checkout.session.expired') {
     const orderId = obj.metadata?.order_id || obj.client_reference_id;

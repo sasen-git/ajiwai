@@ -4,9 +4,13 @@ import { currentUser, json } from '../lib/session.js';
 // orders that progressed past an abandoned checkout are shown.
 const parse = (s, f) => { try { return JSON.parse(s || ''); } catch { return f; } };
 
-function shape(o) {
+function shape(o, { forArtist = false } = {}) {
   const snap = parse(o.artwork_snapshot, {});
+  // Where to send it — the address Checkout collected. Artist-only: the buyer
+  // already knows where they live, and their address is nobody else's business.
+  const shipTo = forArtist ? parse(o.shipping, null) : null;
   return {
+    ...(shipTo && (shipTo.address || shipTo.name) ? { shipTo } : {}),
     id: o.id,
     artworkId: o.artwork_id,
     title: snap.title || 'Untitled',
@@ -64,7 +68,10 @@ export async function onRequestGet(context) {
        ORDER BY o.created_at DESC`).bind(user.id).all();
     sales = r.results;
   }
-  return json({ purchases: purchases.map(shape), sales: sales.map(shape) });
+  return json({
+    purchases: purchases.map((o) => shape(o)),
+    sales: sales.map((o) => shape(o, { forArtist: true })),
+  });
 }
 
 // Artist fulfillment: advance a paid order through preparing → shipped → delivered.
@@ -101,6 +108,12 @@ export async function onRequestPost(context) {
     if (order.buyer_id !== user.id) return json({ error: 'not your order' }, 403);
     if (order.payment_status !== 'paid') return json({ error: 'order not paid' }, 400);
     if (BLOCKED.includes(order.order_status)) return json({ error: 'order not active' }, 400);
+    // Only once fulfillment has started. Confirming a raw 'paid' order would
+    // wedge the artist's prepare/ship transitions (their `from` lists no longer
+    // match) and start the release clock on a piece nobody has touched.
+    if (!['preparing', 'shipped', 'delivered'].includes(order.order_status)) {
+      return json({ error: 'not_yet', message: 'the artist hasn’t started preparing this order yet' }, 400);
+    }
     const windowDays = Number(context.env.RETURN_WINDOW_DAYS) || 7;
     const releaseAt = now + windowDays * DAY;
     // never push release later than a fallback that shipping already set

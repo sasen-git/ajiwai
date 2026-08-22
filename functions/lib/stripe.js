@@ -119,6 +119,14 @@ export async function createCheckoutSession(env, {
         quantity: 1,
       }],
       payment_intent_data: { transfer_group: orderId },
+      // The artist has to ship somewhere: collect the buyer's address here.
+      // US + CA for launch — widening later is just adding country codes.
+      shipping_address_collection: { allowed_countries: ['US', 'CA'] },
+      // Die with the reservation instead of outliving it by a day. 30 minutes is
+      // Stripe's minimum; the reservation lasts 15 — a buyer who pays on a stale
+      // session in the 15-minute gap still lands in the double-sale refund path,
+      // but this closes the other 23.5 hours of that window.
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
       client_reference_id: orderId,
       metadata: { order_id: orderId },
       success_url: successUrl,

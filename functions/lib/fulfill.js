@@ -9,9 +9,20 @@ import { notifySale, background } from './notify.js';
 // the refund is a plain buyer refund with no transfer to reverse.
 // Idempotent: replaying an already-paid order is a no-op. Shared by the webhook
 // and the success-return reconcile so both behave identically.
-export async function confirmOrderPayment(env, db, order, { paymentIntent, sessionId, ctx } = {}) {
+export async function confirmOrderPayment(env, db, order, { paymentIntent, sessionId, session, ctx } = {}) {
   if (order.payment_status === 'paid') return { result: 'already_paid' };
   const now = Date.now();
+
+  // The address Checkout collected — the artist needs somewhere to ship. Newer
+  // Stripe API versions move it under collected_information; read both. The
+  // buyer's email rides along so the artist can reach them about the shipment.
+  const ship = session?.collected_information?.shipping_details
+    ?? session?.shipping_details ?? null;
+  const shipping = (ship || session?.customer_details) ? JSON.stringify({
+    name: ship?.name || session?.customer_details?.name || '',
+    address: ship?.address || null,
+    email: session?.customer_details?.email || '',
+  }) : null;
 
   // atomic claim — only one order wins the artwork
   const claim = await db.prepare(
@@ -21,9 +32,10 @@ export async function confirmOrderPayment(env, db, order, { paymentIntent, sessi
   if (claim.meta?.changes) {
     await db.prepare(
       `UPDATE orders SET payment_status = 'paid', order_status = 'paid',
-         payout_status = 'held', payment_intent_id = ?, updated_at = ?
+         payout_status = 'held', payment_intent_id = ?,
+         shipping = COALESCE(?, shipping), updated_at = ?
        WHERE id = ? AND payment_status != 'paid'`)
-      .bind(paymentIntent || null, now, order.id).run();
+      .bind(paymentIntent || null, shipping, now, order.id).run();
     await db.prepare(
       `UPDATE checkout_reservations SET status = 'converted'
        WHERE artwork_id = ? AND user_id = ? AND status = 'active'`)
