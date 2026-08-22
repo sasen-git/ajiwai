@@ -4027,6 +4027,14 @@ async function openArtistView(artistId) {
   const hang = ROOM_HANGS.some(([k]) => k === studio.hang) ? studio.hang : 'gallery';
   const entrance = works.find((w) => w.id === studio.featured) ?? null;
   const gridWorks = works.map((w, i) => ({ w, i })).filter(({ w }) => w !== entrance);
+  // Signed out, a room shows the work but not the price: title, medium, and how
+  // the piece is received (likes, notes). Membership is the way to the rest.
+  const workMeta = (w) => (account
+    ? artPrice({ priceCents: w.priceCents })
+    : [w.medium,
+      w.likeCount ? `\u2661 ${w.likeCount}` : '',
+      w.commentCount ? `${w.commentCount} note${w.commentCount === 1 ? '' : 's'}` : '',
+    ].filter(Boolean).join(' \u00b7 '));
   const av = $('artist-view');
   av.dataset.wall = wall;
   av.classList.remove('room-arrive');
@@ -4059,7 +4067,7 @@ async function openArtistView(artistId) {
     <figure class="av-entrance" id="av-entrance">
       <img src="${esc(entrance.media[0] ?? '')}" alt="${esc(entrance.title)}">
       <figcaption><strong>${esc(entrance.title)}</strong>
-        <span>${artPrice({ priceCents: entrance.priceCents })}</span>
+        <span>${esc(workMeta(entrance))}</span>
         ${studio.note ? `<em class="av-walltext">${esc(studio.note)}</em>` : ''}
       </figcaption>
     </figure>` : ''}
@@ -4079,7 +4087,7 @@ async function openArtistView(artistId) {
             ${artImgTag(w.media[0] ?? '', w.title, w, i)}
             ${w.status === 'sold' ? '<span class="orig-badge sold">sold</span>' : '<span class="orig-badge">original</span>'}
             <figcaption><strong>${esc(w.title)}</strong>
-              <span>${artPrice({ priceCents: w.priceCents })}</span></figcaption>
+              <span>${esc(workMeta(w))}</span></figcaption>
           </figure>`).join('')}</div>`
     : ''}
       ${metWorks.length ? `<div class="pf-likes-grid">${metWorks.map((e, i) => `
@@ -4108,6 +4116,13 @@ async function openArtistView(artistId) {
     fig.addEventListener('click', () => openArtPop(metItem(metWorks[Number(fig.dataset.m)]))));
   if (entrance) $('av-entrance')?.addEventListener('click', () => openArtPop(listingItem(entrance)));
   $('av-report')?.addEventListener('click', () => openReportPop(artistId, card.name));
+  // A room has an address: ?tab=artist&artist=<id> survives refresh and can be
+  // shared like a gallery hands out its own. switchTab writes the tab param;
+  // the artist param is ours to keep alongside it.
+  const share = new URL(location.href);
+  share.searchParams.set('tab', 'artist');
+  share.searchParams.set('artist', artistId);
+  history.replaceState({}, '', share);
   // The wall bleeds in top to bottom as you arrive — the artist's default, and
   // theirs to turn off. Gesso needs no drama and reduced-motion asks for none.
   if (studio.reveal !== false && wall !== 'gesso'
@@ -9321,6 +9336,7 @@ function switchTab(name) {
   const url = new URL(location.href);
   if (url.searchParams.get('tab') !== name) {
     url.searchParams.set('tab', name);
+    if (name !== 'artist') url.searchParams.delete('artist');
     history.replaceState({}, '', url);
   }
 }
@@ -9330,7 +9346,9 @@ function init() {
     t.addEventListener('click', () => switchTab(t.dataset.tab)));
   $('site-logo')?.addEventListener('click', () => { window.location.href = '/'; }); // logo → landing
   const boot = new URLSearchParams(location.search);
-  if (boot.get('tab')) switchTab(boot.get('tab'));
+  if (boot.get('tab') === 'artist' && boot.get('artist')) {
+    openArtistView(boot.get('artist'));   // a shared room link walks straight in
+  } else if (boot.get('tab')) switchTab(boot.get('tab'));
   // Mobile used to bail out of init() entirely, which left the auth UI unwired
   // and the catalogue unloaded — the whole app was dead behind the blanket
   // gate. The wiring below is harmless on a phone (it binds elements that
