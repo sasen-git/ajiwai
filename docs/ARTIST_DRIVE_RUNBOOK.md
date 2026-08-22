@@ -96,9 +96,14 @@ Claude session is working in this directory.**
 ```bash
 git worktree add --detach /tmp/clean-head HEAD
 cd /tmp/clean-head && node scripts/stage.mjs
-cd /home/sasenefrem/Art_Deco
-./node_modules/.bin/wrangler pages deploy /tmp/clean-head/dist \
+# STAY IN THE WORKTREE for the deploy. Wrangler bundles functions/ relative to
+# its cwd, so running it from the shared repo ships the shared tree's Worker
+# code even when dist/ came from the clean checkout — the original disease
+# surviving inside the cure. Every deploy made before this line was added had
+# that flaw; the binary is still the repo's pinned one, by absolute path.
+/home/sasenefrem/Art_Deco/node_modules/.bin/wrangler pages deploy dist \
   --project-name ajiwai --branch main
+cd /home/sasenefrem/Art_Deco
 git worktree remove /tmp/clean-head --force
 ```
 
