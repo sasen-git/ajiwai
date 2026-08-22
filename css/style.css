@@ -3161,3 +3161,20 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .rw-menu button:hover { background: var(--bg); }
 .rw-menu b { font-size: 0.84rem; font-weight: 500; }
 .rw-menu span { font-size: 0.72rem; color: var(--muted); }
+
+
+/* ------------------------------------------------ share-this-page icon ----
+   Quiet by design: an icon and a whispered label, inking on hover, flipping
+   to "link copied" for a moment after a tap. */
+.share-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  background: none; border: 0; padding: 0.15rem 0;
+  font: inherit; font-size: 0.8rem; font-style: italic;
+  color: var(--muted); cursor: pointer;
+  transition: color 0.15s;
+}
+.share-btn svg { width: 14px; height: 14px; }
+.share-btn:hover { color: var(--ink); }
+.share-btn.copied { color: var(--go-green, #1fa063); font-style: normal; }
+#pf-id .share-btn { margin-left: 0.8rem; }
+#sf-share { margin-top: 0.45rem; }

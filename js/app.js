@@ -3999,6 +3999,38 @@ function seeInRoom(it) {
 
 // --- public artist page -----------------------------------------------------------
 
+// One tap copies the room's shareable address. The link has existed since
+// rooms got URLs, but nothing surfaced it — an artist should not need to
+// understand query params to share their own page. Quiet icon, transient
+// "copied" confirmation, and a prompt() fallback for browsers that refuse the
+// clipboard API (it degrades to showing the URL to copy by hand).
+const SHARE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/>'
+  + '<path d="M8.4 10.8 15.1 6.9M8.4 13.2l6.7 3.9"/></svg>';
+
+function roomShareUrl(artistId) {
+  return `${location.origin}/app?tab=artist&artist=${encodeURIComponent(artistId)}`;
+}
+
+async function copyRoomLink(artistId, btn) {
+  const url = roomShareUrl(artistId);
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; }
+  catch { /* clipboard refused: fall through */ }
+  if (!ok) {
+    try { window.prompt('Copy your page link:', url); ok = true; }
+    catch { /* nothing left to try */ }
+  }
+  if (ok && btn) {
+    btn.classList.add('copied');
+    const label = btn.querySelector('.share-label');
+    const prev = label ? label.textContent : '';
+    if (label) label.textContent = 'link copied';
+    setTimeout(() => { btn.classList.remove('copied'); if (label) label.textContent = prev; }, 1600);
+  }
+}
+
 async function openArtistView(artistId) {
   let card = null;
   let sections = {};
@@ -4061,6 +4093,8 @@ async function openArtistView(artistId) {
         ${playerSrc ? `<iframe class="av-player" src="${esc(playerSrc)}" loading="lazy"
           allow="encrypted-media" title="in the studio"></iframe>` : ''}
         <button type="button" class="btn small" id="av-follow">follow</button>
+        <button type="button" class="share-btn" id="av-share" title="Copy a link to this page">
+          ${SHARE_SVG}<span class="share-label">share</span></button>
       </div>
     </div>
     ${entrance ? `
@@ -4110,6 +4144,7 @@ async function openArtistView(artistId) {
     e.target.textContent = following ? 'following ✓' : 'follow';
     e.target.classList.toggle('solid', following);
   });
+  $('av-share')?.addEventListener('click', () => copyRoomLink(artistId, $('av-share')));
   document.querySelectorAll('#artist-view .gallery-item:not(.met-work)').forEach((fig) =>
     fig.addEventListener('click', () => openArtPop(listingItem(works[Number(fig.dataset.i)]))));
   document.querySelectorAll('#artist-view .met-work').forEach((fig) =>
@@ -4624,7 +4659,10 @@ async function renderStudio() {
         <button type="button" class="sf-count" data-list="following"><b>–</b> following</button>
       </p>
       <div class="sf-edits" id="sf-edits"></div>
+      ${account.demo ? '' : `<button type="button" class="share-btn" id="sf-share"
+        title="Copy a link to your page">${SHARE_SVG}<span class="share-label">share your page</span></button>`}
     </div>`;
+  $('sf-share')?.addEventListener('click', () => copyRoomLink(account.id, $('sf-share')));
   if (!account.demo) {
     $('sf-edits').replaceChildren(...editButtons(account));
     // the room editor gets a visible button of its own, not a ghost in the row
