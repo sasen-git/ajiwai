@@ -31,6 +31,14 @@ Check both the directory **and** the remote before taking the next number:
     ls db/migrations/
     npx wrangler d1 execute ajiwai --remote --command "PRAGMA table_info(artworks);"
 
-v17 and v18 were each silently claimed by two people on the same day, and one
-migration was overwritten by another with the same filename. The directory alone
-is not proof, because an unpushed file looks identical to a free number.
+v17, v18 and v21 were each silently claimed by two people, and migrations were
+overwritten by others with the same filename. The directory alone is not proof,
+because an unpushed file looks identical to a free number. Also check the
+file's history before claiming:
+
+    git log --oneline -- db/migrations/schema_v21.sql
+
+Repairing an overwrite that has already been COMMITTED: restore from the last
+pre-collision commit, never from HEAD — HEAD is the overwrite.
+
+    git restore --source=<pre-collision sha> db/migrations/schema_vNN.sql
