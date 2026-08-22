@@ -4079,14 +4079,14 @@ async function copyRoomLink(artistId, btn) {
 // (border-image from the atlas the canvas renderer builds). The border width
 // scales with the rendered piece and the atlas arrives async, so both sides
 // are wired: cached atlas applies now, a fresh build applies on ready.
-function ornateBorder(img, frameId) {
+function ornateBorder(img, frameId, { minPx = 16, maxPx = 44 } = {}) {
   const cfg = ORNATE_BY_ID[frameId];
-  if (!cfg) return;   // unknown id (old data, bad save): the piece hangs bare
+  if (!cfg) { img.style.border = ''; img.style.borderImage = ''; return; }
   const apply = (atlas) => {
     if (!atlas) return;
     atlas.url ??= atlas.canvas.toDataURL('image/png');
     const w = img.getBoundingClientRect().width || img.naturalWidth || 600;
-    const px = Math.round(Math.min(44, Math.max(16, w * 0.055)));
+    const px = Math.round(Math.min(maxPx, Math.max(minPx, w * 0.055)));
     img.style.border = `${px}px solid transparent`;
     img.style.borderImage = `url(${atlas.url}) ${atlas.band} stretch`;
     img.style.borderRadius = '0';
@@ -4213,8 +4213,7 @@ async function openArtistView(artistId) {
     .filter(Boolean).slice(0, 12)
     .map((e, _i) => `<figure class="gallery-item">${artImgTag(e.meta.image, e.meta.title, e.meta, _i)}</figure>`)
     .join('') || '<p class="pf-empty">nothing public yet</p>'}</div></div>` : ''}
-    <div class="pf-section">
-      <h3>works</h3>
+    <div class="pf-section av-rest">
       ${gridWorks.length
     ? `<div class="av-works hang-${hang}">${gridWorks.map(({ w, i }) => `
           <figure class="gallery-item" data-i="${i}">
@@ -4714,7 +4713,6 @@ async function openRoomEditor(opts = {}) {
     sel.hang = b.dataset.hang;
     $('room-body').querySelectorAll('.rw-hang').forEach((o) => o.classList.toggle('on', o === b));
   }));
-  const FRAME_CHOICES = [['', 'no frame'], ...ORNATE_FRAMES.map((f) => [f.id, f.name || f.id])];
   const paintFeatured = () => {
     sel.featured = sel.featuredList[0]?.id ?? '';   // legacy mirror, always slot one
     $('room-body').querySelectorAll('.rw-work').forEach((o) => {
@@ -4726,15 +4724,42 @@ async function openRoomEditor(opts = {}) {
     if (!rows) return;
     rows.innerHTML = sel.featuredList.map((f, k) => {
       const w = works.find((x) => x.id === f.id);
-      return `<div class="rw-featrow">
-        <b>${k + 1}</b><span>${esc(w?.title || 'untitled')}</span>
-        <select data-k="${k}">${FRAME_CHOICES.map(([v, label]) =>
-    `<option value="${esc(v)}"${f.frame === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
+      return `<div class="rw-featrow" data-k="${k}">
+        <div class="rw-fr-head"><b>${k + 1}</b><span>${esc(w?.title || 'untitled')}</span>
+          <i class="rw-fr-name">${esc(ORNATE_BY_ID[f.frame]?.name || 'no frame')}</i></div>
+        <div class="rw-fr-body">
+          <img class="rw-fr-prev" src="${esc(w?.media?.[0] ?? '')}" alt="">
+          <div class="rw-swatches">
+            <button type="button" class="rw-sw rw-sw-none${f.frame ? '' : ' on'}"
+              data-frame="" title="no frame">none</button>
+            ${ORNATE_FRAMES.map((fr) => `<button type="button" class="rw-sw${f.frame === fr.id ? ' on' : ''}"
+              data-frame="${esc(fr.id)}" title="${esc(fr.name)}"><img alt=""></button>`).join('')}
+          </div>
+        </div>
       </div>`;
     }).join('');
-    rows.querySelectorAll('select').forEach((se) => se.addEventListener('change', () => {
-      sel.featuredList[Number(se.dataset.k)].frame = se.value;
-    }));
+    // the swatches are the frames themselves, scaled down, and the piece's own
+    // thumbnail wears whichever one is chosen — you see the result, not a name
+    rows.querySelectorAll('.rw-featrow').forEach((row) => {
+      const k = Number(row.dataset.k);
+      const prev = row.querySelector('.rw-fr-prev');
+      const wear = () => ornateBorder(prev, sel.featuredList[k].frame, { minPx: 7, maxPx: 12 });
+      wear();
+      row.querySelectorAll('.rw-sw').forEach((sw) => {
+        const id = sw.dataset.frame;
+        const thumbImg = sw.querySelector('img');
+        if (id && thumbImg) {
+          frameThumb(id, ORNATE_BY_ID[id].defaultTone, 84, 64)
+            .then((url) => { if (url) thumbImg.src = url; });
+        }
+        sw.addEventListener('click', () => {
+          sel.featuredList[k].frame = id;
+          row.querySelectorAll('.rw-sw').forEach((o) => o.classList.toggle('on', o === sw));
+          row.querySelector('.rw-fr-name').textContent = ORNATE_BY_ID[id]?.name || 'no frame';
+          wear();
+        });
+      });
+    });
   };
   $('room-body').querySelectorAll('.rw-work').forEach((b) => b.addEventListener('click', () => {
     // tap to feature (order = the order you tap), tap again to unhang
