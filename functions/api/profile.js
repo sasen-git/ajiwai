@@ -177,6 +177,10 @@ export async function onRequestPost(context) {
     let listeningUrl = clip(raw.listeningUrl, 300);
     if (listeningUrl && !/^https:\/\/|^http:\/\//i.test(listeningUrl)) listeningUrl = '';
 
+    // the banner is a media key from our own uploader, never a foreign URL
+    let banner = clip(raw.banner, 120);
+    if (banner && !/^[a-z]_[A-Za-z0-9-]+$/.test(banner)) banner = '';
+
     const studio = {
       wall: WALLS.includes(raw.wall) ? raw.wall : 'gesso',
       hang: HANGS.includes(raw.hang) ? raw.hang : 'gallery',
@@ -184,6 +188,9 @@ export async function onRequestPost(context) {
       note: clip(raw.note, 200),
       listening: clip(raw.listening, 120),
       listeningUrl,
+      banner,
+      // the arrival reveal is on unless the artist turns it off
+      reveal: raw.reveal !== false,
     };
     await db.prepare('UPDATE users SET studio = ? WHERE id = ?')
       .bind(JSON.stringify(studio), user.id).run();

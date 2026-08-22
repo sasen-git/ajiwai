@@ -2902,10 +2902,15 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 #artist-view .av-works .orig-badge:not(.sold) { display: none; }
 
 /* the three hangs */
-.av-works.hang-gallery { columns: 4 170px; column-gap: 0.9rem; }
-.av-works.hang-gallery .gallery-item { margin-bottom: 0.9rem; }
-.av-works.hang-salon { columns: 6 118px; column-gap: 0.45rem; }
-.av-works.hang-salon .gallery-item { margin-bottom: 0.45rem; border-radius: 4px; }
+.av-works.hang-gallery { columns: 4 170px; column-gap: 1.2rem; }
+.av-works.hang-gallery .gallery-item { margin-bottom: 1.2rem; }
+.av-works.hang-salon { columns: 5 130px; column-gap: 0.8rem; }
+.av-works.hang-salon .gallery-item { margin-bottom: 0.8rem; border-radius: 4px; }
+/* the museum-classics grid inside a room breathes the same way */
+#artist-view .pf-likes-grid { column-gap: 1.2rem; }
+#artist-view .pf-likes-grid .gallery-item { margin-bottom: 1.2rem; }
+/* and the two grids never sit flush against each other */
+#artist-view .av-works { margin-bottom: 1.4rem; }
 .av-works.hang-eyeline { display: flex; flex-direction: column; align-items: center; gap: 3.2rem; }
 .av-works.hang-eyeline .gallery-item { width: min(100%, 540px); margin: 0; }
 .av-works.hang-eyeline figcaption { text-align: center; }
@@ -3061,3 +3066,78 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .mr-note { margin: 0.25rem 0 0; font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
 .mr-meta { margin: 0.3rem 0 0; font-size: 0.78rem; color: var(--muted); }
 .mr-resolve { flex: none; }
+
+/* ---- the room, round two ---------------------------------------------------- */
+/* the studio photograph: a wide quiet strip across the very top of the room */
+.av-banner {
+  display: block; width: 100vw; margin: -0.6rem calc(50% - 50vw) 0;
+  height: clamp(150px, 26vw, 260px); object-fit: cover;
+}
+
+/* the arrival: the wall bleeds in from the top over three seconds. The gradient
+   is three times the section tall and slides down, so the boundary is a soft
+   moving feather, not a wipe. Reduced-motion visitors get the wall instantly. */
+#artist-view.room-arrive {
+  background-image: linear-gradient(180deg, var(--wall) 0%, var(--wall) 55%, var(--bg) 70%, var(--bg) 100%);
+  background-size: 100% 320%;
+  background-repeat: no-repeat;
+  animation: room-bleed 3s ease-out forwards;
+}
+@keyframes room-bleed {
+  from { background-position: 0 100%; }
+  to   { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #artist-view.room-arrive { animation: none; background-image: none; }
+}
+
+/* the embedded player: spotify's compact card, sitting quietly under the bio */
+.av-player {
+  display: block; width: min(100%, 24rem); height: 80px;
+  border: 0; border-radius: 12px; margin: 0.4rem 0 0.6rem;
+}
+
+/* report this seller: present on every seller surface, quiet until needed */
+.av-report { margin: 2.2rem 0 0; text-align: center; }
+.av-report button, .art-report button {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font: inherit; font-size: 0.76rem; font-style: italic; color: var(--wall-muted, var(--muted));
+  text-decoration: underline; text-underline-offset: 0.2em;
+}
+.art-report { margin: 0.1rem 0 0; }
+.art-report button { color: var(--muted); }
+.av-report button:hover, .art-report button:hover { color: var(--wall-ink, var(--ink)); }
+.rp-card { width: min(94vw, 460px); }
+.rp-reason {
+  display: flex; align-items: center; gap: 0.55rem; cursor: pointer;
+  font-size: 0.9rem; padding: 0.4rem 0.2rem;
+}
+#rp-note {
+  width: 100%; font: inherit; font-size: 0.9rem; margin-top: 0.5rem;
+  padding: 0.5rem 0.6rem; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--ink); resize: vertical;
+}
+
+/* the visible customize button on the storefront card */
+#storefront { position: relative; }
+.sf-room { position: absolute; top: 0.85rem; right: 1rem; }
+
+/* editor round two: the reveal toggle, the banner row, the search menu */
+.rw-reveal { display: flex; gap: 0.45rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted); }
+.rw-banner { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+.rw-banner img { width: 132px; height: 44px; object-fit: cover; border-radius: 6px; display: block; }
+.rw-banner-note { display: block; margin-top: 0.3rem; font-size: 0.74rem; color: var(--muted); font-style: normal; }
+.rw-listenwrap { position: relative; }
+.rw-menu {
+  position: absolute; z-index: 3; left: 0; right: 0; top: 100%;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); overflow: hidden;
+}
+.rw-menu button {
+  display: flex; flex-direction: column; gap: 0.06rem; width: 100%;
+  background: none; border: 0; cursor: pointer; font: inherit; text-align: left;
+  padding: 0.4rem 0.6rem;
+}
+.rw-menu button:hover { background: var(--bg); }
+.rw-menu b { font-size: 0.84rem; font-weight: 500; }
+.rw-menu span { font-size: 0.72rem; color: var(--muted); }

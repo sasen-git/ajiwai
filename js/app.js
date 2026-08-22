@@ -8,7 +8,7 @@ import {
   ORNATE_FRAMES, ORNATE_BY_ID, FRAME_TONES, TASTE_ALTERNATIVES,
   WOOD_POOL, woodAtlas, woodMoulding, getAtlas, drawFrameRing, frameThumb,
 } from './ornate-frames.js?v=4';
-import { openUploadStudio } from './upload-studio.js?v=2';
+import { openUploadStudio, loadImage as loadImageFile, variant, putMedia } from './upload-studio.js?v=2';
 import { openBulkUpload } from './bulk-upload.js?v=1';
 import { checkComment, MAX_COMMENT } from './contact-filter.js?v=1';
 import { readTags } from './tags.js?v=1';
@@ -3593,6 +3593,7 @@ function openArtPop(it) {
         ${a && !notForSale ? '<button type="button" class="btn small solid go" id="art-buy">buy</button>' : ''}
       </div>
       <p class="art-notice" id="art-notice"></p>
+      ${a && it.artistId ? '<p class="art-report"><button type="button" id="art-report">report this seller</button></p>' : ''}
       ${similar.length ? `<p class="art-sim-head">similar works</p>
         <div class="art-similar">${similar.map((s, i) =>
     `<img data-i="${i}" src="${esc(s.image)}" alt="${esc(s.title)}">`).join('')}</div>` : ''}
@@ -3626,6 +3627,10 @@ function openArtPop(it) {
     persistMediumSel();
     setExploreTag(btn.dataset.tag);
   }));
+  $('art-report')?.addEventListener('click', () => {
+    closeArtPop();
+    openReportPop(it.artistId, it.artistName);
+  });
   $('art-artist-link')?.addEventListener('click', (e) => {
     e.preventDefault();
     closeArtPop();
@@ -3972,8 +3977,13 @@ async function openArtistView(artistId) {
   const hang = ROOM_HANGS.some(([k]) => k === studio.hang) ? studio.hang : 'gallery';
   const entrance = works.find((w) => w.id === studio.featured) ?? null;
   const gridWorks = works.map((w, i) => ({ w, i })).filter(({ w }) => w !== entrance);
-  $('artist-view').dataset.wall = wall;
-  $('artist-view').innerHTML = `
+  const av = $('artist-view');
+  av.dataset.wall = wall;
+  av.classList.remove('room-arrive');
+  const playerSrc = musicPlayersOff() ? '' : spotifyEmbed(studio.listeningUrl);
+  av.innerHTML = `
+    ${studio.banner ? `<img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy">` : ''}`
+    + `
     <div id="profile-head">
       ${card.avatar ? `<img id="pf-avatar" src="${esc(card.avatar)}" alt="">` : '<div class="ac-blank" style="width:108px;height:108px"></div>'}
       <div id="pf-id">
@@ -3987,9 +3997,11 @@ async function openArtistView(artistId) {
     p.commissions ? 'commissions open' : '',
     (p.types ?? []).slice(0, 3).join(', '),
   ].filter(Boolean).map(esc).join(' · ')}</p>
-        ${studio.listening ? `<p class="av-listening">\u266a ${studio.listeningUrl
+        ${studio.listening && !playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
     ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening)}</a>`
     : esc(studio.listening)}</p>` : ''}
+        ${playerSrc ? `<iframe class="av-player" src="${esc(playerSrc)}" loading="lazy"
+          allow="encrypted-media" title="in the studio"></iframe>` : ''}
         <button type="button" class="btn small" id="av-follow">follow</button>
       </div>
     </div>
@@ -4027,7 +4039,8 @@ async function openArtistView(artistId) {
               <span>${esc(e.meta.date ?? '')}</span></figcaption>
           </figure>`).join('')}</div>` : ''}
       ${!works.length && !metWorks.length ? '<p class="pf-empty">no live works yet</p>' : ''}
-    </div>`;
+    </div>
+    <p class="av-report"><button type="button" id="av-report">report this seller</button></p>`;
   $('av-follow').addEventListener('click', async (e) => {
     if (!account) { openAuthPop(); return; }
     const r = await fetch('/api/follows', {
@@ -4044,6 +4057,14 @@ async function openArtistView(artistId) {
   document.querySelectorAll('#artist-view .met-work').forEach((fig) =>
     fig.addEventListener('click', () => openArtPop(metItem(metWorks[Number(fig.dataset.m)]))));
   if (entrance) $('av-entrance')?.addEventListener('click', () => openArtPop(listingItem(entrance)));
+  $('av-report')?.addEventListener('click', () => openReportPop(artistId, card.name));
+  // The wall bleeds in top to bottom as you arrive — the artist's default, and
+  // theirs to turn off. Gesso needs no drama and reduced-motion asks for none.
+  if (studio.reveal !== false && wall !== 'gesso'
+    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    void av.offsetWidth;   // restart the animation on every arrival
+    av.classList.add('room-arrive');
+  }
   switchTab('artist');
 }
 
@@ -4257,6 +4278,64 @@ function openFollowList(which) {
 
 function closeFollowPop() { $('follow-pop').hidden = true; }
 
+// A spotify link becomes a compact embedded player on the storefront. Only
+// spotify's own embed, only over https, and only when the visitor has not
+// switched players off — never autoplay, which the browser would block anyway.
+function spotifyEmbed(url) {
+  const m = String(url ?? '').match(/^https:\/\/open\.spotify\.com\/(track|playlist|album|episode)\/([A-Za-z0-9]+)/);
+  return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}` : '';
+}
+function musicPlayersOff() {
+  try { return localStorage.getItem('aj_nomusic') === '1'; } catch { return false; }
+}
+
+// --- report a seller ---------------------------------------------------------
+// Signed-out visitors can report on purpose: the likeliest reporter of a stolen
+// portfolio is the artist it was stolen from, who has no account here. The
+// server records a moderation case and mails the house address.
+function closeReportPop() {
+  $('report-pop').hidden = true;
+  document.body.classList.remove('modal-open');
+}
+
+function openReportPop(artistId, name) {
+  const REASONS = [
+    ['not_their_work', 'selling work that is not theirs'],
+    ['scam', 'scam or a fraudulent listing'],
+    ['off_platform', 'pushing sales outside the site'],
+    ['other', 'something else'],
+  ];
+  $('report-body').innerHTML = `
+    <p class="auth-title">Report ${esc(name)}</p>
+    <p class="auth-note">This goes straight to ajiwai's moderators. The seller is never told
+      who reported them.</p>
+    ${REASONS.map(([k, label]) => `
+      <label class="rp-reason"><input type="radio" name="rp-reason" value="${k}"> ${label}</label>`).join('')}
+    <textarea id="rp-note" rows="3" maxlength="600"
+      placeholder="anything that helps us look into it (optional)"></textarea>
+    <p class="us-error" id="rp-error" role="alert"></p>
+    <div class="rw-foot"><span></span>
+      <button type="button" class="btn small solid" id="rp-send">send report</button></div>`;
+  $('rp-send').addEventListener('click', async () => {
+    const reason = $('report-body').querySelector('input[name="rp-reason"]:checked')?.value;
+    if (!reason) { $('rp-error').textContent = 'pick a reason first'; return; }
+    $('rp-send').disabled = true;
+    const r = await fetch('/api/report', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ artistId, reason, note: $('rp-note').value.trim() }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $('rp-error').textContent = d.error || 'could not send'; $('rp-send').disabled = false; return; }
+    $('report-body').innerHTML = `
+      <p class="auth-title">Thank you</p>
+      <p class="auth-note">Your report is with the moderators. If it needs action, it will get it.</p>`;
+    setTimeout(closeReportPop, 1800);
+  });
+  $('report-close').onclick = closeReportPop;
+  $('report-pop').hidden = false;
+  document.body.classList.add('modal-open');
+}
+
 // --- your room ---------------------------------------------------------------
 // The storefront customization a gallery would recognise. Curators control a
 // small vocabulary — the wall, the hang, what greets you at the entrance, the
@@ -4294,6 +4373,7 @@ async function openRoomEditor() {
   if (!requireReal()) return;
   const sel = {
     wall: 'gesso', hang: 'gallery', featured: '', note: '', listening: '', listeningUrl: '',
+    banner: '', reveal: true,
     ...(account.studio ?? {}),
   };
   let works = [];
@@ -4310,7 +4390,9 @@ async function openRoomEditor() {
       <div class="rw-swatches">${ROOM_WALLS.map(([k, label]) => `
         <button type="button" class="rw-swatch${sel.wall === k ? ' on' : ''}" data-wall="${k}"
           title="${label}" aria-label="${label}"></button>`).join('')}</div>
-      <em class="rw-walllabel" id="rw-walllabel"></em></div>
+      <em class="rw-walllabel" id="rw-walllabel"></em>
+      <label class="mini-toggle rw-reveal"><input type="checkbox" id="rw-reveal"${sel.reveal !== false ? ' checked' : ''}>
+        reveal the wall as visitors arrive</label></div>
     <div class="rw-field"><span>The hang</span>
       <div class="rw-hangs">${ROOM_HANGS.map(([k, label, hint]) => `
         <button type="button" class="rw-hang${sel.hang === k ? ' on' : ''}" data-hang="${k}">
@@ -4324,11 +4406,23 @@ async function openRoomEditor() {
     : '<p class="pf-empty">your live works will appear here to choose from</p>'}
       <input id="rw-note" maxlength="200" value="${esc(sel.note)}"
         placeholder="wall text under it, a line in your own voice"></div>
+    <div class="rw-field"><span>A studio photograph <i class="opt">a wide image across the top (optional)</i></span>
+      <div class="rw-banner">
+        ${sel.banner ? `<img id="rw-banner-img" src="/api/media/${esc(sel.banner)}" alt="">` : ''}
+        <label class="ghost-btn" for="rw-banner-file" id="rw-banner-add">${sel.banner ? 'replace it' : 'add one'}</label>
+        <button type="button" class="ghost-btn" id="rw-banner-clear"${sel.banner ? '' : ' hidden'}>remove</button>
+        <input type="file" id="rw-banner-file" accept="image/jpeg,image/png,image/webp" hidden>
+        <em class="rw-banner-note" id="rw-banner-note"></em>
+      </div></div>
     <div class="rw-field"><span>In the studio &#9834;</span>
-      <input id="rw-listening" maxlength="120" value="${esc(sel.listening)}"
-        placeholder="what plays while you work">
+      <div class="rw-listenwrap">
+        <input id="rw-listening" maxlength="120" value="${esc(sel.listening)}"
+          placeholder="what plays while you work" autocomplete="off">
+        <div class="rw-menu" id="rw-spotmenu" hidden></div>
+      </div>
       <input id="rw-listening-url" maxlength="300" value="${esc(sel.listeningUrl)}"
-        placeholder="a link to it (optional)"></div>
+        placeholder="a link to it (optional)">
+      <em class="rw-banner-note">a spotify link becomes a small player on your page</em></div>
     <p class="us-error" id="rw-error" role="alert"></p>
     <div class="rw-foot">
       <button type="button" class="ghost-btn" id="rw-view">see your room</button>
@@ -4354,12 +4448,78 @@ async function openRoomEditor() {
     $('room-body').querySelectorAll('.rw-work').forEach((o) =>
       o.classList.toggle('on', o.dataset.id === sel.featured));
   }));
+  // the studio photograph rides the same pipeline as artwork photos
+  $('rw-banner-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    $('rw-banner-note').textContent = 'uploading\u2026';
+    try {
+      const img = await loadImageFile(file);
+      const disp = await variant(img, 1600, 0.85, null);
+      sel.banner = await putMedia(disp.blob, 'display', disp.w, disp.h);
+      let el = $('rw-banner-img');
+      if (!el) {
+        el = document.createElement('img');
+        el.id = 'rw-banner-img';
+        $('room-body').querySelector('.rw-banner').prepend(el);
+      }
+      el.src = URL.createObjectURL(disp.blob);
+      $('rw-banner-add').textContent = 'replace it';
+      $('rw-banner-clear').hidden = false;
+      $('rw-banner-note').textContent = '';
+    } catch (err) {
+      $('rw-banner-note').textContent = err.message || 'upload failed';
+    }
+  });
+  $('rw-banner-clear').addEventListener('click', () => {
+    sel.banner = '';
+    $('rw-banner-img')?.remove();
+    $('rw-banner-add').textContent = 'add one';
+    $('rw-banner-clear').hidden = true;
+  });
+
+  // Spotify search under the listening line. Dormant until the server has
+  // credentials: `unavailable` stops the querying for the session, and the
+  // plain text inputs stand on their own.
+  let spotTimer = null;
+  let spotDead = false;
+  const spotMenu = $('rw-spotmenu');
+  $('rw-listening').addEventListener('input', () => {
+    if (spotDead) return;
+    clearTimeout(spotTimer);
+    const q = $('rw-listening').value.trim();
+    if (q.length < 3) { spotMenu.hidden = true; return; }
+    spotTimer = setTimeout(async () => {
+      let d = null;
+      try { d = await (await fetch(`/api/spotify?q=${encodeURIComponent(q)}`)).json(); }
+      catch { return; }
+      if (d?.unavailable) { spotDead = true; spotMenu.hidden = true; return; }
+      const results = d?.results ?? [];
+      if (!results.length) { spotMenu.hidden = true; return; }
+      spotMenu.replaceChildren(...results.map((t) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.innerHTML = `<b>${esc(t.name)}</b><span>${esc(t.by)}${t.type === 'playlist' ? ' \u00b7 playlist' : ''}</span>`;
+        b.addEventListener('click', () => {
+          $('rw-listening').value = t.by ? `${t.name} \u00b7 ${t.by}` : t.name;
+          $('rw-listening-url').value = t.url;
+          spotMenu.hidden = true;
+        });
+        return b;
+      }));
+      spotMenu.hidden = false;
+    }, 320);
+  });
+  $('rw-listening').addEventListener('keydown', (e) => { if (e.key === 'Escape') spotMenu.hidden = true; });
+
   $('rw-save').addEventListener('click', async () => {
     const payload = {
       wall: sel.wall, hang: sel.hang, featured: sel.featured,
       note: $('rw-note').value.trim(),
       listening: $('rw-listening').value.trim(),
       listeningUrl: $('rw-listening-url').value.trim(),
+      banner: sel.banner ?? '',
+      reveal: $('rw-reveal').checked,
     };
     // instant feedback; the server runs the same filter as the authority
     for (const [label, text] of [['wall text', payload.note], ['listening', payload.listening]]) {
@@ -4402,12 +4562,14 @@ async function renderStudio() {
     </div>`;
   if (!account.demo) {
     $('sf-edits').replaceChildren(...editButtons(account));
+    // the room editor gets a visible button of its own, not a ghost in the row
     const rb = document.createElement('button');
-    rb.className = 'ghost-btn';
+    rb.className = 'btn small sf-room';
     rb.type = 'button';
-    rb.textContent = 'your room';
+    rb.textContent = '\u2726 customize';
+    rb.title = 'Your room: the wall, the hang, the entrance';
     rb.addEventListener('click', openRoomEditor);
-    $('sf-edits').appendChild(rb);
+    $('storefront').appendChild(rb);
   }
   wireAvatarClick($('storefront').querySelector('img, .sf-blank'));
   loadFollowCounts();
@@ -4685,6 +4847,16 @@ function openSalePop(o) {
     ].filter(Boolean).join(' · '),
     note: payout ? `<p class="work-payout ${payout.tone}">${esc(payout.text)}</p>` : '',
     facts: [
+      // where to send it — collected at checkout, present only in the artist's
+      // sales view (the API withholds it everywhere else)
+      ['ship to', o.shipTo ? [
+        o.shipTo.name,
+        o.shipTo.address?.line1, o.shipTo.address?.line2,
+        [o.shipTo.address?.city, o.shipTo.address?.state, o.shipTo.address?.postal_code]
+          .filter(Boolean).join(', '),
+        o.shipTo.address?.country,
+      ].filter(Boolean).join(' · ') : ''],
+      ['buyer email', o.shipTo?.email || ''],
       ['ordered', when(o.createdAt)],
       ['payment', o.paymentStatus],
       ['fulfillment', o.fulfillmentStatus && o.fulfillmentStatus !== 'none'
@@ -4775,7 +4947,14 @@ async function renderSettings() {
     <label class="mini-toggle"><input type="checkbox" id="pv-likes"${priv.likes ? ' checked' : ''}> show my liked pieces</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-follows"${priv.follows ? ' checked' : ''}> show who I follow</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-followers"${priv.followers ? ' checked' : ''}> show who follows me</label>
-    <label class="mini-toggle"><input type="checkbox" id="pv-purch"${priv.purchases ? ' checked' : ''}> show my purchases</label>`;
+    <label class="mini-toggle"><input type="checkbox" id="pv-purch"${priv.purchases ? ' checked' : ''}> show my purchases</label>
+    <label class="mini-toggle" title="on this device"><input type="checkbox" id="pv-music"${musicPlayersOff() ? '' : ' checked'}> play music players on artists' pages</label>`;
+  $('pv-music').addEventListener('change', () => {
+    try {
+      if ($('pv-music').checked) localStorage.removeItem('aj_nomusic');
+      else localStorage.setItem('aj_nomusic', '1');
+    } catch { /* private mode: the default stands */ }
+  });
   for (const pid of ['pv-public', 'pv-likes', 'pv-follows', 'pv-followers', 'pv-purch']) {
     $(pid).addEventListener('change', async () => {
       if (account.demo) { $(pid).checked = !$(pid).checked; openAuthPop(); return; } // demo: sign in to change
@@ -4981,6 +5160,8 @@ async function renderOrders() {
       b.className = 'ghost-btn';
       b.textContent = 'Confirm received';
       b.addEventListener('click', async () => {
+        // Irreversible and it moves money: make the buyer say it twice.
+        if (!window.confirm('Confirm you’ve received this piece? This releases payment to the artist and can’t be undone.')) return;
         b.disabled = true;
         const r = await fetch('/api/orders', {
           method: 'POST', headers: { 'content-type': 'application/json' },
