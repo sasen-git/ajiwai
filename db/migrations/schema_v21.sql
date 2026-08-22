@@ -1,30 +1,27 @@
--- v21: per-piece shipping destinations and buyer-paid shipping prices.
+-- v21: the artist's room — how their public storefront is dressed.
 --
--- The artist decides, per piece (or in bulk from the Studio shipping page),
--- whether it ships US-only or US+Canada, and what the buyer pays for shipping
--- to each. NULL price means "use the estimator's safe default at checkout"
--- (functions/lib/shipping-estimate.js), so pieces whose artist never visits
--- the shipping page still charge a protective amount rather than $0.
+--   * users.studio — JSON: { wall, hang, featured, note, listening, listeningUrl }
 --
---   * artworks.ships_to      — 'us' (default, safe) | 'us_ca'
---   * artworks.ship_us_cents — buyer-paid shipping to a US address (NULL = estimator max)
---   * artworks.ship_ca_cents — buyer-paid shipping to Canada       (NULL = estimator max)
---   * orders.shipping_cents  — what the buyer actually paid for shipping on this
---                              order; passes through to the artist in full on
---                              payout (commission applies to the artwork only).
---   * orders.ship_country    — 'US' | 'CA', locked at checkout.
+--     wall       one of eight curated gallery tones (gesso .. prussian). The
+--                vocabulary is curatorial, not decorative: white cube for
+--                contemporary work, deep green as the chromatic opposite for
+--                red-heavy palettes, oxblood from the salon tradition, grey
+--                for photography. Never a free colour picker.
+--     hang       gallery (uniform grid) | eyeline (one work per wall, museum
+--                single-row pacing) | salon (dense Paris-salon cluster)
+--     featured   an artworks.id owned by this artist: the entrance wall
+--     note       wall text under the entrance piece, <= 200 chars
+--     listening  what plays in the studio, <= 120 chars, optional http(s) link
+--
+-- Free text here is public artist copy, so profile.js runs it through
+-- js/contact-filter.js before storing — same rule as comments and tags.
+-- Defaults are all-empty: an artist who never opens the editor gets exactly
+-- the page they have today.
 --
 -- Additive only. Apply LOCAL first, verify, then remote once approved:
---   npx wrangler d1 execute ajiwai --local  --file=schema_v21.sql
---   npx wrangler d1 execute ajiwai --remote --file=schema_v21.sql
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v21.sql --local
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v21.sql
 -- Verify:
---   SELECT name FROM pragma_table_info('artworks')
---     WHERE name IN ('ships_to','ship_us_cents','ship_ca_cents');
---   SELECT name FROM pragma_table_info('orders')
---     WHERE name IN ('shipping_cents','ship_country');
+--   SELECT name FROM pragma_table_info('users') WHERE name = 'studio';
 
-ALTER TABLE artworks ADD COLUMN ships_to TEXT DEFAULT 'us';
-ALTER TABLE artworks ADD COLUMN ship_us_cents INTEGER;
-ALTER TABLE artworks ADD COLUMN ship_ca_cents INTEGER;
-ALTER TABLE orders ADD COLUMN shipping_cents INTEGER;
-ALTER TABLE orders ADD COLUMN ship_country TEXT;
+ALTER TABLE users ADD COLUMN studio TEXT DEFAULT '{}';
