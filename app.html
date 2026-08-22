@@ -76,9 +76,17 @@
       color: var(--muted); margin: 0 0 1.2rem; flex-wrap: wrap; }
     .an-bots label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
     .an-botcount { color: var(--muted); }
-    /* per-visitor hide control: appears on row hover, minimalism intact */
-    .an-hide { opacity: 0; flex: none; font-size: .78rem; transition: opacity .15s; }
-    .an-vrow:hover .an-hide, .an-hide:focus-visible { opacity: 1; }
+    /* per-visitor controls: appear on row hover, minimalism intact. Both of
+       them — hide was hover-revealed while delete sat exposed on every row,
+       which is why delete looked orphaned in the layout. */
+    .an-hide, .an-del { opacity: 0; flex: none; font-size: .76rem; transition: opacity .15s, color .15s;
+      display: inline-flex; align-items: center; gap: .28rem; }
+    .an-vrow:hover .an-hide, .an-hide:focus-visible,
+    .an-vrow:hover .an-del, .an-del:focus-visible { opacity: 1; }
+    .an-del svg { width: 13px; height: 13px; }
+    .an-del:hover { color: #a33333; }
+    /* touch has no hover: the controls stay visible there */
+    @media (hover: none) { .an-hide, .an-del { opacity: 1; } }
     .an-agent { display: flex; flex-direction: column; gap: .15rem; font-size: .74rem; color: var(--muted);
       margin: 0 0 .6rem; padding-bottom: .5rem; border-bottom: 1px dashed var(--line); }
     .an-agent .ua { word-break: break-all; opacity: .8; }
@@ -104,7 +112,10 @@
     .an-empty { color: var(--muted); font-size: .82rem; }
     .an-vh { font-size: .95rem; margin: 0 0 .8rem; }
     .an-visitor { border: 1px solid var(--line); border-radius: 10px; margin-bottom: .6rem; overflow: hidden; }
-    .an-vrow { display: grid; grid-template-columns: 1fr auto auto; gap: .4rem 1rem; padding: .7rem .9rem;
+    /* four children — meta, stats, hide, delete. This grid had THREE columns,
+       so delete wrapped alone onto a second grid row under every visitor,
+       centred in the 1fr track: the "weird spacing". */
+    .an-vrow { display: grid; grid-template-columns: 1fr auto auto auto; gap: .4rem 1rem; padding: .7rem .9rem;
       cursor: pointer; align-items: center; }
     .an-vrow:hover { background: rgba(0,0,0,.02); }
     .an-vmeta { display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: baseline; }
@@ -688,6 +699,7 @@
       <nav id="studio-tabs" class="studio-tabs">
         <button type="button" class="stab active" data-stab="listings">Listings</button>
         <button type="button" class="stab" data-stab="sales">Sales</button>
+        <button type="button" class="stab" data-stab="shipping">Shipping</button>
       </nav>
       <div id="stab-listings" class="stab-panel">
         <div class="studio-subhead">
@@ -701,6 +713,9 @@
       </div>
       <div id="stab-sales" class="stab-panel" hidden>
         <div id="studio-orders"></div>
+      </div>
+      <div id="stab-shipping" class="stab-panel" hidden>
+        <div id="studio-shipping"></div>
       </div>
     </section>
 

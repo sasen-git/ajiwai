@@ -3178,3 +3178,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .share-btn.copied { color: var(--go-green, #1fa063); font-style: normal; }
 #pf-id .share-btn { margin-left: 0.8rem; }
 #sf-share { margin-top: 0.45rem; }
+
+/* the demo room says what it is, in the room's own quiet voice */
+.av-demo { font-size: 0.8rem; font-style: italic; color: var(--wall-muted, var(--muted)); margin: 0.35rem 0 0.2rem; }
+.rw-foot-btns { display: flex; gap: 0.6rem; align-items: center; }

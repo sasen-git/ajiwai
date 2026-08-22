@@ -2032,7 +2032,9 @@ function setAccount(user) {
     user.isAdmin = account.isAdmin;
   }
   account = user;
-  if (user && !user.demo) { try { sessionStorage.removeItem('ajw_demo'); } catch { /* ok */ } }
+  if (user && !user.demo) {
+    try { sessionStorage.removeItem('ajw_demo'); sessionStorage.removeItem('ajw_demo_studio'); } catch { /* ok */ }
+  }
   return account;
 }
 
@@ -2287,6 +2289,7 @@ function enterDemo(restore = false) {
 function demoAccount() {
   return {
     demo: true,
+    id: 'demo-vangogh',
     name: 'Vincent van Gogh',
     artistDisplay: 'Vincent van Gogh',
     email: 'demo@ajiw.ai',
@@ -2339,6 +2342,7 @@ function demoFollowing(dir = []) {
 function openDemoWork(w) {
   openArtPop({
     kind: 'listing', id: `demo-${w.id}`, title: w.title,
+    artistId: 'demo-vangogh',
     artistName: 'Vincent van Gogh', image: w.image,
     priceCents: w.priceCents, widthCm: w.widthCm, heightCm: w.heightCm,
     styles: ['Post-Impressionist'], medium: w.medium,
@@ -2438,7 +2442,7 @@ function initAuthUi() {
   $('signout-btn').addEventListener('click', async () => {
     if (account?.demo) {
       account = null;
-      try { sessionStorage.removeItem('ajw_demo'); } catch { /* ok */ }
+      try { sessionStorage.removeItem('ajw_demo'); sessionStorage.removeItem('ajw_demo_studio'); } catch { /* ok */ }
       likedSet.clear();
       document.querySelectorAll('.tab, #saved-btn, #account-name')
         .forEach((t) => { t.title = ''; });
@@ -3632,7 +3636,7 @@ function openArtPop(it) {
       ${notForSale ? '<p style="display:inline-block;background:#efeae0;color:#8a7a55;font-size:.8rem;padding:3px 9px;border-radius:5px;margin:.1rem 0 .3rem">Demo only — not for sale</p>' : ''}
       <p class="art-facts">${facts.map(esc).join(' · ')}</p>
       ${a?.description ? `<p class="art-desc">${esc(a.description)}</p>` : ''}
-      ${a ? `<p class="art-ship">ships from ${esc(a.shipFrom || 'the artist')}${a.leadTime ? ` · ${esc(a.leadTime)}` : ''}</p>` : ''}
+      ${a ? `<p class="art-ship">ships from ${esc(a.shipFrom || 'the artist')}${a.leadTime ? ` · ${esc(a.leadTime)}` : ''} · ${a.shipsTo === 'us_ca' ? 'ships to US & Canada' : 'US shipping only'}</p>` : ''}
       ${a?.humanMade ? '<p class="art-human">✓ confirmed original, human-made work</p>' : ''}
       ${(it.tags ?? []).length ? `<div class="art-tags">${(it.tags ?? [])
     .map((t) => `<button type="button" class="art-tag" data-tag="${esc(t)}">${esc(t)}</button>`)
@@ -3643,7 +3647,7 @@ function openArtPop(it) {
         ${a && !notForSale ? '<button type="button" class="btn small solid go" id="art-buy">buy</button>' : ''}
       </div>
       <p class="art-notice" id="art-notice"></p>
-      ${a && it.artistId ? '<p class="art-report"><button type="button" id="art-report">report this seller</button></p>' : ''}
+      ${a && it.artistId && !String(it.id).startsWith('demo-') ? '<p class="art-report"><button type="button" id="art-report">report this seller</button></p>' : ''}
       ${similar.length ? `<p class="art-sim-head">similar works</p>
         <div class="art-similar">${similar.map((s, i) =>
     `<img data-i="${i}" src="${esc(s.image)}" alt="${esc(s.title)}">`).join('')}</div>` : ''}
@@ -3659,16 +3663,45 @@ function openArtPop(it) {
     closeArtPop();
     seeInRoom(it);
   });
-  $('art-buy')?.addEventListener('click', async () => {
-    if (!account) { closeArtPop(); openAuthPop(); return; }
-    $('art-notice').textContent = 'taking you to secure checkout…';
-    const r = await fetch('/api/checkout', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ artworkId: it.id }),
+  // Buy: a small pre-checkout panel first, so the buyer sees the shipping cost
+  // for THEIR destination before Stripe. Destination is inferred from the
+  // profile country (Canada matches, everything else is US) with a one-tap
+  // switch — the address form at Stripe is then locked to that country.
+  const money = (c) => `$${(c / 100).toLocaleString('en-US')}`;
+  const renderBuyPanel = (dest) => {
+    const both = a?.shipsTo === 'us_ca';
+    if (dest === 'CA' && !both) {
+      $('art-notice').innerHTML = 'This piece doesn’t ship to Canada. '
+        + '<button type="button" class="linkish" id="buy-us-instead">Ship to a US address instead</button>';
+      $('buy-us-instead').addEventListener('click', () => renderBuyPanel('US'));
+      return;
+    }
+    const shipCents = dest === 'CA' ? a?.shipCaCents : a?.shipUsCents;
+    const shipLine = shipCents != null
+      ? `${money(shipCents)} shipping to ${dest === 'CA' ? 'Canada' : 'the US'}`
+      : `shipping to ${dest === 'CA' ? 'Canada' : 'the US'} calculated at checkout`;
+    const total = shipCents != null && it.priceCents != null
+      ? ` · total ${money(it.priceCents + shipCents)}` : '';
+    $('art-notice').innerHTML = `${esc(shipLine)}${esc(total)} `
+      + '<button type="button" class="btn small solid go" id="buy-go">continue</button>'
+      + (both ? ` <button type="button" class="linkish" id="buy-swap">${dest === 'CA'
+        ? 'shipping to the US instead?' : 'shipping to Canada instead?'}</button>` : '');
+    $('buy-swap')?.addEventListener('click', () => renderBuyPanel(dest === 'CA' ? 'US' : 'CA'));
+    $('buy-go').addEventListener('click', async () => {
+      $('buy-go').disabled = true;
+      $('art-notice').textContent = 'taking you to secure checkout…';
+      const r = await fetch('/api/checkout', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ artworkId: it.id, shipCountry: dest }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.url) { window.location = d.url; return; } // Stripe-hosted Checkout
+      $('art-notice').textContent = d.message || d.error || 'checkout unavailable';
     });
-    const d = await r.json().catch(() => ({}));
-    if (r.ok && d.url) { window.location = d.url; return; } // Stripe-hosted Checkout
-    $('art-notice').textContent = d.message || d.error || 'checkout unavailable';
+  };
+  $('art-buy')?.addEventListener('click', () => {
+    if (!account) { closeArtPop(); openAuthPop(); return; }
+    renderBuyPanel(/^ca(nada)?\b/i.test(account.country || '') ? 'CA' : 'US');
   });
   document.querySelectorAll('.art-tag').forEach((btn) => btn.addEventListener('click', () => {
     closeArtPop();
@@ -4032,20 +4065,41 @@ async function copyRoomLink(artistId, btn) {
 }
 
 async function openArtistView(artistId) {
+  // Vincent's room is the demo: same renderer, different sources. Works come
+  // from the static dataset, the dressing from demoStudio(), and pieces open
+  // through openDemoWork so no buy button ever appears on a museum classic.
+  const isDemo = artistId === 'demo-vangogh';
   let card = null;
   let sections = {};
   let studio = {};
-  try {
-    const d = await (await fetch(`/api/artists?id=${encodeURIComponent(artistId)}`)).json();
-    card = d.artist ?? null;
-    sections = d.sections ?? {};
-    studio = d.studio ?? {};
-  } catch { /* offline */ }
-  if (!card) return;
   let works = [];
-  try {
-    works = (await (await fetch(`/api/artworks?artist=${encodeURIComponent(artistId)}`)).json()).artworks ?? [];
-  } catch { /* none */ }
+  let vgById = null;
+  if (isDemo) {
+    const vg = await loadVanGogh();
+    const da = demoAccount();
+    card = {
+      name: da.artistDisplay, fullName: '', avatar: da.avatar, pronouns: da.pronouns,
+      age: '', location: 'Arles, France', bio: da.bio, identity: [], tags: da.tags,
+      practice: da.practice, links: '', languages: '',
+    };
+    studio = await demoStudio();
+    vgById = Object.fromEntries(vg.works.map((w) => [w.id, w]));
+    works = vg.works.filter((w) => !w.sold).map((w) => ({
+      id: w.id, title: w.title, priceCents: w.priceCents, medium: w.medium,
+      media: [w.image], likeCount: 0, commentCount: 0, status: 'live',
+    }));
+  } else {
+    try {
+      const d = await (await fetch(`/api/artists?id=${encodeURIComponent(artistId)}`)).json();
+      card = d.artist ?? null;
+      sections = d.sections ?? {};
+      studio = d.studio ?? {};
+    } catch { /* offline */ }
+    if (!card) return;
+    try {
+      works = (await (await fetch(`/api/artworks?artist=${encodeURIComponent(artistId)}`)).json()).artworks ?? [];
+    } catch { /* none */ }
+  }
   await catalogReady;
   const metWorks = state.catalog.filter((e) =>
     e.meta.artist && card.name && e.meta.artist.includes(card.name));
@@ -4092,7 +4146,8 @@ async function openArtistView(artistId) {
     : esc(studio.listening)}</p>` : ''}
         ${playerSrc ? `<iframe class="av-player" src="${esc(playerSrc)}" loading="lazy"
           allow="encrypted-media" title="in the studio"></iframe>` : ''}
-        <button type="button" class="btn small" id="av-follow">follow</button>
+        ${isDemo ? '<p class="av-demo">a demonstration room \u00b7 museum classics, not for sale \u00b7 dress it yourself from the studio</p>'
+    : '<button type="button" class="btn small" id="av-follow">follow</button>'}
         <button type="button" class="share-btn" id="av-share" title="Copy a link to this page">
           ${SHARE_SVG}<span class="share-label">share</span></button>
       </div>
@@ -4132,8 +4187,8 @@ async function openArtistView(artistId) {
           </figure>`).join('')}</div>` : ''}
       ${!works.length && !metWorks.length ? '<p class="pf-empty">no live works yet</p>' : ''}
     </div>
-    <p class="av-report"><button type="button" id="av-report">report this seller</button></p>`;
-  $('av-follow').addEventListener('click', async (e) => {
+    ${isDemo ? '' : '<p class="av-report"><button type="button" id="av-report">report this seller</button></p>'}`;
+  $('av-follow')?.addEventListener('click', async (e) => {
     if (!account) { openAuthPop(); return; }
     const r = await fetch('/api/follows', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -4146,10 +4201,15 @@ async function openArtistView(artistId) {
   });
   $('av-share')?.addEventListener('click', () => copyRoomLink(artistId, $('av-share')));
   document.querySelectorAll('#artist-view .gallery-item:not(.met-work)').forEach((fig) =>
-    fig.addEventListener('click', () => openArtPop(listingItem(works[Number(fig.dataset.i)]))));
+    fig.addEventListener('click', () => (isDemo
+      ? openDemoWork(vgById[works[Number(fig.dataset.i)].id])
+      : openArtPop(listingItem(works[Number(fig.dataset.i)])))));
   document.querySelectorAll('#artist-view .met-work').forEach((fig) =>
     fig.addEventListener('click', () => openArtPop(metItem(metWorks[Number(fig.dataset.m)]))));
-  if (entrance) $('av-entrance')?.addEventListener('click', () => openArtPop(listingItem(entrance)));
+  if (entrance) {
+    $('av-entrance')?.addEventListener('click', () => (isDemo
+      ? openDemoWork(vgById[entrance.id]) : openArtPop(listingItem(entrance))));
+  }
   $('av-report')?.addEventListener('click', () => openReportPop(artistId, card.name));
   // A room has an address: ?tab=artist&artist=<id> survives refresh and can be
   // shared like a gallery hands out its own. switchTab writes the tab param;
@@ -4464,28 +4524,68 @@ const ROOM_HANG_ART = {
   salon: '<rect x="4" y="3" width="12" height="9"/><rect x="18" y="4" width="8" height="6"/><rect x="28" y="3" width="12" height="12"/><rect x="4" y="14" width="8" height="12"/><rect x="14" y="12" width="12" height="8"/><rect x="14" y="22" width="12" height="5"/><rect x="28" y="17" width="12" height="9"/>',
 };
 
+// The demo room's dressing. Canon lives in site_config (admin-written via
+// /api/demo-studio); a visitor's redecoration lives in sessionStorage and dies
+// with the tab, which is the whole reset mechanism. `featured` names an id from
+// data/vangogh.json — if the rebuild script ever renames those ids the entrance
+// falls back to none rather than breaking, but canon should still be re-set
+// after a rebuild. Canon must never embed asset paths the rebuild owns.
+const DEMO_STUDIO_DEFAULT = {
+  wall: 'prussian', hang: 'eyeline', featured: 'vg-starry-night',
+  note: 'I am seeking, I am striving, I am in it with all my heart.',
+  listening: '', listeningUrl: '', banner: '', reveal: true,
+};
+let demoCanon = null;
+async function demoStudio() {
+  if (!demoCanon) {
+    let fetched = {};
+    try { fetched = (await (await fetch('/api/demo-studio')).json()).studio ?? {}; } catch { /* default */ }
+    demoCanon = Object.keys(fetched).length ? fetched : DEMO_STUDIO_DEFAULT;
+  }
+  let session = null;
+  try { session = JSON.parse(sessionStorage.getItem('ajw_demo_studio') || 'null'); } catch { /* none */ }
+  return { ...demoCanon, ...(session ?? {}) };
+}
+
 function closeRoomEditor() {
   $('room-pop').hidden = true;
   document.body.classList.remove('modal-open');
 }
 
-async function openRoomEditor() {
-  if (!requireReal()) return;
+async function openRoomEditor(opts = {}) {
+  // Two ways into Vincent's room: a demo visitor playing (their changes live in
+  // the tab and reset), or an admin dressing it from their own studio, whose
+  // "set as the default" writes the canon everyone resets to. Signing in ends
+  // demo mode by design, so those are different people by construction.
+  const isDemo = opts?.demo === true || !!account?.demo;
+  const realAdmin = !!account?.isAdmin;
+  let baseStudio;
+  if (isDemo) baseStudio = await demoStudio();
+  else if (!requireReal()) return;
   const sel = {
     wall: 'gesso', hang: 'gallery', featured: '', note: '', listening: '', listeningUrl: '',
     banner: '', reveal: true,
-    ...(account.studio ?? {}),
+    ...(isDemo ? baseStudio : (account.studio ?? {})),
   };
   let works = [];
-  try {
-    works = ((await (await fetch('/api/listings')).json()).listings ?? [])
-      .filter((l) => l.status === 'live');
-  } catch { /* offline: everything but the entrance strip still works */ }
+  if (isDemo) {
+    const vg = await loadVanGogh();
+    works = vg.works.filter((w) => !w.sold)
+      .map((w) => ({ id: w.id, title: w.title, status: 'live', media: [w.image] }));
+  } else {
+    try {
+      works = ((await (await fetch('/api/listings')).json()).listings ?? [])
+        .filter((l) => l.status === 'live');
+    } catch { /* offline: everything but the entrance strip still works */ }
+  }
 
   $('room-body').innerHTML = `
-    <p class="auth-title">Your room</p>
-    <p class="auth-note">The choices a gallery makes: the wall, the hang, what greets
-      people first. Your works stay exactly as you listed them.</p>
+    <p class="auth-title">${isDemo ? 'Dress the demo' : 'Your room'}</p>
+    <p class="auth-note">${isDemo
+    ? `Play with Vincent's room: the wall, the hang, what greets people first. Save
+       keeps the changes in this tab only, and the room resets for every visitor.${realAdmin
+    ? ' Set as the default makes them the room everyone opens.' : ''}`
+    : 'The choices a gallery makes: the wall, the hang, what greets people first. Your works stay exactly as you listed them.'}</p>
     <div class="rw-field"><span>The wall</span>
       <div class="rw-swatches">${ROOM_WALLS.map(([k, label]) => `
         <button type="button" class="rw-swatch${sel.wall === k ? ' on' : ''}" data-wall="${k}"
@@ -4506,14 +4606,14 @@ async function openRoomEditor() {
     : '<p class="pf-empty">your live works will appear here to choose from</p>'}
       <input id="rw-note" maxlength="200" value="${esc(sel.note)}"
         placeholder="wall text under it, a line in your own voice"></div>
-    <div class="rw-field"><span>A studio photograph <i class="opt">a wide image across the top (optional)</i></span>
+    ${(!isDemo || realAdmin) ? `<div class="rw-field"><span>A studio photograph <i class="opt">a wide image across the top (optional)</i></span>
       <div class="rw-banner">
         ${sel.banner ? `<img id="rw-banner-img" src="/api/media/${esc(sel.banner)}" alt="">` : ''}
         <label class="ghost-btn" for="rw-banner-file" id="rw-banner-add">${sel.banner ? 'replace it' : 'add one'}</label>
         <button type="button" class="ghost-btn" id="rw-banner-clear"${sel.banner ? '' : ' hidden'}>remove</button>
         <input type="file" id="rw-banner-file" accept="image/jpeg,image/png,image/webp" hidden>
         <em class="rw-banner-note" id="rw-banner-note"></em>
-      </div></div>
+      </div></div>` : ''}
     <div class="rw-field"><span>In the studio &#9834;</span>
       <div class="rw-listenwrap">
         <input id="rw-listening" maxlength="120" value="${esc(sel.listening)}"
@@ -4525,8 +4625,11 @@ async function openRoomEditor() {
       <em class="rw-banner-note">a spotify link becomes a small player on your page</em></div>
     <p class="us-error" id="rw-error" role="alert"></p>
     <div class="rw-foot">
-      <button type="button" class="ghost-btn" id="rw-view">see your room</button>
-      <button type="button" class="btn small solid" id="rw-save">save</button>
+      <button type="button" class="ghost-btn" id="rw-view">${isDemo ? 'see the room' : 'see your room'}</button>
+      <span class="rw-foot-btns">
+        ${isDemo && realAdmin ? '<button type="button" class="btn small" id="rw-canon">set as the default</button>' : ''}
+        <button type="button" class="btn small solid" id="rw-save">save</button>
+      </span>
     </div>`;
 
   const wallLabel = () => {
@@ -4549,7 +4652,7 @@ async function openRoomEditor() {
       o.classList.toggle('on', o.dataset.id === sel.featured));
   }));
   // the studio photograph rides the same pipeline as artwork photos
-  $('rw-banner-file').addEventListener('change', async (e) => {
+  $('rw-banner-file')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     $('rw-banner-note').textContent = 'uploading\u2026';
@@ -4571,7 +4674,7 @@ async function openRoomEditor() {
       $('rw-banner-note').textContent = err.message || 'upload failed';
     }
   });
-  $('rw-banner-clear').addEventListener('click', () => {
+  $('rw-banner-clear')?.addEventListener('click', () => {
     sel.banner = '';
     $('rw-banner-img')?.remove();
     $('rw-banner-add').textContent = 'add one';
@@ -4628,6 +4731,12 @@ async function openRoomEditor() {
       if (!v.ok) { $('rw-error').textContent = `${label}: ${v.message}`; return; }
     }
     $('rw-error').textContent = '';
+    if (isDemo) {
+      try { sessionStorage.setItem('ajw_demo_studio', JSON.stringify(payload)); } catch { /* private mode: it lives in memory */ }
+      account.studio = payload;
+      closeRoomEditor();
+      return;
+    }
     const r = await fetch('/api/profile', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ section: 'studio', studio: payload }),
@@ -4637,7 +4746,30 @@ async function openRoomEditor() {
     setAccount(d.user);
     closeRoomEditor();
   });
-  $('rw-view').addEventListener('click', () => { closeRoomEditor(); openArtistView(account.id); });
+  $('rw-canon')?.addEventListener('click', async () => {
+    const payload = {
+      wall: sel.wall, hang: sel.hang, featured: sel.featured,
+      note: $('rw-note').value.trim(),
+      listening: $('rw-listening').value.trim(),
+      listeningUrl: $('rw-listening-url').value.trim(),
+      banner: sel.banner ?? '',
+      reveal: $('rw-reveal').checked,
+    };
+    const r = await fetch('/api/demo-studio', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ studio: payload }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $('rw-error').textContent = d.error || 'could not set the default'; return; }
+    demoCanon = d.studio;
+    try { sessionStorage.removeItem('ajw_demo_studio'); } catch { /* ok */ }
+    account.studio = d.studio;
+    closeRoomEditor();
+  });
+  $('rw-view').addEventListener('click', () => {
+    closeRoomEditor();
+    openArtistView(isDemo ? 'demo-vangogh' : account.id);
+  });
   $('room-close').onclick = closeRoomEditor;
   $('room-pop').hidden = false;
   document.body.classList.add('modal-open');
@@ -4665,12 +4797,24 @@ async function renderStudio() {
   $('sf-share')?.addEventListener('click', () => copyRoomLink(account.id, $('sf-share')));
   if (!account.demo) {
     $('sf-edits').replaceChildren(...editButtons(account));
-    // the room editor gets a visible button of its own, not a ghost in the row
+    if (account.isAdmin) {
+      const db = document.createElement('button');
+      db.className = 'ghost-btn';
+      db.type = 'button';
+      db.textContent = "dress Vincent's room";
+      db.addEventListener('click', () => openRoomEditor({ demo: true }));
+      $('sf-edits').appendChild(db);
+    }
+  }
+  {
+    // the room editor gets a visible button of its own — the demo included,
+    // where playing with the room is half the point of the tour
     const rb = document.createElement('button');
     rb.className = 'btn small sf-room';
     rb.type = 'button';
     rb.textContent = '\u2726 customize';
-    rb.title = 'Your room: the wall, the hang, the entrance';
+    rb.title = account.demo ? "Dress Vincent's room: it resets for every visitor"
+      : 'Your room: the wall, the hang, the entrance';
     rb.addEventListener('click', openRoomEditor);
     $('storefront').appendChild(rb);
   }
@@ -5095,6 +5239,96 @@ function studioTab(name) {
     b.classList.toggle('active', b.dataset.stab === name));
   $('stab-listings').hidden = name !== 'listings';
   $('stab-sales').hidden = name !== 'sales';
+  const ship = $('stab-shipping');
+  if (ship) {
+    ship.hidden = name !== 'shipping';
+    if (name === 'shipping') renderStudioShipping();
+  }
+}
+
+// The Studio's shipping page: every sellable piece with its estimated carrier
+// cost range (from /api/shipping — dims + material decide it) and the artist's
+// two decisions: where it ships, and what the buyer pays. Empty price = the
+// estimator's protective max is charged at checkout automatically.
+async function renderStudioShipping() {
+  const el = $('studio-shipping');
+  if (!el) return;
+  el.replaceChildren(Object.assign(document.createElement('p'),
+    { className: 'gallery-note', textContent: 'loading…' }));
+  let pieces = [];
+  try { pieces = (await (await fetch('/api/shipping')).json()).pieces ?? []; } catch { /* offline */ }
+  if (!pieces.length) {
+    el.replaceChildren(Object.assign(document.createElement('p'),
+      { className: 'pf-empty', textContent: 'no listings yet — shipping options appear here once you have work in the studio.' }));
+    return;
+  }
+  const band = (r) => `$${r[0]}–${r[1]}`;
+  const centsVal = (c) => (c == null ? '' : String(Math.round(c / 100)));
+  const estLine = (e) => (e.freight
+    ? 'over parcel size — needs freight or local delivery; set prices by hand'
+    : `typical carrier cost — US ${band(e.us)} · Canada ${band(e.ca)}${e.method === 'tube' ? ' (rolls in a tube)' : ''}`);
+
+  const save = async (payload, btn) => {
+    btn.disabled = true;
+    const r = await fetch('/api/shipping', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    btn.disabled = false;
+    if (!r.ok) { showFlash('couldn’t save shipping — try again'); return false; }
+    showFlash('shipping saved');
+    return true;
+  };
+  const readRow = (row) => {
+    const us = row.querySelector('.ship-us').value.trim();
+    const ca = row.querySelector('.ship-ca').value.trim();
+    return {
+      shipsTo: row.querySelector('.ship-to').value,
+      shipUsCents: us === '' ? null : Math.round(Number(us) * 100),
+      shipCaCents: ca === '' ? null : Math.round(Number(ca) * 100),
+    };
+  };
+  const controls = (p) => `
+    <select class="ship-to">
+      <option value="us"${(p.shipsTo || 'us') === 'us' ? ' selected' : ''}>US only</option>
+      <option value="us_ca"${p.shipsTo === 'us_ca' ? ' selected' : ''}>US + Canada</option>
+    </select>
+    <label>US $<input class="ship-us" type="number" min="0" step="1" value="${esc(centsVal(p.shipUsCents))}" placeholder="auto"></label>
+    <label>CA $<input class="ship-ca" type="number" min="0" step="1" value="${esc(centsVal(p.shipCaCents))}" placeholder="auto"></label>`;
+
+  el.replaceChildren();
+  // apply-to-all bar: same controls, blank = leave untouched / auto
+  const all = document.createElement('div');
+  all.className = 'listing-card ship-all';
+  all.innerHTML = `<div class="lc-body">
+      <b>All pieces</b>
+      <span class="lc-note">“auto” charges the top of each piece’s estimate — you keep any saving on the label, and cover any overage.</span>
+      <div class="lc-actions ship-controls">${controls({})}
+        <button type="button" class="ghost-btn ship-save">apply to all</button></div>
+    </div>`;
+  all.querySelector('.ship-save').addEventListener('click', async (e) => {
+    const v = readRow(all);
+    if (await save({ all: v }, e.target)) renderStudioShipping();
+  });
+  el.appendChild(all);
+
+  for (const p of pieces) {
+    const row = document.createElement('div');
+    row.className = 'listing-card';
+    row.innerHTML = `
+      ${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : '<div class="lc-blank"></div>'}
+      <div class="lc-body">
+        <b>${esc(p.title)}</b>
+        <span class="lc-line">${p.widthCm && p.heightCm ? esc(fmtDims(p.widthCm, p.heightCm)) : ''}${p.priceCents ? ` · $${(p.priceCents / 100).toLocaleString('en-US')}` : ''}</span>
+        <span class="lc-note">${esc(estLine(p.estimate))}</span>
+        <div class="lc-actions ship-controls">${controls(p)}
+          <button type="button" class="ghost-btn ship-save">save</button></div>
+      </div>`;
+    row.querySelector('.ship-save').addEventListener('click', async (e) => {
+      await save({ pieces: [{ id: p.id, ...readRow(row) }] }, e.target);
+    });
+    el.appendChild(row);
+  }
 }
 
 // Incoming sales in the Studio — the artist advances each order's fulfillment.
@@ -6013,7 +6247,11 @@ function renderVisitor(v) {
       </div>
       <div class="an-vstats">${v.visitCount} visit${v.visitCount === 1 ? '' : 's'} · ${v.views} views · ${v.clicks} clicks · ${esc(dwell)}</div>
       <button type="button" class="ghost-btn an-hide" title="${v.isHidden ? 'show this visitor again' : 'hide this visitor from analytics'}">${v.isHidden ? '↩ unhide' : '✕ hide'}</button>
-      <button type="button" class="ghost-btn an-del" title="delete this visitor's hits for good">🗑 delete</button>
+      <button type="button" class="ghost-btn an-del" title="delete this visitor's hits for good">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 6.5h16M9.5 6.5V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.7M6.2 6.5l.9 12.7a1.6 1.6 0 0 0 1.6 1.5h6.6a1.6 1.6 0 0 0 1.6-1.5l.9-12.7M10 10.4v6.4M14 10.4v6.4"/>
+        </svg>delete</button>
     </div>
     <div class="an-vbody"></div>`;
   el.querySelector('.an-hide').addEventListener('click', async (e) => {
