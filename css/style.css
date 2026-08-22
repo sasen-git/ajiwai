@@ -3092,6 +3092,10 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .av-banner {
   display: block; width: 100vw; margin: -0.6rem calc(50% - 50vw) 0;
   height: clamp(150px, 26vw, 260px); object-fit: cover;
+  /* the lower fifth dissolves into the page, so the banner reads as part of
+     the room rather than a rectangle sitting on it */
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
 }
 
 /* the arrival: a thick curtain comes down and settles into plain colour.
