@@ -87,7 +87,11 @@ export async function releaseOrder(env, db, order, { force = false } = {}) {
     .bind(now, order.id).run();
   if (!claim.meta?.changes) return { orderId: order.id, result: 'skipped', reason: 'not_held' };
 
-  const amount = (order.total_cents || 0) - (order.application_fee_cents || 0);
+  // Artwork share net of commission, plus the buyer-paid shipping in full —
+  // commission applies to the artwork alone, and the artist is the one buying
+  // the actual label (they keep any saving, they eat any overage).
+  const amount = (order.total_cents || 0) - (order.application_fee_cents || 0)
+    + (order.shipping_cents || 0);
   if (amount <= 0) {
     await db.prepare("UPDATE orders SET payout_status = 'held', updated_at = ? WHERE id = ?")
       .bind(Date.now(), order.id).run();

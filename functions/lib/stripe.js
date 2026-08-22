@@ -103,6 +103,7 @@ export function transfersStatus(account) {
 // docs/PAYOUTS_ARCHITECTURE.md.
 export async function createCheckoutSession(env, {
   currency, name, unitAmount, orderId, successUrl, cancelUrl,
+  shippingCents = 0, shipCountry = 'US',
 }) {
   const session = await request(env, {
     path: '/v1/checkout/sessions',
@@ -118,10 +119,21 @@ export async function createCheckoutSession(env, {
         },
         quantity: 1,
       }],
+      // The buyer-paid shipping line. One fixed rate per session: the price for
+      // the destination the buyer chose is decided BEFORE checkout, and the
+      // address form below is locked to that one country so the cheap-US-rate/
+      // Canadian-address mismatch cannot happen inside hosted Checkout.
+      shipping_options: shippingCents > 0 ? [{
+        shipping_rate_data: {
+          type: 'fixed_amount',
+          display_name: 'Packaged & shipped',
+          fixed_amount: { amount: shippingCents, currency: (currency || 'usd').toLowerCase() },
+        },
+      }] : undefined,
       payment_intent_data: { transfer_group: orderId },
-      // The artist has to ship somewhere: collect the buyer's address here.
-      // US + CA for launch — widening later is just adding country codes.
-      shipping_address_collection: { allowed_countries: ['US', 'CA'] },
+      // The artist has to ship somewhere: collect the buyer's address here,
+      // locked to the destination priced above.
+      shipping_address_collection: { allowed_countries: [shipCountry === 'CA' ? 'CA' : 'US'] },
       // Die with the reservation instead of outliving it by a day. 30 minutes is
       // Stripe's minimum; the reservation lasts 15 — a buyer who pays on a stale
       // session in the 15-minute gap still lands in the double-sale refund path,

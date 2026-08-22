@@ -33,6 +33,12 @@ function shapePublic(a) {
     quantity: a.quantity,
     status: a.status,
     shipFrom: a.ship_from,
+    // destination + buyer-paid shipping price, so the buy panel can show the
+    // exact cost before Stripe (null price = estimator default, resolved by
+    // /api/checkout — the panel shows "calculated at checkout" for those)
+    shipsTo: a.ships_to || 'us',
+    shipUsCents: a.ship_us_cents,
+    shipCaCents: a.ship_ca_cents,
     leadTime: a.lead_time,
     publishedAt: a.published_at,
     humanMade: !!a.ai_confirm_at,

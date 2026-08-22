@@ -1,5 +1,6 @@
 import { currentUser, json } from '../lib/session.js';
 import { createCheckoutSession, StripeError } from '../lib/stripe.js';
+import { estimateMaxCents } from '../lib/shipping-estimate.js';
 
 // Single-item checkout for a one-of-one artwork. The reservation + partial
 // unique index guarantee two buyers can't both purchase the same original.
@@ -27,6 +28,17 @@ export async function onRequestPost(context) {
   if (!art || art.status !== 'live') return json({ error: 'this piece isn’t available' }, 409);
   if (art.artist_id === user.id) return json({ error: 'that’s your own listing' }, 400);
   if (!art.price_cents) return json({ error: 'this piece has no price set' }, 409);
+
+  // Destination is decided before Stripe: the buyer's chosen country, validated
+  // against where the artist ships. The buyer pays the artist's set price for
+  // that destination, or the estimator's protective max when none was set.
+  const shipCountry = body.shipCountry === 'CA' ? 'CA' : 'US';
+  if (shipCountry === 'CA' && (art.ships_to || 'us') !== 'us_ca') {
+    return json({ error: 'no_ship_ca', message: 'This piece doesn’t ship to Canada.' }, 409);
+  }
+  const shippingCents = shipCountry === 'CA'
+    ? (art.ship_ca_cents ?? estimateMaxCents(art, 'CA'))
+    : (art.ship_us_cents ?? estimateMaxCents(art, 'US'));
 
   if (!context.env.STRIPE_SECRET_KEY) {
     await db.prepare(
@@ -80,19 +92,23 @@ export async function onRequestPost(context) {
   await db.prepare(
     `INSERT INTO orders
        (id, buyer_id, artist_id, artwork_id, artwork_snapshot, order_status, payment_status,
-        total_cents, currency, application_fee_cents, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+        total_cents, currency, application_fee_cents, shipping_cents, ship_country,
+        created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .bind(orderId, user.id, art.artist_id, art.id, snapshot,
       'pending_checkout', 'processing', art.price_cents, art.currency || 'USD',
-      feeCents, now, now).run();
+      feeCents, shippingCents, shipCountry, now, now).run();
 
   try {
     // Separate charges and transfers: the session is a plain platform charge.
     // feeCents is recorded on the order for accounting and drives the artist's
     // eventual transfer amount; it is NOT applied to the charge itself.
+    // Commission applies to the artwork alone — shipping passes through to the
+    // artist in full at payout.
     const session = await createCheckoutSession(context.env, {
       currency: art.currency, name: art.title || 'Artwork',
       unitAmount: art.price_cents,
+      shippingCents, shipCountry,
       orderId,
       successUrl: `${origin}/?checkout=success&order=${orderId}`,
       cancelUrl: `${origin}/?checkout=cancel&order=${orderId}`,
@@ -102,7 +118,8 @@ export async function onRequestPost(context) {
     await db.prepare(
       'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
       .bind(orderId, 'checkout_session_created',
-        JSON.stringify({ sessionId: session.id, feeCents, destination: ca.stripe_account_id }), Date.now()).run();
+        JSON.stringify({ sessionId: session.id, feeCents, shippingCents, shipCountry,
+          destination: ca.stripe_account_id }), Date.now()).run();
     return json({ url: session.url });
   } catch (e) {
     // roll back so the piece frees up immediately

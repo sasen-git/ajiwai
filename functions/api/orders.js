@@ -26,10 +26,13 @@ function shape(o, { forArtist = false } = {}) {
     payoutReleaseAt: o.payout_release_at || null,
     shippedAt: o.shipped_at || null,
     deliveredAt: o.delivered_at || null,
-    // artist take-home for this specific sale (respects per-artist fee_bps)
+    // artist take-home for this specific sale (respects per-artist fee_bps);
+    // shipping passes through in full on top of the net
     feeCents: o.application_fee_cents ?? null,
     netCents: (o.total_cents != null && o.application_fee_cents != null)
       ? o.total_cents - o.application_fee_cents : null,
+    shippingCents: o.shipping_cents ?? null,
+    shipCountry: o.ship_country || null,
     tracking: o.tracking || '',
     createdAt: o.created_at,
     cover: o.cover ? `/api/media/${o.cover}` : '',
