@@ -3160,38 +3160,51 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 #artist-view.room-arrive { background-color: var(--bg); background-image: none;
   animation: room-base 0.1s 2.9s forwards; }
 @keyframes room-base { to { background-color: var(--wall); background-image: var(--drape); } }
+/* The reveal is a fade, not a falling sheet. The old curtain animated the
+   HEIGHT of an opaque layer with a drop-shadow hem, so its bottom edge was
+   always a hard horizon travelling down the page — the harsh line. Now the
+   wall covers the section from the first frame and is revealed through a
+   MASK whose soft zone is a full viewport tall: the top is simply wall
+   before the bottom is, and no line exists anywhere for the eye to find.
+   mask-size 100% 300% with a gradient occupying the middle third means the
+   sweep's edge is as tall as the element itself — "fades in generally from
+   the top down", nothing sharp, nothing travelling. */
 #artist-view.room-arrive::before,
 #artist-view.room-arrive::after {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 0;
+  content: ''; position: absolute; inset: 0;
   z-index: -1; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 33%, transparent 66%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 33%, transparent 66%, transparent 100%);
+  -webkit-mask-size: 100% 300%;
+  mask-size: 100% 300%;
+  -webkit-mask-position: 0 100%;
+  mask-position: 0 100%;
+  animation: wall-fade 2.8s cubic-bezier(0.3, 0.75, 0.3, 1) forwards;
 }
 #artist-view.room-arrive::before {
   background-color: var(--wall);
   background-image: var(--drape);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
-  animation: curtain-drop 2.8s cubic-bezier(0.3, 0.75, 0.3, 1) forwards;
 }
 #artist-view.room-arrive::after {
   /* the folds: soft ripples, never stripes — kept faint enough to feel rather
-     than see, and wider than they are dark */
+     than see, and wider than they are dark; they dissolve once the wall lands */
   background-image:
     repeating-linear-gradient(90deg,
       rgba(0, 0, 0, 0) 0 14px, rgba(0, 0, 0, 0.05) 24px,
       rgba(0, 0, 0, 0) 34px, rgba(255, 255, 255, 0.025) 44px,
       rgba(0, 0, 0, 0) 54px);
-  animation: curtain-drop 2.8s cubic-bezier(0.3, 0.75, 0.3, 1) forwards,
+  animation: wall-fade 2.8s cubic-bezier(0.3, 0.75, 0.3, 1) forwards,
     curtain-settle 0.9s 2.5s ease-out forwards;
 }
-@keyframes curtain-drop {
-  from { height: 0; }
-  to   { height: 165vh; }
+@keyframes wall-fade {
+  to { -webkit-mask-position: 0 0%; mask-position: 0 0%; }
 }
 @keyframes curtain-settle {
   to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #artist-view.room-arrive { animation: none; background: var(--wall); }
-  #artist-view.room-arrive::before, #artist-view.room-arrive::after { animation: none; height: 0; }
+  #artist-view.room-arrive { animation: none; background: var(--wall); background-image: var(--drape); }
+  #artist-view.room-arrive::before, #artist-view.room-arrive::after { animation: none; content: none; }
 }
 
 /* the play glyph: part of the listening line until asked for more */
