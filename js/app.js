@@ -4159,6 +4159,11 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   // from the static dataset, the dressing from demoStudio(), and pieces open
   // through openDemoWork so no buy button ever appears on a museum classic.
   const isDemo = artistId === 'demo-vangogh';
+  // Who is looking must be settled before deciding what they see. On a cold
+  // share-link load, boot fires this before /api/me lands; computing `own`
+  // against a still-null account gave the owner a half-and-half page — prices
+  // (workMeta reads account live, later, in the template) but no owner strip.
+  await accountReady;
   const own = !!account && !account.demo && account.id === artistId && !isDemo;
   let card = null;
   let sections = {};
