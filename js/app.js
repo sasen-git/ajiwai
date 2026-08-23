@@ -5443,7 +5443,7 @@ async function renderPayoutBanner() {
     return;
   }
   if (s.status === 'unconfigured') {
-    el.innerHTML = '<span>Payouts aren’t enabled on this site yet — hang tight.</span>';
+    el.innerHTML = '<span>Payouts aren’t enabled on this site yet. Hang tight.</span>';
     return;
   }
   const label = s.detailsSubmitted ? 'Finish payout setup' : 'Set up payouts';
@@ -5655,7 +5655,7 @@ async function renderStudioSaved() {
     fig.appendChild(pinBtn('works', it.id, renderStudioSaved));
     fig.addEventListener('click', () => openArtPop(it));
     return fig;
-  }, { empty: 'nothing saved yet — tap ♥ anywhere in Explore' });
+  }, { empty: 'nothing saved yet. Tap ♥ anywhere in Explore' });
 }
 
 // Studio · Artists: who they follow.
@@ -5671,7 +5671,7 @@ async function renderStudioArtists() {
       el.classList.add('pinnable');
       el.appendChild(pinBtn('artists', c.id, renderStudioArtists));
       return el;
-    }, { size: 9, gridClass: 'artist-grid', empty: 'no favourite artists yet — follow someone from their page' });
+    }, { size: 9, gridClass: 'artist-grid', empty: 'no favourite artists yet. Follow someone from their page' });
   } catch { host.innerHTML = '<p class="pf-empty">could not load your artists</p>'; }
 }
 
@@ -5688,7 +5688,7 @@ async function renderStudioRooms() {
     { month: 'short', day: 'numeric' })} · ${rec.data.placed.length} piece${rec.data.placed.length === 1 ? '' : 's'}</span>`;
     card.addEventListener('click', () => { switchTab('match'); restoreProject(rec); });
     return card;
-  }, { size: 8, gridClass: 'rooms-grid', empty: 'no rooms in progress — build one in Match My Room' });
+  }, { size: 8, gridClass: 'rooms-grid', empty: 'no rooms in progress. Build one in Match My Room' });
 }
 
 // The Studio's shipping page: every sellable piece with its estimated carrier
@@ -5704,13 +5704,13 @@ async function renderStudioShipping() {
   try { pieces = (await (await fetch('/api/shipping')).json()).pieces ?? []; } catch { /* offline */ }
   if (!pieces.length) {
     el.replaceChildren(Object.assign(document.createElement('p'),
-      { className: 'pf-empty', textContent: 'no listings yet — shipping options appear here once you have work in the studio.' }));
+      { className: 'pf-empty', textContent: 'no listings yet; shipping options appear here once you have work in the studio.' }));
     return;
   }
   const band = (r) => `$${r[0]}–${r[1]}`;
   const centsVal = (c) => (c == null ? '' : String(Math.round(c / 100)));
   const estLine = (e) => (e.freight
-    ? 'over parcel size — needs freight or local delivery; set prices by hand'
+    ? 'over parcel size: needs freight or local delivery; set prices by hand'
     : `typical carrier cost — US ${band(e.us)} · Canada ${band(e.ca)}${e.method === 'tube' ? ' (rolls in a tube)' : ''}`);
 
   const save = async (payload, btn) => {
@@ -5720,7 +5720,7 @@ async function renderStudioShipping() {
       body: JSON.stringify(payload),
     });
     btn.disabled = false;
-    if (!r.ok) { showFlash('couldn’t save shipping — try again'); return false; }
+    if (!r.ok) { showFlash('couldn’t save shipping, try again'); return false; }
     showFlash('shipping saved');
     return true;
   };
@@ -5839,7 +5839,7 @@ function studioOrderCard(o) {
   if (o.orderStatus === 'paid' || o.orderStatus === 'preparing') {
     addBtn('mark shipped', () => {
       const t = window.prompt('Tracking number (required for payout).\n'
-        + 'Ship INSURED for the sale price — a piece damaged in transit is then '
+        + 'Ship INSURED for the sale price: a piece damaged in transit is then '
         + "the carrier's bill, not yours:", o.tracking || '');
       if (t === null) return; // cancelled the prompt
       if (!t.trim()) {

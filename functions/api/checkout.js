@@ -58,7 +58,7 @@ export async function onRequestPost(context) {
   if (!ca || ca.transfers_status !== 'active') {
     return json({
       error: 'artist_not_payout_ready',
-      message: 'This piece isn’t quite ready for checkout — the artist is finishing payout setup.',
+      message: 'This piece isn’t quite ready for checkout: the artist is finishing payout setup.',
     }, 409);
   }
 
