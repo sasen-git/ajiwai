@@ -511,6 +511,9 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
 
         <label class="us-f wide"><span>Ships from</span>
           ${locationHtml({ id: 'f-shipfrom', value: f.shipFrom, extraCities: homeCities })}</label>
+        <p class="us-hint">When a piece sells, ship it insured for the sale price, with tracking.
+          Insurance protects you: damage in transit becomes the carrier's claim, and the buyer
+          is refunded from the held payment either way.</p>
 
         <label class="us-f wide"><span>Tags</span>
           <input id="f-tags" maxlength="400" value="${esc(f.tags)}"

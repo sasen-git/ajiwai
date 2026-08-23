@@ -5569,7 +5569,9 @@ function studioOrderCard(o) {
   if (o.orderStatus === 'paid') addBtn('mark preparing', () => act('prepare'));
   if (o.orderStatus === 'paid' || o.orderStatus === 'preparing') {
     addBtn('mark shipped', () => {
-      const t = window.prompt('Tracking number (required for payout):', o.tracking || '');
+      const t = window.prompt('Tracking number (required for payout).\n'
+        + 'Ship INSURED for the sale price — a piece damaged in transit is then '
+        + "the carrier's bill, not yours:", o.tracking || '');
       if (t === null) return; // cancelled the prompt
       if (!t.trim()) {
         showFlash('A tracking number is required to mark this shipped. For a hand-delivered piece, have the buyer confirm receipt instead.');

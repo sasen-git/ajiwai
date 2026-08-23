@@ -63,6 +63,11 @@ Release policy, all overridable by vars:
 
 - `orders.delivered_at` is set when the buyer confirms receipt (a new buyer action), or auto
   assumed at `shipped_at + IN_TRANSIT_DAYS` (default 7) when the buyer stays silent.
+- Insured shipping is REQUIRED on every sale (declared value = sale price).
+  This is what protects the ARTIST: a damage refund before release costs the
+  platform nothing (the charge was never transferred) and the buyer is whole,
+  but without insurance the artist alone eats a piece destroyed in transit.
+  With it, the destroyed piece is the carrier's claim. Decided 2026-08-23.
 - The Transfer fires at `delivered_at + RETURN_WINDOW_DAYS` (default 7). This matches the
   buyer's 7-day change-of-mind window, so a return almost always lands before the artist is
   paid and no clawback is needed.

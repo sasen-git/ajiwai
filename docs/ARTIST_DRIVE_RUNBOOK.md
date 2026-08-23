@@ -232,6 +232,11 @@ The `GOOGLE_CLIENT_ID` in `wrangler.toml` is public by design and does not chang
 
 ## What an artist experiences
 
+**Shipping rule (2026-08-23):** every sold piece ships **insured for the sale
+price, with tracking**. Stated in the listing wizard's shipping step, repeated
+in the mark-shipped prompt. The buyer's damage refund comes out of the held
+payout either way; insurance is what makes the artist whole via the carrier.
+
 1. Opens your link, enters their code.
 2. Signs in with Google, or "email me a code" (6 digits, valid 10 minutes).
 3. Picks the artist role and fills in a short profile.
