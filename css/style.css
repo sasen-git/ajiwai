@@ -3372,3 +3372,16 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   gap: 0.9rem; }
 .rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 0.9rem; }
+
+/* ---- pinnable cards ---------------------------------------------------------- */
+.pinnable { position: relative; }
+.pin-btn {
+  position: absolute; top: 8px; left: 8px; z-index: 3;
+  border: none; border-radius: 999px; width: 30px; height: 30px;
+  background: rgba(255, 255, 255, 0.85); color: var(--muted);
+  font-size: 0.95rem; line-height: 1; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s, color 0.15s;
+}
+.pinnable:hover .pin-btn, .pin-btn.on { opacity: 1; }
+.pin-btn.on { color: var(--logo-blue); }
+@media (hover: none) { .pin-btn { opacity: 1; } }

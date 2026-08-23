@@ -120,6 +120,20 @@ export async function onRequestPost(context) {
     await db.prepare('UPDATE users SET prefs = ? WHERE id = ?')
       .bind(JSON.stringify(p), user.id).run();
 
+  } else if (section === 'pins') {
+    // Pinned saves and pinned artists: they hold the top of the Studio's Saved
+    // and Artists tabs while everything else stays chronological. Merged like
+    // the explore filter — this section owns prefs.pins and nothing else.
+    let prefs = {};
+    try { prefs = JSON.parse((await db.prepare('SELECT prefs FROM users WHERE id = ?')
+      .bind(user.id).first())?.prefs || '{}') || {}; } catch { /* fresh */ }
+    prefs.pins = {
+      works: (Array.isArray(body.works) ? body.works : []).slice(0, 200).map((v) => clip(v, 60)),
+      artists: (Array.isArray(body.artists) ? body.artists : []).slice(0, 200).map((v) => clip(v, 60)),
+    };
+    await db.prepare('UPDATE users SET prefs = ? WHERE id = ?')
+      .bind(JSON.stringify(prefs), user.id).run();
+
   } else if (section === 'explore') {
     // The Explore medium filter, remembered per account so it follows the
     // person across devices. Merged rather than overwritten: this section owns

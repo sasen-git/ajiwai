@@ -2052,7 +2052,9 @@ function renderAccount() {
   $('admin-btn').hidden = !account?.isAdmin;
   $('saved-btn').hidden = true; // saves live in the Studio / profile now
   $('orders-btn').hidden = !account || !!account.demo;
-  $('settings-btn').hidden = !account; // gear visible in demo too (view-only there)
+  // Real artists find settings inside the Studio; the header gear is for
+  // buyers and the demo (view-only there).
+  $('settings-btn').hidden = !account || (!account.demo && account.roles.includes('artist'));
   if (account) $('signin-hint')?.classList.remove('show'); // signed in — nudge no longer needed
   if (account) $('account-name').textContent = account.name || account.email;
   // keep the pre-paint header cache current, so the next page load renders
@@ -2368,6 +2370,12 @@ async function initAccount() {
   }
   markAccountReady();   // signed in or genuinely signed out: either is an answer
   if (!account) { renderAccount(); return; }
+  if (account.prefs?.pins) {
+    adoptPins(account.prefs.pins);
+    try { localStorage.setItem('ajw_pins', JSON.stringify(account.prefs.pins)); } catch { /* fine */ }
+  } else {
+    try { adoptPins(JSON.parse(localStorage.getItem('ajw_pins') || 'null')); } catch { /* none */ }
+  }
   // The account's saved Explore filter outranks the device's, so the selection
   // follows the person to a new machine rather than the machine's last visitor.
   if (account.prefs?.explore?.mediums && adoptMediumSel(account.prefs.explore.mediums)) {
@@ -2981,11 +2989,14 @@ function renderWizardStep() {
 
 const likedSet = new Set();
 
+let likedOrder = [];
+
 async function loadLikes() {
   if (!account) return;
   try {
     const d = await (await fetch('/api/likes')).json();
     likedSet.clear();
+    likedOrder = d.likes.map(String);   // newest-first, straight from the API
     d.likes.forEach((id) => likedSet.add(String(id)));
   } catch { /* offline */ }
 }
@@ -4257,12 +4268,13 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
         ${isDemo ? '<p class="av-demo">a demonstration room · museum classics, not for sale · dress it yourself from the studio</p>'
     : own && !asVisitor
       ? `<div class="av-owner">
+          <button type="button" class="btn small" id="av-customize">\u2726 customize your storefront</button>
           <button type="button" class="btn small" id="av-manage">manage in studio</button>
           <button type="button" class="ghost-btn" id="av-asvisitor">view as visitor</button>
         </div>`
       : '<button type="button" class="btn small" id="av-follow">follow</button>'}
         <button type="button" class="share-btn" id="av-share" title="Copy a link to this page">
-          ${SHARE_SVG}<span class="share-label">share</span></button>
+          ${SHARE_SVG}<span class="share-label">${own && !asVisitor ? 'share your page' : 'share'}</span></button>
       </div>
     </div>
     ${featuredList.map((f, k) => `
@@ -4307,6 +4319,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     </div>
     ${isDemo || own ? '' : '<p class="av-report"><button type="button" id="av-report">report this seller</button></p>'}
     ${own && asVisitor ? '<button type="button" id="av-exit-visitor">← exit visitor view</button>' : ''}`;
+  $('av-customize')?.addEventListener('click', () => openRoomEditor());
   $('av-manage')?.addEventListener('click', () => switchTab('studio'));
   $('av-asvisitor')?.addEventListener('click', () =>
     openArtistView(artistId, { asVisitor: true, arrive: false }));
@@ -5033,13 +5046,9 @@ async function renderStudio() {
         <button type="button" class="sf-count" data-list="followers"><b>–</b> followers</button>
         <button type="button" class="sf-count" data-list="following"><b>–</b> following</button>
       </p>
-      <div class="sf-actions" id="sf-actions">
-        ${account.demo ? '' : `<button type="button" class="share-btn" id="sf-share"
-          title="Copy a link to your page">${SHARE_SVG}<span class="share-label">share your page</span></button>`}
-      </div>
+      <div class="sf-actions" id="sf-actions"></div>
       <div class="sf-edits" id="sf-edits"></div>
     </div>`;
-  $('sf-share')?.addEventListener('click', () => copyRoomLink(account.id, $('sf-share')));
   if (!account.demo) {
     $('sf-edits').replaceChildren(...editButtons(account));
     if (account.isAdmin) {
@@ -5051,17 +5060,14 @@ async function renderStudio() {
       $('sf-edits').appendChild(db);
     }
   }
-  {
-    // the room editor gets a visible button of its own — the demo included,
-    // where playing with the room is half the point of the tour
-    // In the card's flow, first in the actions row — not floated over the
-    // corner, where it sat on top of the artist's name on a phone.
+  // Customize and share live on the storefront itself now — you dress the room
+  // standing in it. The demo keeps its button here, where the tour begins.
+  if (account.demo) {
     const rb = document.createElement('button');
     rb.className = 'btn small sf-room';
     rb.type = 'button';
-    rb.textContent = '\u2726 customize your room';
-    rb.title = account.demo ? "Dress Vincent's room: it resets for every visitor"
-      : 'Your room: the wall, the hang, the entrance';
+    rb.textContent = '\u2726 customize your storefront';
+    rb.title = "Dress Vincent's room: it resets for every visitor";
     rb.addEventListener('click', openRoomEditor);
     $('sf-actions').prepend(rb);
   }
@@ -5435,6 +5441,19 @@ async function renderPayoutBanner() {
 async function renderSettings() {
   await accountReady;
   if (!account) { switchTab('gallery'); return; }
+  // Artists keep their settings inside the Studio — the gear lives there for
+  // them now. Buyers and the demo keep the standalone view.
+  if (!account.demo && account.roles.includes('artist')) {
+    studioLandTab = 'settings';
+    switchTab('studio');
+    return;
+  }
+  const home = $('settings-view');
+  if ($('settings-body').parentElement !== home) home.appendChild($('settings-body'));
+  renderSettingsBody();
+}
+
+function renderSettingsBody() {
   const priv = account.pubSections ?? {};
   $('settings-privacy').innerHTML = `
     <label class="mini-toggle"><input type="checkbox" id="pv-public"${account.publicProfile ? ' checked' : ''}> public profile</label>
@@ -5495,14 +5514,66 @@ function studioTab(name) {
     ship.hidden = name !== 'shipping';
     if (name === 'shipping') renderStudioShipping();
   }
-  for (const t of ['saved', 'artists', 'rooms']) {
+  for (const t of ['saved', 'artists', 'rooms', 'settings']) {
     const pane = $(`stab-${t}`);
     if (pane) pane.hidden = name !== t;
   }
   if (name === 'saved') renderStudioSaved();
   if (name === 'artists') renderStudioArtists();
   if (name === 'rooms') renderStudioRooms();
+  if (name === 'settings') {
+    // one settings body, adopted wherever it is shown — the buyer view and
+    // this pane render the same nodes, so neither copy can drift
+    const pane = $('stab-settings');
+    if ($('settings-body').parentElement !== pane) pane.appendChild($('settings-body'));
+    renderSettingsBody();
+  }
 }
+
+// Pinned saves and artists hold the top of their Studio tabs; the rest stay
+// chronological. Device copy always, account copy when signed in — the same
+// arrangement the medium filter uses.
+const pinned = { works: new Set(), artists: new Set() };
+
+function adoptPins(data) {
+  pinned.works = new Set((data?.works ?? []).map(String));
+  pinned.artists = new Set((data?.artists ?? []).map(String));
+}
+
+function persistPins() {
+  const data = { works: [...pinned.works], artists: [...pinned.artists] };
+  try { localStorage.setItem('ajw_pins', JSON.stringify(data)); } catch { /* private mode */ }
+  if (!account || account.demo) return;
+  clearTimeout(persistPins._t);
+  persistPins._t = setTimeout(() => {
+    fetch('/api/profile', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ section: 'pins', ...data }),
+    }).catch(() => { /* the device copy still holds */ });
+  }, 600);
+}
+
+function pinBtn(kind, id, redraw) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `pin-btn${pinned[kind].has(String(id)) ? ' on' : ''}`;
+  b.title = pinned[kind].has(String(id)) ? 'unpin' : 'pin to the top';
+  b.textContent = pinned[kind].has(String(id)) ? '★' : '☆';
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const k = String(id);
+    if (pinned[kind].has(k)) pinned[kind].delete(k); else pinned[kind].add(k);
+    persistPins();
+    redraw();
+  });
+  return b;
+}
+
+// pinned first (their own order preserved), the rest as given
+const pinnedFirst = (items, kind, idOf) => [
+  ...items.filter((x) => pinned[kind].has(String(idOf(x)))),
+  ...items.filter((x) => !pinned[kind].has(String(idOf(x)))),
+];
 
 // A section that pages instead of scrolling forever. Twelve at a time, with
 // prev/next underneath when there is more than one page.
@@ -5536,12 +5607,18 @@ function pagedGrid(host, items, makeEl, { size = 12, empty = 'nothing here yet',
 // Studio · Saved: everything they have hearted, pieces first.
 async function renderStudioSaved() {
   await Promise.all([catalogReady, loadLiveArtworks(), loadLikes()]);
-  const items = exploreItemsAll().filter((it) => likedSet.has(it.id));
+  // newest hearts first (the API returns likes newest-first), pinned above all
+  const order = new Map(likedOrder.map((id, i) => [String(id), i]));
+  const items = pinnedFirst(
+    exploreItemsAll().filter((it) => likedSet.has(it.id))
+      .sort((a, b) => (order.get(String(a.id)) ?? 1e9) - (order.get(String(b.id)) ?? 1e9)),
+    'works', (it) => it.id);
   pagedGrid($('stu-saved'), items, (it, i) => {
     const fig = document.createElement('figure');
-    fig.className = 'gallery-item';
+    fig.className = 'gallery-item pinnable';
     fig.innerHTML = artImgTag(it.image, it.title, it, i);
     fig.appendChild(heartBtn(it.id));
+    fig.appendChild(pinBtn('works', it.id, renderStudioSaved));
     fig.addEventListener('click', () => openArtPop(it));
     return fig;
   }, { empty: 'nothing saved yet — tap ♥ anywhere in Explore' });
@@ -5554,8 +5631,13 @@ async function renderStudioArtists() {
     const fol = account?.demo
       ? { following: demoFollowing((await (await fetch('/api/artists')).json()).artists) }
       : await (await fetch('/api/follows')).json();
-    pagedGrid(host, fol.following ?? [], (c) => artistCardEl(c, true, !account?.demo),
-      { size: 9, gridClass: 'artist-grid', empty: 'no favourite artists yet — follow someone from their page' });
+    const cards = pinnedFirst(fol.following ?? [], 'artists', (c) => c.id);
+    pagedGrid(host, cards, (c) => {
+      const el = artistCardEl(c, true, !account?.demo);
+      el.classList.add('pinnable');
+      el.appendChild(pinBtn('artists', c.id, renderStudioArtists));
+      return el;
+    }, { size: 9, gridClass: 'artist-grid', empty: 'no favourite artists yet — follow someone from their page' });
   } catch { host.innerHTML = '<p class="pf-empty">could not load your artists</p>'; }
 }
 

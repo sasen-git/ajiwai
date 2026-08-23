@@ -73,7 +73,7 @@
     set('admin-btn', on && !!st.admin);
     set('account-name', on);
     set('notif-btn', on);
-    set('settings-btn', on);
+    set('settings-btn', on && !(st.mode === 'in' && st.artist)); // artists: gear lives in the Studio
     set('signout-btn', on);
     const name = document.getElementById('account-name');
     if (name && on) name.textContent = st.name || '';
@@ -95,7 +95,9 @@
     if (st.admin) links.push('<a href="/app?tab=admin">backstage</a>');
     links.push(`<a class="who" id="account-name" href="/app?tab=profile"${demo ? ' title="demo view"' : ''}>${esc(st.name)}</a>`);
     links.push(`<a id="notif-btn" href="/app?notifications=1" title="Notifications" aria-label="Notifications">${BELL}</a>`);
-    links.push('<a id="settings-btn" href="/app?tab=settings" title="Settings">⚙</a>');
+    if (!(st.mode === 'in' && st.artist)) {
+      links.push('<a id="settings-btn" href="/app?tab=settings" title="Settings">⚙</a>');
+    }
     links.push('<a id="signout-btn" href="#">sign out</a>');
     box.innerHTML = links.join('');
 
