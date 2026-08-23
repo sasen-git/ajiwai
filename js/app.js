@@ -3674,9 +3674,18 @@ function openArtPop(it) {
     : [{ thumb: it.image, full: it.image, role: '' }]).filter((sh) => sh.full);
   $('art-pop-body').innerHTML = `
     <div class="art-main">
-      <img class="art-zoom" src="${esc(it.image)}" alt="${esc(it.title)}"
-        title="${shots.length > 1 ? 'view all photos' : 'view full size'}">
-      ${shots.length > 1 ? `<span class="art-count">${shots.length} photos</span>` : ''}
+      <div class="art-stage">
+        ${shots.length > 1 ? '<button type="button" class="art-nav art-prev" aria-label="previous photo">‹</button>' : ''}
+        <img class="art-zoom" src="${esc(it.image)}" alt="${esc(it.title)}"
+          title="${shots.length > 1 ? 'view all photos' : 'view full size'}">
+        ${shots.length > 1 ? '<button type="button" class="art-nav art-next" aria-label="next photo">›</button>' : ''}
+        ${shots.length > 1 ? `<span class="art-count">${shots.length} photos</span>` : ''}
+      </div>
+      ${shots.length > 1 ? `<div class="work-thumbs art-thumbs">${shots.map((sh, i) => `
+        <button type="button" class="work-thumb${i === 0 ? ' on' : ''}" data-i="${i}"
+          title="${esc(PHOTO_ROLE[sh.role] || sh.role || `photo ${i + 1}`)}">
+          <img src="${esc(sh.thumb || sh.full)}" alt="" loading="lazy">
+        </button>`).join('')}</div>` : ''}
     </div>
     <div class="art-info">
       <h2>${esc(it.title)}</h2>
@@ -3707,8 +3716,33 @@ function openArtPop(it) {
     </div>`;
   $('art-pop').hidden = false;
   document.body.classList.add('modal-open');
+  // The hero pages in place — arrows, thumb rail, a swipe on touch — and a
+  // click expands to the full-size viewer at the photo you are on.
+  let shotAt = 0;
+  const setShot = (i) => {
+    shotAt = (i + shots.length) % shots.length;
+    const hero = $('art-pop-body').querySelector('.art-zoom');
+    if (hero) hero.src = shots[shotAt].full || shots[shotAt].thumb;
+    $('art-pop-body').querySelectorAll('.art-thumbs .work-thumb')
+      .forEach((t) => t.classList.toggle('on', Number(t.dataset.i) === shotAt));
+  };
   $('art-pop-body').querySelector('.art-zoom')?.addEventListener('click',
-    () => openPhotoView(shots, 0));
+    () => openPhotoView(shots, shotAt));
+  $('art-pop-body').querySelector('.art-prev')?.addEventListener('click', () => setShot(shotAt - 1));
+  $('art-pop-body').querySelector('.art-next')?.addEventListener('click', () => setShot(shotAt + 1));
+  $('art-pop-body').querySelectorAll('.art-thumbs .work-thumb').forEach((t) =>
+    t.addEventListener('click', () => setShot(Number(t.dataset.i))));
+  {
+    const stage = $('art-pop-body').querySelector('.art-stage');
+    let tx = null;
+    stage?.addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+    stage?.addEventListener('touchend', (e) => {
+      if (tx == null) return;
+      const dx = e.changedTouches[0].clientX - tx;
+      tx = null;
+      if (Math.abs(dx) > 40 && shots.length > 1) setShot(shotAt + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+  }
   $('art-save').addEventListener('click', async () => {
     await toggleLike(it.id, null);
     $('art-save').textContent = likedSet.has(it.id) ? '♥ saved' : '♡ save';

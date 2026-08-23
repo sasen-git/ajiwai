@@ -3398,3 +3398,19 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .pinnable:hover .pin-btn, .pin-btn.on { opacity: 1; }
 .pin-btn.on { color: var(--logo-blue); }
 @media (hover: none) { .pin-btn { opacity: 1; } }
+
+/* ---- the artwork panel's hero pages in place ------------------------------- */
+.art-main { flex-direction: column; }
+.art-stage { position: relative; width: 100%; display: flex; align-items: flex-start; }
+.art-thumbs { margin-top: 0.6rem; }
+.art-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  border: none; border-radius: 999px; width: 34px; height: 34px; cursor: pointer;
+  background: rgba(12, 12, 12, 0.45); color: #f2f2f2; font-size: 1.25rem; line-height: 1;
+  opacity: 0; transition: opacity 0.15s, background 0.15s;
+}
+.art-prev { left: 8px; }
+.art-next { right: 8px; }
+.art-stage:hover .art-nav { opacity: 1; }
+.art-nav:hover { background: rgba(12, 12, 12, 0.7); }
+@media (hover: none) { .art-nav { opacity: 1; } }
