@@ -67,7 +67,7 @@
     };
     const on = st.mode !== 'out';
     set('signin-btn', !on);
-    set('saved-btn', on);
+    set('saved-btn', false); // retired: saves live in the Studio / profile
     set('orders-btn', st.mode === 'in'); // the demo account has no orders
     set('studio-btn', on && !!st.artist);
     set('admin-btn', on && !!st.admin);
@@ -89,7 +89,7 @@
       return;
     }
     const demo = st.mode === 'demo';
-    const links = ['<a href="/app?tab=saved">♥ saved</a>'];
+    const links = []; // saves live in the Studio / profile now, not the header
     if (!demo) links.push('<a href="/app?tab=orders">orders</a>');
     if (st.artist) links.push('<a href="/app?tab=studio">studio</a>');
     if (st.admin) links.push('<a href="/app?tab=admin">backstage</a>');

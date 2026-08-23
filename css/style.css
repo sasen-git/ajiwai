@@ -3335,3 +3335,40 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   font-size: 0.72rem; color: #f2f2f2; background: rgba(12, 12, 12, 0.62);
   border-radius: 999px; padding: 0.15rem 0.6rem; pointer-events: none;
 }
+
+/* ---- storefront head: counts, owner strip, selling/sold ------------------- */
+.av-counts { margin: 0.15rem 0 0.4rem; font-size: 0.85rem; color: var(--muted); }
+.av-counts b { color: var(--ink); font-weight: 600; }
+.av-owner { display: flex; gap: 0.8rem; align-items: center; margin: 0.4rem 0; }
+#av-exit-visitor {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 1.2rem; z-index: 30;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  font: inherit; font-size: 0.85rem; border-radius: 999px; padding: 0.45rem 1.1rem;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); cursor: pointer;
+}
+.av-sect { font-family: 'EBGaramond', Georgia, serif; font-weight: 500;
+  font-size: 1.2rem; margin: 1.4rem 0 0.7rem; }
+.av-works.av-sold { opacity: 0.88; }
+
+/* ---- explore search --------------------------------------------------------- */
+.esearch { display: inline-flex; align-items: baseline; gap: 0.4rem; }
+#explore-q {
+  border: none; border-bottom: 1px dashed var(--line); background: none;
+  font-family: inherit; font-size: 0.82rem; color: var(--ink);
+  padding: 0.15rem 0; width: 11em;
+}
+#explore-q:focus { outline: none; border-bottom-color: var(--ink); border-bottom-style: solid; }
+#explore-scope {
+  border: none; border-bottom: 1px dashed var(--line); background: none;
+  font-family: inherit; font-size: 0.82rem; font-style: italic; color: var(--muted);
+  padding: 0.15rem 0;
+}
+
+/* ---- paged sections --------------------------------------------------------- */
+.page-nav { display: flex; align-items: center; justify-content: center;
+  gap: 1rem; margin: 1rem 0 0.4rem; font-size: 0.85rem; color: var(--muted); }
+.page-nav button[disabled] { opacity: 0.35; cursor: default; }
+.artist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.9rem; }
+.rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.9rem; }

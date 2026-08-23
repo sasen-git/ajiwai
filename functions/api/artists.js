@@ -26,12 +26,17 @@ export async function onRequestGet(context) {
 
   if (id) {
     const u = await env.DB.prepare(
-      `SELECT u.*, (SELECT COUNT(*) FROM follows f WHERE f.artist_id = u.id) AS fc
+      `SELECT u.*, (SELECT COUNT(*) FROM follows f WHERE f.artist_id = u.id) AS fc,
+              (SELECT COUNT(*) FROM follows f2 WHERE f2.follower_id = u.id) AS fn
        FROM users u WHERE u.id = ? AND u.public_profile != 0`).bind(id).first();
     if (!u) return json({ error: 'not found' }, 404);
     let pub = {};
     try { pub = JSON.parse(u.pub_sections || '{}'); } catch { /* none */ }
     const detail = { artist: artistCard(u, u.fc), sections: {} };
+    // Counts are public even where the lists are private — the storefront head
+    // shows both numbers to everyone, signed in or not.
+    detail.artist.followers = Number(u.fc || 0);
+    detail.artist.following = Number(u.fn || 0);
     // how their room is dressed — public presentation data, validated on write
     try { detail.studio = JSON.parse(u.studio || '{}'); } catch { detail.studio = {}; }
     if (pub.follows) {

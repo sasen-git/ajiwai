@@ -571,6 +571,14 @@
           <button type="button" data-feed="all">All</button>
           <button type="button" data-feed="picks">Tastemaker picks</button>
         </div>
+        <span class="esearch">
+          <input id="explore-q" type="search" placeholder="search…" autocomplete="off">
+          <select id="explore-scope" title="What to search">
+            <option value="art">artwork</option>
+            <option value="artists">artists</option>
+            <option value="saves">my saves</option>
+          </select>
+        </span>
         <div class="mfilter" id="mfilter">
           <button type="button" id="mfilter-btn" aria-haspopup="true"
             aria-expanded="false">any medium <i aria-hidden="true">▾</i></button>
@@ -719,6 +727,9 @@
         <button type="button" class="stab active" data-stab="listings">Listings</button>
         <button type="button" class="stab" data-stab="sales">Sales</button>
         <button type="button" class="stab" data-stab="shipping">Shipping</button>
+        <button type="button" class="stab" data-stab="saved">Saved</button>
+        <button type="button" class="stab" data-stab="artists">Artists</button>
+        <button type="button" class="stab" data-stab="rooms">Rooms</button>
       </nav>
       <div id="stab-listings" class="stab-panel">
         <div class="studio-subhead">
@@ -733,6 +744,9 @@
       <div id="stab-sales" class="stab-panel" hidden>
         <div id="studio-orders"></div>
       </div>
+      <div id="stab-saved" class="stab-panel" hidden><div id="stu-saved"></div></div>
+      <div id="stab-artists" class="stab-panel" hidden><div id="stu-artists"></div></div>
+      <div id="stab-rooms" class="stab-panel" hidden><div id="stu-rooms"></div></div>
       <div id="stab-shipping" class="stab-panel" hidden>
         <div id="studio-shipping"></div>
       </div>

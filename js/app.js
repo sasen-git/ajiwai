@@ -2050,7 +2050,7 @@ function renderAccount() {
   $('studio-btn').hidden = !account?.roles.includes('artist');
 
   $('admin-btn').hidden = !account?.isAdmin;
-  $('saved-btn').hidden = !account;
+  $('saved-btn').hidden = true; // saves live in the Studio / profile now
   $('orders-btn').hidden = !account || !!account.demo;
   $('settings-btn').hidden = !account; // gear visible in demo too (view-only there)
   if (account) $('signin-hint')?.classList.remove('show'); // signed in — nudge no longer needed
@@ -3070,6 +3070,10 @@ function renderProfileLikes() {
 async function renderProfile() {
   await accountReady;
   if (!account) { switchTab('gallery'); openAuthPop(); return; }
+  // An artist's profile IS their storefront now — the exhibition, not the
+  // backstage. The demo goes straight to the visitor view of Vincent's room.
+  if (account.demo) { openArtistView('demo-vangogh'); return; }
+  if (account.roles.includes('artist')) { openArtistView(account.id); return; }
   if (account.demo) {
     $('pf-edits').replaceChildren();
     const vg = await loadVanGogh();
@@ -3430,6 +3434,13 @@ function adoptMediumSel(data) {
   return true;
 }
 
+// The Explore search: a query plus a scope. 'art' searches the grid, 'artists'
+// searches people (the grid becomes artist cards), 'saves' searches only what
+// this person has hearted.
+let exploreQ = '';
+let exploreScope = 'art';
+let artistsDirCache = null;
+
 // A tag someone clicked on, filtering Explore until they clear it. This is what
 // makes the tags an artist types worth typing: they are a way in, not decoration.
 let exploreTag = '';
@@ -3479,6 +3490,9 @@ function exploreItems() {
   let out = items.filter((it) => {
     if (!mediumSelMatches(itemText(it))) return false;
     if (exploreTag && !hasTag(it, exploreTag)) return false;
+    if (exploreScope === 'saves' && !likedSet.has(it.id)) return false;
+    if (exploreQ && !`${it.title} ${it.artistName} ${itemText(it)}`
+      .toLowerCase().includes(exploreQ.toLowerCase())) return false;
     if (price) {
       const [lo, hi] = price.split('-').map(Number);
       const p = (it.priceCents ?? 0) / 100;
@@ -3520,12 +3534,30 @@ function exploreItems() {
   return out;
 }
 
+// Searching for people rather than pieces: the grid becomes artist cards,
+// filtered by whatever the query matches — name, place, tags, identity, bio.
+async function renderArtistResults(grid) {
+  if (!artistsDirCache) {
+    try { artistsDirCache = (await (await fetch('/api/artists')).json()).artists ?? []; }
+    catch { artistsDirCache = []; }
+  }
+  const q = exploreQ.toLowerCase();
+  const hay = (c) => `${c.name} ${c.fullName || ''} ${c.location || ''} ${c.bio || ''} ${
+    (c.tags ?? []).join(' ')} ${(c.identity ?? []).join(' ')}`.toLowerCase();
+  const hits = q ? artistsDirCache.filter((c) => hay(c).includes(q)) : artistsDirCache;
+  grid.replaceChildren();
+  grid.appendChild(Object.assign(document.createElement('div'), { id: 'artist-results' }));
+  pagedGrid($('artist-results'), hits, (c) => artistCardEl(c, false, !!account && !account.demo),
+    { size: 9, gridClass: 'artist-grid', empty: q ? `no artists match “${esc(exploreQ)}”` : 'no artists yet' });
+}
+
 function renderExplore() {
   const grid = $('gallery-grid');
   // The whole control bar — feed tabs, medium filter, tag chip, price — is a
   // signed-in feature. Signed out there is nothing to press.
   const bar = $('explore-bar');
   if (bar) bar.hidden = !account;
+  if (exploreScope === 'artists') { renderArtistResults(grid); return; }
   const items = exploreItems();
   // An empty grid under "Tastemaker picks" reads as a broken filter rather than
   // an empty history, so say which it is.
@@ -4117,11 +4149,17 @@ function ornateBorder(img, frameId, { minPx = 16, maxPx = 44 } = {}) {
   else img.addEventListener('load', go, { once: true });
 }
 
-async function openArtistView(artistId) {
+// Three explicit viewers, per the seam map: the DEMO (Vincent — no follow, no
+// report, museum captions), the OWNER (manage/view-as-visitor, no follow or
+// report on their own page), and the VISITOR (everyone else, and the owner when
+// they ask to see the page as one). asVisitor renders the owner as a visitor;
+// arrive:false keeps the curtain from replaying on such re-renders.
+async function openArtistView(artistId, { asVisitor = false, arrive = true } = {}) {
   // Vincent's room is the demo: same renderer, different sources. Works come
   // from the static dataset, the dressing from demoStudio(), and pieces open
   // through openDemoWork so no buy button ever appears on a museum classic.
   const isDemo = artistId === 'demo-vangogh';
+  const own = !!account && !account.demo && account.id === artistId && !isDemo;
   let card = null;
   let sections = {};
   let studio = {};
@@ -4197,6 +4235,8 @@ async function openArtistView(artistId) {
         <h2>${esc(card.name)}</h2>
         ${card.fullName ? `<p class="ac-full">${esc(card.fullName)}</p>` : ''}
         <p id="pf-line">${esc(line)}</p>
+        ${!isDemo ? `<p class="av-counts"><b>${Number(card.followers ?? 0)}</b> followers
+          · <b>${Number(card.following ?? 0)}</b> following</p>` : ''}
         <p id="pf-tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
         ${card.bio ? `<p id="pf-bio">${esc(card.bio)}</p>` : ''}
         <p class="artist-meta">${[
@@ -4209,8 +4249,13 @@ async function openArtistView(artistId) {
     : esc(studio.listening || 'in the studio')}${playerSrc
     ? ' <button type="button" id="av-play" title="play it here">\u25b8 play</button>' : ''}</p>
         <div id="av-player-slot"></div>` : ''}
-        ${isDemo ? '<p class="av-demo">a demonstration room \u00b7 museum classics, not for sale \u00b7 dress it yourself from the studio</p>'
-    : '<button type="button" class="btn small" id="av-follow">follow</button>'}
+        ${isDemo ? '<p class="av-demo">a demonstration room · museum classics, not for sale · dress it yourself from the studio</p>'
+    : own && !asVisitor
+      ? `<div class="av-owner">
+          <button type="button" class="btn small" id="av-manage">manage in studio</button>
+          <button type="button" class="ghost-btn" id="av-asvisitor">view as visitor</button>
+        </div>`
+      : '<button type="button" class="btn small" id="av-follow">follow</button>'}
         <button type="button" class="share-btn" id="av-share" title="Copy a link to this page">
           ${SHARE_SVG}<span class="share-label">share</span></button>
       </div>
@@ -4232,15 +4277,21 @@ async function openArtistView(artistId) {
     .map((e, _i) => `<figure class="gallery-item">${artImgTag(e.meta.image, e.meta.title, e.meta, _i)}</figure>`)
     .join('') || '<p class="pf-empty">nothing public yet</p>'}</div></div>` : ''}
     <div class="pf-section av-rest">
-      ${gridWorks.length
-    ? `<div class="av-works hang-${hang}">${gridWorks.map(({ w, i }) => `
+      ${(() => {
+    const fig = ({ w, i }) => `
           <figure class="gallery-item" data-i="${i}">
             ${artImgTag(w.media[0] ?? '', w.title, w, i)}
             ${w.status === 'sold' ? '<span class="orig-badge sold">sold</span>' : '<span class="orig-badge">original</span>'}
             <figcaption><strong>${esc(w.title)}</strong>
               <span>${esc(workMeta(w))}</span></figcaption>
-          </figure>`).join('')}</div>`
-    : ''}
+          </figure>`;
+    const selling = gridWorks.filter(({ w }) => w.status !== 'sold');
+    const soldW = gridWorks.filter(({ w }) => w.status === 'sold');
+    return `${selling.length ? `<h3 class="av-sect">selling</h3>
+      <div class="av-works hang-${hang}">${selling.map(fig).join('')}</div>` : ''}
+    ${soldW.length ? `<h3 class="av-sect">sold</h3>
+      <div class="av-works av-sold hang-${hang}">${soldW.map(fig).join('')}</div>` : ''}`;
+  })()}
       ${metWorks.length ? `<div class="pf-likes-grid">${metWorks.map((e, i) => `
           <figure class="gallery-item met-work" data-m="${i}">
             ${artImgTag(e.meta.image, e.meta.title, e.meta, i)}
@@ -4249,9 +4300,16 @@ async function openArtistView(artistId) {
           </figure>`).join('')}</div>` : ''}
       ${!works.length && !metWorks.length ? '<p class="pf-empty">no live works yet</p>' : ''}
     </div>
-    ${isDemo ? '' : '<p class="av-report"><button type="button" id="av-report">report this seller</button></p>'}`;
+    ${isDemo || own ? '' : '<p class="av-report"><button type="button" id="av-report">report this seller</button></p>'}
+    ${own && asVisitor ? '<button type="button" id="av-exit-visitor">← exit visitor view</button>' : ''}`;
+  $('av-manage')?.addEventListener('click', () => switchTab('studio'));
+  $('av-asvisitor')?.addEventListener('click', () =>
+    openArtistView(artistId, { asVisitor: true, arrive: false }));
+  $('av-exit-visitor')?.addEventListener('click', () =>
+    openArtistView(artistId, { arrive: false }));
   $('av-follow')?.addEventListener('click', async (e) => {
     if (!account) { openAuthPop(); return; }
+    if (account.id === artistId) { showFlash('this is your own page'); return; }
     const r = await fetch('/api/follows', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ artistId }),
@@ -4296,7 +4354,7 @@ async function openArtistView(artistId) {
   history.replaceState({}, '', share);
   // The wall bleeds in top to bottom as you arrive — the artist's default, and
   // theirs to turn off. Gesso needs no drama and reduced-motion asks for none.
-  if (studio.reveal !== false && wall !== 'gesso'
+  if (arrive && studio.reveal !== false && wall !== 'gesso'
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     void av.offsetWidth;   // restart the animation on every arrival
     av.classList.add('room-arrive');
@@ -4319,7 +4377,15 @@ function openRoomImage(src) {
 
 async function renderSaved() {
   await accountReady;
+  // Retired as a page: saves live in the Studio for artists and on the profile
+  // for buyers. Deep links to ?tab=saved exist in the wild, so this redirects
+  // rather than dying.
   if (!account) { openAuthPop(); switchTab('gallery'); return; }
+  if (account.roles.includes('artist')) { studioLandTab = 'saved'; switchTab('studio'); return; }
+  switchTab('profile'); return;
+}
+
+async function renderSavedRetired() {
   await Promise.all([catalogReady, loadLiveArtworks()]);
   const items = exploreItemsAll().filter((it) => likedSet.has(it.id));
   $('sv-art').classList.toggle('empty', !items.length);
@@ -4996,7 +5062,7 @@ async function renderStudio() {
   }
   wireAvatarClick($('storefront').querySelector('img, .sf-blank'));
   loadFollowCounts();
-  studioTab('listings'); // always land on Listings when opening the Studio
+  studioTab(studioLandTab || 'listings'); studioLandTab = null;
   if (account.demo) {
     // the demo storefront: public-domain works listed as they would be by a
     // real seller, one already sold. Nothing here is purchasable.
@@ -5410,6 +5476,10 @@ async function renderSettings() {
 }
 
 // The Studio's sub-tabs (Listings / Sales) — a curated workspace, not a dump.
+// Where the Studio should open next time it renders — set by redirects (the
+// retired Saved page) so deep links land on the right tab rather than Listings.
+let studioLandTab = null;
+
 function studioTab(name) {
   document.querySelectorAll('#studio-tabs .stab').forEach((b) =>
     b.classList.toggle('active', b.dataset.stab === name));
@@ -5420,6 +5490,84 @@ function studioTab(name) {
     ship.hidden = name !== 'shipping';
     if (name === 'shipping') renderStudioShipping();
   }
+  for (const t of ['saved', 'artists', 'rooms']) {
+    const pane = $(`stab-${t}`);
+    if (pane) pane.hidden = name !== t;
+  }
+  if (name === 'saved') renderStudioSaved();
+  if (name === 'artists') renderStudioArtists();
+  if (name === 'rooms') renderStudioRooms();
+}
+
+// A section that pages instead of scrolling forever. Twelve at a time, with
+// prev/next underneath when there is more than one page.
+function pagedGrid(host, items, makeEl, { size = 12, empty = 'nothing here yet', gridClass = 'pf-likes-grid' } = {}) {
+  if (!host) return;
+  let page = 0;
+  const draw = () => {
+    host.replaceChildren();
+    if (!items.length) { host.innerHTML = `<p class="pf-empty">${esc(empty)}</p>`; return; }
+    const total = Math.ceil(items.length / size);
+    page = Math.min(page, total - 1);
+    const grid = document.createElement('div');
+    grid.className = gridClass;
+    grid.replaceChildren(...items.slice(page * size, page * size + size)
+      .map((it, i) => makeEl(it, page * size + i)));
+    host.appendChild(grid);
+    if (total > 1) {
+      const nav = document.createElement('p');
+      nav.className = 'page-nav';
+      nav.innerHTML = `<button type="button" class="ghost-btn pg-prev"${page ? '' : ' disabled'}>‹ prev</button>
+        <span>${page + 1} / ${total}</span>
+        <button type="button" class="ghost-btn pg-next"${page < total - 1 ? '' : ' disabled'}>next ›</button>`;
+      nav.querySelector('.pg-prev').addEventListener('click', () => { page -= 1; draw(); });
+      nav.querySelector('.pg-next').addEventListener('click', () => { page += 1; draw(); });
+      host.appendChild(nav);
+    }
+  };
+  draw();
+}
+
+// Studio · Saved: everything they have hearted, pieces first.
+async function renderStudioSaved() {
+  await Promise.all([catalogReady, loadLiveArtworks(), loadLikes()]);
+  const items = exploreItemsAll().filter((it) => likedSet.has(it.id));
+  pagedGrid($('stu-saved'), items, (it, i) => {
+    const fig = document.createElement('figure');
+    fig.className = 'gallery-item';
+    fig.innerHTML = artImgTag(it.image, it.title, it, i);
+    fig.appendChild(heartBtn(it.id));
+    fig.addEventListener('click', () => openArtPop(it));
+    return fig;
+  }, { empty: 'nothing saved yet — tap ♥ anywhere in Explore' });
+}
+
+// Studio · Artists: who they follow.
+async function renderStudioArtists() {
+  const host = $('stu-artists');
+  try {
+    const fol = account?.demo
+      ? { following: demoFollowing((await (await fetch('/api/artists')).json()).artists) }
+      : await (await fetch('/api/follows')).json();
+    pagedGrid(host, fol.following ?? [], (c) => artistCardEl(c, true, !account?.demo),
+      { size: 9, gridClass: 'artist-grid', empty: 'no favourite artists yet — follow someone from their page' });
+  } catch { host.innerHTML = '<p class="pf-empty">could not load your artists</p>'; }
+}
+
+// Studio · Rooms: the rooms they are building in Match My Room, on this device.
+async function renderStudioRooms() {
+  let recs = [];
+  try { recs = (await projectTx('readonly', (s) => s.getAll())) ?? []; } catch { /* idb blocked */ }
+  recs.sort((x, y) => y.savedAt - x.savedAt);
+  pagedGrid($('stu-rooms'), recs, (rec) => {
+    const card = document.createElement('div');
+    card.className = 'saved-card';
+    card.innerHTML = `<img src="${rec.thumb}" alt="saved room" decoding="async" style="aspect-ratio: 4 / 3">
+      <span class="saved-date">${new Date(rec.savedAt).toLocaleDateString(undefined,
+    { month: 'short', day: 'numeric' })} · ${rec.data.placed.length} piece${rec.data.placed.length === 1 ? '' : 's'}</span>`;
+    card.addEventListener('click', () => { switchTab('match'); restoreProject(rec); });
+    return card;
+  }, { size: 8, gridClass: 'rooms-grid', empty: 'no rooms in progress — build one in Match My Room' });
 }
 
 // The Studio's shipping page: every sellable piece with its estimated carrier
@@ -7563,6 +7711,19 @@ function initMarketplaceUi() {
         x.classList.toggle('active', x === b));
       renderExplore();
     }));
+  let qTimer = null;
+  $('explore-q').addEventListener('input', () => {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => {
+      exploreQ = $('explore-q').value.trim();
+      renderExplore();
+    }, 200);
+  });
+  $('explore-scope').addEventListener('change', () => {
+    exploreScope = $('explore-scope').value;
+    if (exploreScope === 'saves' && account) loadLikes();
+    renderExplore();
+  });
   renderMediumPop();
   try { adoptMediumSel(JSON.parse(localStorage.getItem('ajw_mediums') || 'null')); } catch { /* none */ }
   $('mfilter-btn').addEventListener('click', () => {
