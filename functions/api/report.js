@@ -32,7 +32,7 @@ export async function onRequestPost(context) {
 
   const ip = clientIp(request);
   if (await tooMany(env, `report:${ip}`, 5, 60 * 60 * 1000)) {
-    return json({ error: 'too many reports from here — give it an hour' }, 429);
+    return json({ error: 'too many reports from here, give it an hour' }, 429);
   }
 
   const artist = await env.DB.prepare(
@@ -55,7 +55,7 @@ export async function onRequestPost(context) {
   // Behind the response: the report is already recorded either way.
   const mail = sendMail(env, {
     to: env.REPORT_EMAIL || 'hello@ajiw.ai',
-    subject: `Seller report: ${artist.name} — ${REASONS[reason]}`,
+    subject: `Seller report: ${artist.name} \u00b7 ${REASONS[reason]}`,
     text: `Seller: ${artist.name} (${artist.id}, ${artist.email})\n${caseNote}\n\nModeration queue: https://ajiw.ai/app?tab=admin`,
   });
   if (context.waitUntil) context.waitUntil(mail); else await mail;
