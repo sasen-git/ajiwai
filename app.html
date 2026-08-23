@@ -125,6 +125,25 @@
     .an-vmeta .tag.ret { background: #888; }
     .an-vmeta .sub { font-size: .78rem; color: var(--muted); }
     .an-vstats { font-size: .78rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    /* MUST live BELOW the base .an-vstats rule: same specificity, so source
+       order decides, and placed earlier this block lost text-align to the
+       desktop right-alignment (the third source-order casualty this week).
+       A phone gets two tidy rows per visitor instead of four squeezed grid
+       columns: the identity spans the full width (tags wrap freely, the
+       id · ISP · last-seen line gets a row of its own), and beneath it one
+       compact footer — stats left, the two controls right. */
+    @media (max-width: 820px) {
+      .an-vrow {
+        grid-template-columns: 1fr auto auto;
+        grid-template-areas: 'meta meta meta' 'stats hide del';
+        gap: .4rem .7rem; padding: .6rem .75rem;
+      }
+      .an-vmeta { grid-area: meta; row-gap: .2rem; }
+      .an-vmeta .sub { flex-basis: 100%; white-space: normal; line-height: 1.35; }
+      .an-vstats { grid-area: stats; text-align: left; align-self: center; font-size: .74rem; }
+      .an-hide { grid-area: hide; }
+      .an-del { grid-area: del; }
+    }
     .an-vbody { border-top: 1px solid var(--line); padding: .6rem .9rem; background: rgba(0,0,0,.015); display: none; }
     .an-visitor.open .an-vbody { display: block; }
     .an-visit { margin: .3rem 0 .8rem; }

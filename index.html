@@ -386,11 +386,14 @@ function rawFade(el, from, to, dur) {          // not cancellable: used by teard
 }
 const setPhase = p => {
   window.__phase = p;
-  // The arrival rush ends where the story completes. 'carousel' must NOT be
-  // a catch here: boot() sets it right after starting the rush, and using it
-  // cancelled the fast-forward on the very first frame — the 6s floor in
-  // boot() is the failure catch instead.
-  if (arrivalRush && (p === 'matched' || p === 'restored')) {
+  // The arrival rush ends the moment the PHOTO is on stage — the expansion is
+  // what needed hurrying, the analysis is not. From here the sequence runs at
+  // its designed pace: the art alone for a beat, then the cursor square, the
+  // annotations, the spin, the match. Rushing through those read as glitch,
+  // not magic ("the vibe is meant to be soft" — Sasen). 'matched'/'restored'
+  // stay as late catches; 'carousel' must NOT be one, because boot() sets it
+  // right after starting the rush — the 6s floor covers real failures.
+  if (arrivalRush && (p === 'expanded' || p === 'empty' || p === 'matched' || p === 'restored')) {
     arrivalRush = false; SPEED = +Q.get('speed') || 1;
   }
 };
@@ -618,9 +621,9 @@ async function centerTile(id) {
     && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     // A phone arrives on the finished thing. The hero's empty vertical space
     // reads as a blank page on a small screen, so the first demo fast-forwards
-    // through its whole sequence to the matched state (SPEED × 14 — every real
-    // paint path runs, just quickly), then the phase hook above restores human
-    // speed for the hold and the collapse, and the belt continues as normal.
+    // its centering and expansion (SPEED × 14) and the phase hook restores
+    // human speed the moment the photo is on stage — the analysis then plays
+    // at its designed, soft pace, and the belt continues as normal.
     // Reduced-motion visitors keep the quiet carousel: a fast-forward is the
     // opposite of what they asked for.
     arrivalRush = true;
