@@ -14,7 +14,7 @@ export async function onRequestPost(context) {
 
   const ip = clientIp(request);
   if (await tooMany(env, `auth:${ip}`, 20, 10 * 60 * 1000)) {
-    return json({ error: 'too_many', message: 'too many attempts — wait a few minutes' }, 429);
+    return json({ error: 'too_many', message: 'too many attempts. Wait a few minutes' }, 429);
   }
 
   let claims = null;
@@ -59,7 +59,7 @@ export async function onRequestPost(context) {
     } else {
       if (!devAuth) {
         if (await tooMany(env, `invite:${ip}`, 10, 10 * 60 * 1000)) {
-          return json({ error: 'too_many', message: 'too many code attempts — wait a few minutes' }, 429);
+          return json({ error: 'too_many', message: 'too many code attempts. Wait a few minutes' }, 429);
         }
         invite = await checkInvite(env, body.inviteCode, claims.email);
         if (!invite.ok) {

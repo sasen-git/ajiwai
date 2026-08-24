@@ -164,7 +164,7 @@ async function loadCatalog() {
     ({ works } = await catRes.json());
   } catch {
     statusEl.textContent =
-      'Couldn’t load the catalogue — is the server running? Refresh to retry. Measuring still works.';
+      'Couldn’t load the catalogue. Is the server running? Refresh to retry. Measuring still works.';
     return;
   }
   let shipped = {};
@@ -237,7 +237,7 @@ function askRoomConsent() {
     const yes = b.dataset.c === 'yes';
     state.roomConsent = yes;
     el.remove();
-    showFlash(yes ? 'Thank you — this may help others find art they love. ♥' : 'Understood — your room stays private.');
+    showFlash(yes ? 'Thank you. This may help others find art they love. ♥' : 'Understood. Your room stays private.');
     if (yes) submitRoomToPool();
   }));
 }
@@ -298,7 +298,7 @@ function startRoomSession(img, isDemo = false) {
 // --- steps ---------------------------------------------------------------------
 
 const STEP_COPY = {
-  measure: 'drag along a stretch of wall you know the length of — a doorway, a sofa, the full wall',
+  measure: 'drag along a stretch of wall you know the length of: a doorway, a sofa, the full wall',
   target: 'drag a rectangle where the art should hang',
   results: '',
 };
@@ -391,7 +391,7 @@ function setStep(step) {
   if (step !== 'upload') {
     let hint = STEP_COPY[step];
     if (step === 'target' && anyWallReady()) {
-      hint = 'wall marked — drag a rectangle where the art should hang';
+      hint = 'wall marked: drag a rectangle where the art should hang';
     }
     setHint(hint);
     $('workspace-actions').hidden = false;
@@ -1118,7 +1118,7 @@ function startWallWizard(lines) {
   setMarkings(true);
   state.target = null;
   setStep('target');
-  setHint('wall auto-detected — drag the nodes to fit; heights are pre-filled at 8 ft (click to change)');
+  setHint('wall auto-detected: drag the nodes to fit; heights are pre-filled at 8 ft (click to change)');
   $('demo-height').hidden = false;
   updateWallDonePill();         // the green ✓ at the top advances the wizard
   drawWorkspace();
@@ -1132,7 +1132,7 @@ function demoHeightDone() {
   state.wallHeightCm = { left: steeps[0]?.lengthCm ?? null, right: steeps[1]?.lengthCm ?? null };
   $('demo-height').hidden = true;
   state.demoWizard = 'objects';
-  setHint('objects detected on the wall — done ✓ and they’ll be subtracted');
+  setHint('objects detected on the wall: done ✓ and they’ll be subtracted');
   updateWallDonePill();
   $('demo-approve').hidden = false; // accept is available immediately
   flashDemoObjects(() => {
@@ -1140,7 +1140,7 @@ function demoHeightDone() {
     state.maskUsed = true;  // flash over → objects stay carved out of the shade
     clampMaskToWall();      // ...only the parts inside the wall boundary
     setMaskMode('erase');   // open the tuck-behind tools, eraser pre-selected
-    setHint('refine the subtraction — eraser removes blue off objects, brush paints wall back; ✓ when done');
+    setHint('refine the subtraction: eraser removes blue off objects, brush paints wall back; ✓ when done');
     drawWorkspace();
   });
 }
@@ -1175,7 +1175,7 @@ function demoEyeHandoff() {
   const bar = $('workspace-actions');
   bar.classList.add('attn'); // keep the toolbar visible for the tip
   showEyeTip('click the eye to see and adjust your wall anytime');
-  setHint('your wall is saved — the eye brings it back anytime');
+  setHint('your wall is saved, the eye brings it back anytime');
   let n = 0;
   const iv = setInterval(() => {
     n += 1;
@@ -1424,11 +1424,11 @@ function setLineMode(on) {
   const wall = activeW();
   if (on) {
     setHint(wall?.lines.length
-      ? 'trace another edge — ceiling, floor or a corner; hover a pill to type its real length'
-      : 'trace the wall’s edges — the floor, the ceiling, corners — for better placement');
+      ? 'trace another edge: ceiling, floor or a corner; hover a pill to type its real length'
+      : 'trace the wall’s edges (the floor, the ceiling, corners) for better placement');
   } else if (state.step === 'target') {
     setHint(anyWallReady()
-      ? 'wall marked — drag a rectangle where the art should hang'
+      ? 'wall marked: drag a rectangle where the art should hang'
       : STEP_COPY.target);
   } else if (state.step === 'measure') {
     setHint(state.defining ? '' : STEP_COPY.measure);
@@ -1974,12 +1974,12 @@ function setMaskMode(mode) {
   if (mode) {
     $('wand-nudge').hidden = true;
     setHint(mode === 'wand'
-      ? 'click objects in front of the wall — the shade lifts off them; ✓ when finished'
+      ? 'click objects in front of the wall: the shade lifts off them; ✓ when finished'
       : mode === 'brush' ? 'paint the wall shade back where art may hang'
         : 'erase the shade off objects that sit in front');
   } else if (state.step === 'target') {
     setHint(anyWallReady()
-      ? 'wall marked — drag a rectangle where the art should hang'
+      ? 'wall marked: drag a rectangle where the art should hang'
       : STEP_COPY.target);
   } else {
     setHint(state.step !== 'results' ? (STEP_COPY[state.step] ?? '') : '');
@@ -2127,7 +2127,7 @@ function wireEmailSignIn() {
     $('email-step-send').hidden = true;
     $('email-step-verify').hidden = false;
     $('email-sent-note').textContent = data.devCode
-      ? `dev mode — your code is ${data.devCode}`
+      ? `dev mode: your code is ${data.devCode}`
       : `we sent a 6-digit code to ${email}`;
     $('email-code').focus();
   });
@@ -2215,7 +2215,7 @@ async function onGoogleCredential(resp) {
       sessionStorage.removeItem('ajw_invite');
       inviteCode = '';
       applyInviteGate();
-      err.textContent = d.message || 'that code didn’t work — check it and try again';
+      err.textContent = d.message || 'that code didn’t work. Check it and try again';
       $('invite-input')?.focus();
       return;
     }
@@ -2512,7 +2512,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const VIS_SELECT = (id, val) => `
   <select class="vis-pick" id="${id}">
     <option value="show"${val === 'show' ? ' selected' : ''}>show on my profile</option>
-    <option value="discover"${val === 'discover' ? ' selected' : ''}>discovery only — not displayed</option>
+    <option value="discover"${val === 'discover' ? ' selected' : ''}>discovery only, not displayed</option>
     <option value="private"${val === 'private' || !val ? ' selected' : ''}>keep completely private</option>
   </select>`;
 
@@ -2692,7 +2692,7 @@ function wizardSteps(role) {
     steps.push({
       key: 'practice',
       title: 'About your practice',
-      sub: 'Helps buyers find you. Skip anything — you can fill it in later.',
+      sub: 'Helps buyers find you. Skip anything, you can fill it in later.',
       html: `
         <div class="fld"><label>how long have you been making art?</label>
           ${selectRow('wz-years', OPTS.years, p.years)}</div>
@@ -2770,7 +2770,7 @@ function wizardSteps(role) {
     steps.push({
       key: 'tags',
       title: 'Featured tags',
-      sub: 'Up to five, shown right under your name — pick a few, add up to two of your own.',
+      sub: 'Up to five, shown right under your name. Pick a few, add up to two of your own.',
       html: `
         ${chipRow('wz-tags', OPTS.tagIdeas, (a.tags ?? []).filter((t) => OPTS.tagIdeas.includes(t)))}
         <input id="wz-tag-custom2" class="wz-extra-tag" maxlength="40" placeholder="one more custom tag…"
@@ -2803,7 +2803,7 @@ function wizardSteps(role) {
     steps.push({
       key: 'prefs',
       title: 'Your taste',
-      sub: 'Optional, never shown publicly — it quietly improves your matches.',
+      sub: 'Optional, never shown publicly. It quietly improves your matches.',
       html: `
         <div class="fld"><label>types of art you're drawn to</label>
           ${chipRow('wz-ptypes', OPTS.types, pf.types ?? [])}</div>
@@ -3065,7 +3065,7 @@ function renderProfileLikes() {
   const grid = $('pf-likes');
   const items = exploreItemsAll().filter((it) => likedSet.has(it.id));
   if (!items.length) {
-    grid.innerHTML = '<p class="pf-empty">nothing yet — tap the ♥ on any piece in Explore</p>';
+    grid.innerHTML = '<p class="pf-empty">nothing yet: tap the ♥ on any piece in Explore</p>';
     return;
   }
   grid.replaceChildren(...items.map((it, _i) => {
@@ -3575,8 +3575,8 @@ function renderExplore() {
   if (exploreFeed === 'picks' && !items.length) {
     grid.replaceChildren();
     grid.innerHTML = `<p class="picks-empty">No picks yet. Open
-      <button type="button" class="picks-go">Tastemaker</button> and choose a few pieces —
-      whatever you pick shows up here, newest first.</p>`;
+      <button type="button" class="picks-go">Tastemaker</button> and choose a few pieces.
+      Whatever you pick shows up here, newest first.</p>`;
     grid.querySelector('.picks-go')?.addEventListener('click', () => switchTab('taste'));
     return;
   }
@@ -3658,7 +3658,7 @@ function openArtPop(it) {
   const facts = a ? [
     dims, a.medium, a.year,
     a.workType === 'original' ? 'one-of-one original'
-      : a.workType === 'edition' ? `edition — ${a.editionInfo || 'limited'}` : 'print',
+      : a.workType === 'edition' ? `edition: ${a.editionInfo || 'limited'}` : 'print',
     a.framed === 'framed' ? 'arrives framed'
       : a.framed === 'framing_optional' ? 'framing optional' : 'unframed',
   ].filter(Boolean) : [dims, it.medium].filter(Boolean);
@@ -4103,7 +4103,7 @@ async function mountComments(workId, hostId = 'art-talk') {
 function seeInRoom(it) {
   switchTab('match');
   if (!state.room || !state.calib || !state.target) {
-    setHint('upload a room, set the scale, and mark a spot — then pick this piece from the matches');
+    setHint('upload a room, set the scale, and mark a spot, then pick this piece from the matches');
     return;
   }
   const entry = it.entry ?? {
@@ -4880,7 +4880,7 @@ async function openRoomEditor(opts = {}) {
         <button type="button" class="rw-hang${sel.hang === k ? ' on' : ''}" data-hang="${k}">
           <svg viewBox="0 0 44 30" aria-hidden="true">${ROOM_HANG_ART[k]}</svg>
           <b>${label}</b><span>${hint}</span></button>`).join('')}</div></div>
-    <div class="rw-field"><span>Featured pieces <i class="opt">up to three hang large, in the order you pick — the rest are the gallery</i></span>
+    <div class="rw-field"><span>Featured pieces <i class="opt">up to three hang large, in the order you pick; the rest are the gallery</i></span>
       ${works.length ? `<div class="rw-entrance">${works.map((w) => `
         <button type="button" class="rw-work" data-id="${esc(w.id)}" title="${esc(w.title || 'untitled')}">
           <img src="${esc(w.media?.[0] ?? '')}" alt=""></button>`).join('')}</div>
@@ -5157,7 +5157,7 @@ async function renderStudio() {
     <div class="sf-body">
       <b>${esc(account.artistDisplay || account.name)}</b>
       ${account.demo ? '<p style="color:#0000f6;font-weight:600;font-size:.85rem;margin:.15rem 0 .3rem">Demo artist account</p>' : ''}
-      ${account.bio ? `<p>${esc(account.bio)}</p>` : '<p class="pf-empty">add a bio from your profile — it headlines your storefront</p>'}
+      ${account.bio ? `<p>${esc(account.bio)}</p>` : '<p class="pf-empty">add a bio from your profile: it headlines your storefront</p>'}
       ${(account.tags ?? []).length ? `<span class="ac-tags">${account.tags.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}
       <p class="sf-follow">
         <button type="button" class="sf-count" data-list="followers"><b>–</b> followers</button>
@@ -5219,7 +5219,7 @@ async function renderStudio() {
     }));
     $('studio-stats').textContent =
       `${live.length} live · 0 in review · 0 drafts · ${sold.length} sold`
-      + ' — a preview of the Artist Studio; sign in to list your own work';
+      + ' · a preview of the Artist Studio; sign in to list your own work';
     $('studio-list').replaceChildren(...live.map((w) => {
       const card = document.createElement('div');
       card.className = 'listing-card';
@@ -5306,7 +5306,7 @@ async function renderStudio() {
     }));
     return card;
   }) : [Object.assign(document.createElement('p'),
-    { className: 'pf-empty', textContent: 'no listings yet — “+ new listing” to get started' })]));
+    { className: 'pf-empty', textContent: 'no listings yet: “+ new listing” to get started' })]));
 
   // Settle only once the payout banner and the sales tab have landed too, so
   // switchTab fades in a finished view rather than one that grows afterwards.
@@ -5531,7 +5531,7 @@ async function renderPayoutBanner() {
   }
   const label = s.detailsSubmitted ? 'Finish payout setup' : 'Set up payouts';
   el.innerHTML = '<span>Set up payouts before your work can go on sale. Stripe handles it '
-    + 'securely — Ajiwai never sees your bank details.</span>'
+    + 'securely. Ajiwai never sees your bank details.</span>'
     + `<button type="button" class="btn small solid go" id="payout-go">${label}</button>`;
   $('payout-go').addEventListener('click', async () => {
     const btn = $('payout-go');
@@ -5794,7 +5794,7 @@ async function renderStudioShipping() {
   const centsVal = (c) => (c == null ? '' : String(Math.round(c / 100)));
   const estLine = (e) => (e.freight
     ? 'over parcel size: needs freight or local delivery; set prices by hand'
-    : `typical carrier cost — US ${band(e.us)} · Canada ${band(e.ca)}${e.method === 'tube' ? ' (rolls in a tube)' : ''}`);
+    : `typical carrier cost: US ${band(e.us)} · Canada ${band(e.ca)}${e.method === 'tube' ? ' (rolls in a tube)' : ''}`);
 
   const save = async (payload, btn) => {
     btn.disabled = true;
@@ -5830,7 +5830,7 @@ async function renderStudioShipping() {
   all.className = 'listing-card ship-all';
   all.innerHTML = `<div class="lc-body">
       <b>All pieces</b>
-      <span class="lc-note">“auto” charges the top of each piece’s estimate — you keep any saving on the label, and cover any overage.</span>
+      <span class="lc-note">“auto” charges the top of each piece’s estimate. You keep any saving on the label, and cover any overage.</span>
       <div class="lc-actions ship-controls">${controls({})}
         <button type="button" class="ghost-btn ship-save">apply to all</button></div>
     </div>`;
@@ -5871,7 +5871,7 @@ async function renderStudioOrders() {
   if (tab) tab.innerHTML = `Sales${pending ? ` <span class="stab-count">${pending}</span>` : ''}`;
   if (!active.length) {
     el.replaceChildren(Object.assign(document.createElement('p'),
-      { className: 'pf-empty', textContent: 'no sales yet — when someone buys your work, it’ll appear here to fulfill.' }));
+      { className: 'pf-empty', textContent: 'no sales yet: when someone buys your work, it’ll appear here to fulfill.' }));
     return;
   }
   el.replaceChildren(...active.map(studioOrderCard));
@@ -5957,10 +5957,10 @@ function handleReturnParams() {
   const checkout = p.get('checkout');
   const connect = p.get('connect');
   if (checkout === 'success') {
-    showFlash('Thank you — your order is confirmed. The artist will be notified to prepare it. ♥');
+    showFlash('Thank you. Your order is confirmed. The artist will be notified to prepare it. ♥');
     pendingOrdersReturn = true; // drop them on Orders once the account loads
   } else if (checkout === 'cancel') {
-    showFlash('Checkout canceled — the piece is still available whenever you’re ready.');
+    showFlash('Checkout canceled. The piece is still available whenever you’re ready.');
   }
   if (connect) pendingStudioReturn = true; // acted on once the account loads
   if (checkout || connect) history.replaceState({}, '', location.pathname);
@@ -5973,7 +5973,7 @@ const ORDER_STATUS = {
   shipped: ['Shipped', 'It’s on its way to you.'],
   delivered: ['Delivered', 'Enjoy it. ♥'],
   completed: ['Completed', ''],
-  cancelled: ['Cancelled', 'This didn’t go through — you weren’t charged.'],
+  cancelled: ['Cancelled', 'This didn’t go through. You weren’t charged.'],
   refunded: ['Refunded', 'This order was refunded.'],
   partially_refunded: ['Partially refunded', ''],
   disputed: ['Payment under review', 'We’re looking into a payment dispute on this order.'],
@@ -5991,7 +5991,7 @@ async function renderOrders() {
   try { orders = (await (await fetch('/api/orders')).json()).purchases ?? []; } catch { /* offline */ }
   if (!orders.length) {
     wrap.replaceChildren(Object.assign(document.createElement('p'),
-      { className: 'pf-empty', textContent: 'no orders yet — when you buy a piece it’ll appear here with its status.' }));
+      { className: 'pf-empty', textContent: 'no orders yet: when you buy a piece it’ll appear here with its status.' }));
     return;
   }
   const ymd = (ms) => {
@@ -6135,7 +6135,7 @@ function openListingWizard(existing) {
   const steps = [
     {
       title: 'Images',
-      sub: 'Up to 8 — the first is the cover. JPEG, PNG or WebP.',
+      sub: 'Up to 8. The first is the cover. JPEG, PNG or WebP.',
       html: `
         <div id="lw-previews" class="lw-previews"></div>
         <label class="btn small" for="lw-files">add images</label>
@@ -6195,7 +6195,7 @@ function openListingWizard(existing) {
     },
     {
       title: 'Size & kind',
-      sub: 'True physical size — the room tool previews it at exact scale.',
+      sub: 'True physical size. The room tool previews it at exact scale.',
       html: `
         <div class="fld-row">
           <div class="fld"><label>width (cm) *</label><input id="lw-w" type="number" min="1" max="500" value="${esc(draft.fields.widthCm)}"></div>
@@ -6250,7 +6250,7 @@ function openListingWizard(existing) {
         <p class="lw-review" id="lw-review"></p>
         <label class="mini-toggle ai-confirm"><input type="checkbox" id="lw-ai"${draft.fields.aiConfirm ? ' checked' : ''}>
           I confirm that the artwork I upload is my original work and is not primarily generated using generative AI.</label>
-        <p class="wz-hint">save as draft anytime — submitting sends it for review; approved work goes live.</p>`,
+        <p class="wz-hint">save as draft anytime: submitting sends it for review; approved work goes live.</p>`,
       mount() {
         const f = draft.fields;
         $('lw-review').innerHTML = `<b>${esc(f.title || 'untitled')}</b> · ${esc(String(f.widthCm))} × ${esc(String(f.heightCm))} cm
@@ -6469,7 +6469,7 @@ async function renderInvites() {
                 data-act="${i.revokedAt ? 'restore' : 'revoke'}">${i.revokedAt ? 'restore' : 'revoke'}</button></td>
         </tr>`;
       }).join('')}</tbody>
-    </table>` : '<p class="pf-empty">no codes yet — add people above and generate</p>';
+    </table>` : '<p class="pf-empty">no codes yet: add people above and generate</p>';
 
   $('inv-list').querySelectorAll('[data-inv]').forEach((b) => {
     b.addEventListener('click', async () => {
@@ -6525,7 +6525,7 @@ function wireInvites() {
 
   // Bulk entry: accept "Name, email" or "Name <email>" or a bare email per line.
   $('inv-paste').addEventListener('click', () => {
-    const raw = prompt('One person per line — "Name, email@example.com"');
+    const raw = prompt('One person per line: "Name, email@example.com"');
     if (!raw) return;
     for (const line of raw.split('\n').map((l) => l.trim()).filter(Boolean)) {
       const angled = line.match(/^(.*?)[<(]\s*([^\s>)]+@[^\s>)]+)\s*[>)]?$/);
@@ -8069,7 +8069,7 @@ function pieceSpecLines(p, i, many) {
   const spec = frameSpec(p.frameIndex ?? 0, m.widthCm, m.heightCm, p.frameFamily ?? 'all',
     { woodType: p.woodType, woodTone: p.woodTone });
   const n = many ? `${i + 1}.  ` : '';
-  const line1 = `${n}${m.title} — ${m.artist}${m.date ? `, ${m.date}` : ''} · ${fmtPrice(m.price)}`;
+  const line1 = `${n}${m.title} by ${m.artist}${m.date ? `, ${m.date}` : ''} · ${fmtPrice(m.price)}`;
   let frameTxt;
   if (spec.index === 0) {
     frameTxt = 'unframed';
@@ -8494,7 +8494,7 @@ async function renderRoomsPage() {
     });
     return card;
   }) : [Object.assign(document.createElement('p'),
-    { className: 'pf-empty', textContent: 'no room photos yet — save a session and they collect here' })]));
+    { className: 'pf-empty', textContent: 'no room photos yet: save a session and they collect here' })]));
 }
 
 function restoreProject(rec) {
@@ -9568,7 +9568,7 @@ function initWorkspaceInteractions() {
     // eye on = wall editing: adjust nodes (localhost also offers new walls)
     if (state.showMarkings && anyWallReady()) {
       setHint(DEV_MULTIWALL
-        ? 'drag the nodes to adjust — or trace another wall'
+        ? 'drag the nodes to adjust, or trace another wall'
         : 'drag the nodes to adjust your wall');
       if (DEV_MULTIWALL) flashBtn('mark-wall');
     }

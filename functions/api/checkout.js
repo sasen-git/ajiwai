@@ -47,7 +47,7 @@ export async function onRequestPost(context) {
         JSON.stringify({ artworkId: art.id, userId: user.id }), now).run();
     return json({
       error: 'payments_not_configured',
-      message: 'Checkout isn’t live yet — Stripe keys are pending. Your interest was noted.',
+      message: 'Checkout isn’t live yet. Stripe keys are pending. Your interest was noted.',
     }, 501);
   }
 
@@ -76,7 +76,7 @@ export async function onRequestPost(context) {
       .bind(reservationId, art.id, user.id, 'active',
         now + RESERVATION_MINUTES * 60 * 1000, now).run();
   } catch {
-    return json({ error: 'someone else is checking out this piece — try again shortly' }, 409);
+    return json({ error: 'someone else is checking out this piece. Try again shortly' }, 409);
   }
 
   // Create the order up front so the webhook has an id to confirm against.
@@ -132,6 +132,6 @@ export async function onRequestPost(context) {
       'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
       .bind(orderId, 'checkout_session_failed', JSON.stringify({ message: e.message }), Date.now()).run();
     const status = e instanceof StripeError ? e.status : 502;
-    return json({ error: 'checkout_failed', message: 'Checkout couldn’t start — no charge was made. Please try again.' }, status);
+    return json({ error: 'checkout_failed', message: 'Checkout couldn’t start. No charge was made. Please try again.' }, status);
   }
 }

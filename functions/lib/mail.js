@@ -39,7 +39,7 @@ function shell(inner) {
 ${inner}
       <p style="margin:22px 0 0;font-size:12px;color:#8a8a8a;">
         <a href="${SITE}" style="color:#0000f6;text-decoration:none;">Ajiwai</a>
-        — art that fits your space
+        · art that fits your space
       </p>
     </td></tr>
   </table>
@@ -91,7 +91,7 @@ export async function sendMail(env, { to, subject, text, html }) {
 export function saleToArtist({ artist, title, priceText, orderId }) {
   const url = `${SITE}/app?tab=studio`;
   return {
-    subject: `Your work sold — ${title}`,
+    subject: `Your work sold: ${title}`,
     text: [
       `${artist ? `${artist}, ` : ''}${title} has sold${priceText ? ` for ${priceText}` : ''}.`,
       '',
@@ -101,7 +101,7 @@ export function saleToArtist({ artist, title, priceText, orderId }) {
       '',
       `Order ${orderId}`,
       '',
-      'Ajiwai — art that fits your space',
+      'Ajiwai · art that fits your space',
       SITE,
     ].join('\n'),
     html: shell(
@@ -118,7 +118,7 @@ export function saleToArtist({ artist, title, priceText, orderId }) {
 export function receiptToBuyer({ title, artistName, priceText, orderId }) {
   const url = `${SITE}/app?tab=orders`;
   return {
-    subject: `Your order — ${title}`,
+    subject: `Your order: ${title}`,
     text: [
       `Thank you. ${title}${artistName ? ` by ${artistName}` : ''} is yours.`,
       priceText ? `Paid: ${priceText}` : '',
@@ -129,7 +129,7 @@ export function receiptToBuyer({ title, artistName, priceText, orderId }) {
       '',
       `Order ${orderId}`,
       '',
-      'Ajiwai — art that fits your space',
+      'Ajiwai · art that fits your space',
       SITE,
     ].filter(Boolean).join('\n'),
     html: shell(
@@ -167,7 +167,7 @@ export function commentToArtist({ title, who, body, workId, kind }) {
       'To stop these, turn off note emails in Settings:',
       `${SITE}/app?tab=settings`,
       '',
-      'Ajiwai — art that fits your space',
+      'Ajiwai · art that fits your space',
       SITE,
     ].join('\n'),
     html: shell(

@@ -55,10 +55,10 @@ async function sendMail(env, to, code) {
         '',
         'Enter it on the sign-in screen. It expires in 10 minutes and can only be used once.',
         '',
-        'If you did not ask for this code, you can ignore this email — nobody can',
+        'If you did not ask for this code, you can ignore this email. Nobody can',
         'get into your account without it.',
         '',
-        'Ajiwai — art that fits your space',
+        'Ajiwai · art that fits your space',
         'https://ajiw.ai',
       ].join('\n'),
       html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f9f9f9;
@@ -73,12 +73,12 @@ async function sendMail(env, to, code) {
         Enter it on the sign-in screen. It expires in 10 minutes and can only be used once.
       </p>
       <p style="margin:0 0 20px;font-size:14px;color:#555;line-height:1.55;">
-        If you did not ask for this code you can ignore this email — nobody can get
+        If you did not ask for this code you can ignore this email. Nobody can get
         into your account without it.
       </p>
       <p style="margin:0;font-size:12px;color:#8a8a8a;">
         <a href="https://ajiw.ai" style="color:#0000f6;text-decoration:none;">Ajiwai</a>
-        — art that fits your space
+        · art that fits your space
       </p>
     </td></tr>
   </table>
@@ -109,7 +109,7 @@ export async function onRequestPost(context) {
   if (body.step === 'send') {
     if (await tooMany(env, `mail:${ip}`, 10, 15 * 60 * 1000)
       || await tooMany(env, `mail:${email}`, 4, 15 * 60 * 1000)) {
-      return json({ error: 'too_many', message: 'too many codes requested — wait a few minutes' }, 429);
+      return json({ error: 'too_many', message: 'too many codes requested. Wait a few minutes' }, 429);
     }
     // New addresses need a valid invite before we will send anything, so the
     // endpoint cannot be used to mail strangers.
@@ -117,7 +117,7 @@ export async function onRequestPost(context) {
     try {
       await env.DB.prepare('SELECT 1 FROM email_codes LIMIT 1').first();
     } catch {
-      return json({ error: 'email sign-in is not switched on yet — use Google' }, 503);
+      return json({ error: 'email sign-in is not switched on yet. Use Google' }, 503);
     }
     const known = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
     let bound = '';
@@ -135,7 +135,7 @@ export async function onRequestPost(context) {
     if (sent.error) {
       return json({
         error: 'mail_failed',
-        message: 'we couldn’t send that email just now — try Continue with Google, '
+        message: 'we couldn’t send that email just now. Try Continue with Google, '
           + 'or tell us and we’ll sort it out',
       }, 502);
     }
@@ -154,17 +154,17 @@ export async function onRequestPost(context) {
   // ----------------------------------------------------------- verify step --
   if (body.step !== 'verify') return json({ error: 'bad request' }, 400);
   if (await tooMany(env, `verify:${ip}`, 20, 15 * 60 * 1000)) {
-    return json({ error: 'too_many', message: 'too many attempts — wait a few minutes' }, 429);
+    return json({ error: 'too_many', message: 'too many attempts. Wait a few minutes' }, 429);
   }
   const row = await env.DB.prepare('SELECT * FROM email_codes WHERE email = ?').bind(email).first();
   if (!row) return json({ error: 'ask for a new code' }, 400);
   if (row.expires_at < Date.now()) {
     await env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(email).run();
-    return json({ error: 'that code expired — ask for a new one' }, 400);
+    return json({ error: 'that code expired. Ask for a new one' }, 400);
   }
   if (row.tries >= MAX_TRIES) {
     await env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(email).run();
-    return json({ error: 'too many wrong tries — ask for a new code' }, 400);
+    return json({ error: 'too many wrong tries. Ask for a new code' }, 400);
   }
   const given = String(body.code || '').trim();
   if (!safeEqual(await hashCode(given, env.SESSION_SECRET), row.code_hash)) {

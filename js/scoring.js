@@ -138,15 +138,15 @@ export function resolveVibe(room) {
   const busy = room.busyness;
   const neut = neutrality(room.palette);
   if (busy > 0.55) {
-    return { mode: 'cohesive', copy: 'lively room — calm, cohesive pieces will balance it' };
+    return { mode: 'cohesive', copy: 'lively room: calm, cohesive pieces will balance it' };
   }
   if (busy < 0.33 && neut > 0.7) {
-    return { mode: 'statement', copy: 'calm, neutral room — a statement piece could anchor it' };
+    return { mode: 'statement', copy: 'calm, neutral room: a statement piece could anchor it' };
   }
   if (busy < 0.33) {
-    return { mode: 'balanced', copy: 'calm room with an established palette — echo it, or contrast it' };
+    return { mode: 'balanced', copy: 'calm room with an established palette: echo it, or contrast it' };
   }
-  return { mode: 'balanced', copy: 'balanced room — most directions work' };
+  return { mode: 'balanced', copy: 'balanced room: most directions work' };
 }
 
 const VIBE_WEIGHTS = {
@@ -237,7 +237,7 @@ export function scoreArtwork(room, art, meta, prefs) {
   if (best.spec.index === 0) {
     reasons.push({
       w: 0.45 + sizeFit * 0.2,
-      text: `true size ${fmt(meta.widthCm, meta.heightCm)} — fits your marked space as-is`,
+      text: `true size ${fmt(meta.widthCm, meta.heightCm)}, fits your marked space as-is`,
     });
   } else {
     reasons.push({

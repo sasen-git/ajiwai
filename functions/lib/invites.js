@@ -91,7 +91,7 @@ export async function checkInvite(env, rawCode, email = '') {
   if (env.INVITE_CODE && safeEqual(code, normalizeCode(env.INVITE_CODE))) {
     return { ok: true, legacy: true };
   }
-  return { ok: false, reason: 'that code didn’t work — check it and try again' };
+  return { ok: false, reason: 'that code didn’t work. Check it and try again' };
 }
 
 // Consume a code for a newly created user. Best-effort and idempotent-ish: the

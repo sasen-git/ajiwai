@@ -64,7 +64,7 @@ export async function onRequestPost(context) {
     if (/UNIQUE constraint/i.test(String(e?.message))) {
       return json({ ok: true, duplicate: true });
     }
-    return json({ error: 'transient — retry' }, 500);
+    return json({ error: 'transient, retry' }, 500);
   }
 
   const obj = event.data?.object || {};
