@@ -49,6 +49,9 @@ function shapePublic(a) {
     // included (Sasen: "make comments/likes visible too"); the cost is not
     likeCount: a.like_count ?? 0,
     commentCount: a.comment_count ?? 0,
+    // when the piece sold, for the storefront's provenance line; null until a
+    // paid order exists (a listing hand-marked sold has no order to date it)
+    soldAt: a.sold_at ?? null,
     media: media.map((m) => `/api/media/${m.key}`),
     photos: media.map((m) => ({
       url: `/api/media/${m.key}`,
@@ -77,6 +80,8 @@ export async function onRequestGet(context) {
   // which is not the photograph's shape.
   const base = `SELECT a.*, u.artist_display AS artist_name, u.name AS user_name,
       (SELECT COUNT(*) FROM likes l WHERE l.work_id = a.id) AS like_count,
+      (SELECT MAX(o.created_at) FROM orders o
+        WHERE o.artwork_id = a.id AND o.payment_status = 'paid') AS sold_at,
       (SELECT COUNT(*) FROM comments c
         WHERE c.work_id = a.id AND c.status = 'live') AS comment_count,
       (SELECT json_group_array(json_object(

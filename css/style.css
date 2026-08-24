@@ -3363,6 +3363,77 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   font-size: 1.2rem; margin: 1.4rem 0 0.7rem; }
 .av-works.av-sold { opacity: 0.88; }
 
+/* ---- sold, reviews, and the sales ledger ------------------------------------ */
+/* A featured piece holds back until its image AND frame are both painted, then
+   fades in as one object — the frame adds border px, so revealing any earlier
+   shows the jump this class exists to hide. */
+.av-entrance { transition: opacity 0.9s ease; }
+.av-entrance.av-wait { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .av-entrance { transition: none; }
+}
+
+/* the stars-and-sales line in the head; a button, because it opens the ledger */
+.av-stars { margin: 0.15rem 0 0; }
+.av-stars button {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font: inherit; font-size: 0.86rem; color: inherit; opacity: 0.9;
+}
+.av-stars button:hover { opacity: 1; text-decoration: underline; }
+.av-stars .stars, .av-sale-stars { color: #c9a227; letter-spacing: 0.08em; }
+
+/* sold tiles: a quiet veil with the word and the date, still clickable */
+.sold-veil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.1rem; background: rgba(20, 20, 20, 0.42); color: #f2efe9;
+}
+.sold-veil b {
+  font-family: 'EBGaramond', Georgia, serif; font-weight: 500;
+  font-size: 1rem; letter-spacing: 0.24em; text-transform: uppercase;
+}
+.sold-veil i { font-style: normal; font-size: 0.7rem; letter-spacing: 0.06em; opacity: 0.85; }
+
+/* the ledger: each sold piece with its collector's stars and note */
+.av-sales { max-width: 660px; margin-left: auto; margin-right: auto; }
+.av-sale-row {
+  display: flex; gap: 0.9rem; align-items: flex-start;
+  padding: 0.8rem 0; border-bottom: 1px solid rgba(127, 127, 127, 0.18);
+}
+.av-sale-row:last-child { border-bottom: 0; }
+.av-sale-row img {
+  width: 72px; height: 72px; object-fit: cover; border-radius: 6px; flex: none;
+}
+.av-sale-body { display: flex; flex-direction: column; gap: 0.12rem; min-width: 0; }
+.av-sale-body strong { font-weight: 500; }
+.av-sale-when { font-size: 0.74rem; font-style: italic; opacity: 0.7; }
+.av-sale-by { font-size: 0.78rem; opacity: 0.8; }
+.av-sale-note { margin: 0.15rem 0 0; font-size: 0.85rem; }
+.av-sale-none { font-size: 0.78rem; font-style: italic; opacity: 0.6; }
+
+/* the rating row on an arrived order */
+.lc-review {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  margin-top: 0.4rem; padding-top: 0.5rem;
+  border-top: 1px solid rgba(127, 127, 127, 0.16);
+}
+.lc-rate-lede { font-size: 0.78rem; opacity: 0.75; }
+.lc-stars { display: inline-flex; gap: 0.1rem; }
+.lc-star {
+  border: 0; background: none; padding: 0 0.08rem; cursor: pointer;
+  font-size: 1.15rem; line-height: 1; color: #b9b3a6;
+}
+.lc-star.on { color: #c9a227; }
+.lc-review .lc-rev-note {
+  flex-basis: 100%; min-height: 58px; resize: vertical;
+  font: inherit; font-size: 0.85rem; padding: 0.45rem 0.55rem;
+  border: 1px solid rgba(127, 127, 127, 0.3); border-radius: 8px; background: var(--bg);
+}
+.lc-rev-name { font-size: 0.78rem; display: flex; align-items: center; gap: 0.35rem; }
+.lc-rev-name input { width: auto; }
+.lc-rev-quote { flex-basis: 100%; font-size: 0.82rem; font-style: italic; opacity: 0.8; }
+.lc-rev-err { flex-basis: 100%; font-size: 0.78rem; color: #a33; }
+
 /* ---- explore search --------------------------------------------------------- */
 .esearch { display: inline-flex; align-items: baseline; gap: 0.4rem; }
 #explore-q {

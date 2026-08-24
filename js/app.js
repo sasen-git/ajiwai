@@ -3618,7 +3618,7 @@ function openArtPop(it) {
   // Signed out, a piece opens as a preview: the image, its title, and the way
   // in. The artist, price, story, similar works and notes are what an account
   // is for — Sasen's call: the grid is the teaser, the rest is membership.
-  if (!account) {
+  if (!account && !String(it.id).startsWith('demo-')) {
     // Sasen's ruling on the signed-out view: title, description and medium
     // only — no artist, no price, no size. Comments and likes stay VISIBLE
     // (the conversation is the gallery's atmosphere); writing one, and
@@ -3633,8 +3633,8 @@ function openArtPop(it) {
         ${medium ? `<p class="art-facts">${esc(medium)}</p>` : ''}
         ${desc ? `<p class="art-desc">${esc(desc)}</p>` : ''}
         ${likes ? `<p class="art-facts">♥ ${likes}</p>` : ''}
-        <p class="art-join-lede">The artist and the price are for members —
-          joining is free.</p>
+        <p class="art-join-lede">The artist and the price are for members.
+          Joining is free.</p>
         <div class="art-actions">
           <button type="button" class="btn small solid" id="art-join">create an account</button>
         </div>
@@ -3694,7 +3694,7 @@ function openArtPop(it) {
         : it.kind === 'photo' ? `${esc(it.artistName)} · photograph`
           : `${esc(it.artistName)} · Met open access`}</p>
       <p class="art-price">${artPrice(it)}</p>
-      ${notForSale ? '<p style="display:inline-block;background:#efeae0;color:#8a7a55;font-size:.8rem;padding:3px 9px;border-radius:5px;margin:.1rem 0 .3rem">Demo only — not for sale</p>' : ''}
+      ${notForSale ? '<p style="display:inline-block;background:#efeae0;color:#8a7a55;font-size:.8rem;padding:3px 9px;border-radius:5px;margin:.1rem 0 .3rem">Demo only, not for sale</p>' : ''}
       <p class="art-facts">${facts.map(esc).join(' · ')}</p>
       ${a?.description ? `<p class="art-desc">${esc(a.description)}</p>` : ''}
       ${a ? `<p class="art-ship">ships from ${esc(a.shipFrom || 'the artist')}${a.leadTime ? ` · ${esc(a.leadTime)}` : ''} · ${a.shipsTo === 'us_ca' ? 'ships to US & Canada' : 'US shipping only'}</p>` : ''}
@@ -4159,24 +4159,31 @@ async function copyRoomLink(artistId, btn) {
 const frameName = (id) => ORNATE_BY_ID[id]?.name
   || WOOD_POOL.find((w) => w.id === id)?.name || 'no frame';
 
-function ornateBorder(img, frameId, { minPx = 16, maxPx = 44 } = {}) {
+function ornateBorder(img, frameId, { minPx = 16, maxPx = 44, onReady = null } = {}) {
+  // onReady fires once, when the border-image is actually painted (or when
+  // there is nothing to paint) — the storefront holds each piece invisible
+  // until then, so image and frame arrive as one thing instead of the image
+  // landing bare and jumping when the frame shows up a beat later.
+  let told = false;
+  const ready = () => { if (!told) { told = true; onReady?.(); } };
   // wood mouldings render synchronously; the golds build an atlas per aspect
   if (frameId && frameId.startsWith('wood-')) {
     const atlas = woodAtlas(frameId);
-    if (!atlas) { img.style.border = ''; img.style.borderImage = ''; return; }
+    if (!atlas) { img.style.border = ''; img.style.borderImage = ''; ready(); return; }
     const paint = () => {
       const w = img.getBoundingClientRect().width || img.naturalWidth || 600;
       const px = Math.round(Math.min(maxPx, Math.max(minPx, w * 0.045)));
       img.style.border = `${px}px solid transparent`;
       img.style.borderImage = `url(${atlas.url}) ${atlas.band} stretch`;
       img.style.borderRadius = '0';
+      ready();
     };
     if (img.complete && img.naturalWidth) paint();
     else img.addEventListener('load', paint, { once: true });
     return;
   }
   const cfg = ORNATE_BY_ID[frameId];
-  if (!cfg) { img.style.border = ''; img.style.borderImage = ''; return; }
+  if (!cfg) { img.style.border = ''; img.style.borderImage = ''; ready(); return; }
   const apply = (atlas) => {
     if (!atlas) return;
     atlas.url ??= atlas.canvas.toDataURL('image/png');
@@ -4185,6 +4192,7 @@ function ornateBorder(img, frameId, { minPx = 16, maxPx = 44 } = {}) {
     img.style.border = `${px}px solid transparent`;
     img.style.borderImage = `url(${atlas.url}) ${atlas.band} stretch`;
     img.style.borderRadius = '0';
+    ready();
   };
   const go = () => {
     const aspect = (img.naturalWidth || 3) / (img.naturalHeight || 4);
@@ -4215,6 +4223,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   let studio = {};
   let works = [];
   let vgById = null;
+  let reviews = { count: 0, average: 0, reviews: [] };
   if (isDemo) {
     const vg = await loadVanGogh();
     const da = demoAccount();
@@ -4225,10 +4234,26 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     };
     studio = await demoStudio();
     vgById = Object.fromEntries(vg.works.map((w) => [w.id, w]));
-    works = vg.works.filter((w) => !w.sold).map((w) => ({
+    works = vg.works.map((w) => ({
       id: w.id, title: w.title, priceCents: w.priceCents, medium: w.medium,
-      media: [w.image], likeCount: 0, commentCount: 0, status: 'live',
+      media: [w.image], likeCount: 0, commentCount: 0,
+      status: w.sold ? 'sold' : 'live', soldAt: w.soldAt ?? null,
     }));
+    // The demo's collector notes are part of the same fiction as its listings —
+    // period-voiced and plainly Vincent's world, never mistakable for real
+    // social proof. The pair also shows both states of the name checkbox:
+    // Theo signed his, the Brussels buyer (Anna Boch, in life) stayed
+    // "a collector", which is the default.
+    reviews = {
+      count: 2,
+      average: 5,
+      reviews: [
+        { artworkId: 'vg-almond-blossom', stars: 5, by: 'Theo van Gogh',
+          body: 'Hung above the little one\u2019s cradle. Jo and I look up at the branches every morning; it feels like a promise kept.' },
+        { artworkId: 'vg-red-vineyard', stars: 5, by: 'a collector, Brussels',
+          body: 'Four hundred francs at Les Vingt, and worth every one. The vines burn like nothing else in the hall.' },
+      ],
+    };
   } else {
     try {
       const d = await (await fetch(`/api/artists?id=${encodeURIComponent(artistId)}`)).json();
@@ -4240,6 +4265,9 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     try {
       works = (await (await fetch(`/api/artworks?artist=${encodeURIComponent(artistId)}`)).json()).artworks ?? [];
     } catch { /* none */ }
+    try {
+      reviews = await (await fetch(`/api/reviews?artist=${encodeURIComponent(artistId)}`)).json();
+    } catch { /* the stars line simply stays absent */ }
   }
   await catalogReady;
   const metWorks = state.catalog.filter((e) =>
@@ -4255,16 +4283,25 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   // Up to three pieces hang large, in the artist's order, each optionally in
   // an ornate frame. The old single `featured` string is the fallback, so
   // rooms saved before this (and the demo canon) keep their entrance.
+  // A stale saved room (one intermediate build wrote duplicate ids) must not
+  // hang the same piece twice, so the list is deduped here where it is read.
+  const featSeen = new Set();
   const featuredList = (Array.isArray(studio.featuredList) && studio.featuredList.length
     ? studio.featuredList : (studio.featured ? [{ id: studio.featured, frame: '' }] : []))
-    .slice(0, 3)
     .map((f) => ({ frame: f.frame || '', w: works.find((w) => w.id === f.id) }))
-    .filter((f) => f.w);
+    .filter((f) => f.w && !featSeen.has(f.w.id) && featSeen.add(f.w.id))
+    .slice(0, 3);
   const entrance = featuredList[0]?.w ?? null;   // the demo branch still reads this
   const featuredIds = new Set(featuredList.map((f) => f.w.id));
   const gridWorks = works.map((w, i) => ({ w, i })).filter(({ w }) => !featuredIds.has(w.id));
   // Signed out, a room shows the work but not the price: title, medium, and how
   // the piece is received (likes, notes). Membership is the way to the rest.
+  const soldAll = works.filter((w) => w.status === 'sold');
+  const revByWork = Object.fromEntries((reviews.reviews || []).map((r) => [r.artworkId, r]));
+  const starRow = (n) => '\u2605\u2605\u2605\u2605\u2605'.slice(0, n)
+    + '\u2606\u2606\u2606\u2606\u2606'.slice(0, 5 - n);
+  const soldDate = (ms) => new Date(ms)
+    .toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
   const workMeta = (w) => (account
     ? artPrice({ priceCents: w.priceCents })
     : [w.medium,
@@ -4287,6 +4324,10 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
         <p id="pf-line">${esc(line)}</p>
         ${!isDemo ? `<p class="av-counts"><b>${Number(card.followers ?? 0)}</b> followers
           · <b>${Number(card.following ?? 0)}</b> following</p>` : ''}
+        ${soldAll.length ? `<p class="av-stars"><button type="button" id="av-sales-link"
+          title="the pieces that found homes">${reviews.count
+    ? `<span class="stars" aria-hidden="true">${starRow(Math.round(reviews.average))}</span> ${Number(reviews.average).toFixed(1)} · `
+    : ''}${soldAll.length} sale${soldAll.length === 1 ? '' : 's'}</button></p>` : ''}
         <p id="pf-tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
         ${card.bio ? `<p id="pf-bio">${esc(card.bio)}</p>` : ''}
         <p class="artist-meta">${[
@@ -4332,7 +4373,9 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     const fig = ({ w, i }) => `
           <figure class="gallery-item" data-i="${i}">
             ${artImgTag(w.media[0] ?? '', w.title, w, i)}
-            ${w.status === 'sold' ? '<span class="orig-badge sold">sold</span>' : '<span class="orig-badge">original</span>'}
+            ${w.status === 'sold'
+    ? `<span class="sold-veil"><b>sold</b>${w.soldAt ? `<i>${soldDate(w.soldAt)}</i>` : ''}</span>`
+    : '<span class="orig-badge">original</span>'}
             <figcaption><strong>${esc(w.title)}</strong>
               <span>${esc(workMeta(w))}</span></figcaption>
           </figure>`;
@@ -4351,6 +4394,23 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
           </figure>`).join('')}</div>` : ''}
       ${!works.length && !metWorks.length ? '<p class="pf-empty">no live works yet</p>' : ''}
     </div>
+    ${soldAll.length ? `<div class="pf-section av-sales" id="av-sales" hidden>
+      <h3 class="av-sect">collected</h3>
+      ${soldAll.map((w) => {
+    const r = revByWork[w.id];
+    return `<div class="av-sale-row">
+        <img src="${esc(w.media[0] ?? '')}" alt="" loading="lazy">
+        <div class="av-sale-body">
+          <strong>${esc(w.title)}</strong>
+          <span class="av-sale-when">${w.soldAt ? `sold ${soldDate(w.soldAt)}` : 'sold'}</span>
+          ${r ? `<span class="av-sale-stars" title="${r.stars} of 5">${starRow(r.stars)}</span>
+          <span class="av-sale-by">${esc(r.by)}</span>
+          ${r.body ? `<p class="av-sale-note">${esc(r.body)}</p>` : ''}`
+    : '<span class="av-sale-none">no note from its collector yet</span>'}
+        </div>
+      </div>`;
+  }).join('')}
+    </div>` : ''}
     ${isDemo || own ? '' : '<p class="av-report"><button type="button" id="av-report">report this seller</button></p>'}
     ${own && asVisitor ? '<button type="button" id="av-exit-visitor">← exit visitor view</button>' : ''}`;
   $('av-customize')?.addEventListener('click', () => openRoomEditor());
@@ -4372,6 +4432,12 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     e.target.classList.toggle('solid', following);
   });
   $('av-share')?.addEventListener('click', () => copyRoomLink(artistId, $('av-share')));
+  $('av-sales-link')?.addEventListener('click', () => {
+    const box = $('av-sales');
+    if (!box) return;
+    box.hidden = !box.hidden;
+    if (!box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   document.querySelectorAll('#artist-view .gallery-item:not(.met-work)').forEach((fig) =>
     fig.addEventListener('click', () => (isDemo
       ? openDemoWork(vgById[works[Number(fig.dataset.i)].id])
@@ -4383,7 +4449,24 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     fig?.addEventListener('click', () => (isDemo
       ? openDemoWork(vgById[f.w.id]) : openArtPop(listingItem(f.w))));
     const img = fig?.querySelector('img');
-    if (img && f.frame) ornateBorder(img, f.frame);
+    if (!fig || !img) return;
+    // The piece and its frame arrive as one thing: the figure stays invisible
+    // until the image has pixels AND the frame (if any) is painted, then fades
+    // in. Without this the bare image landed first and jumped outward when the
+    // gold atlas finished a beat later. The 2s floor is the failure mode: a
+    // broken image or a hung atlas build must never leave a hole in the room.
+    fig.classList.add('av-wait');
+    let framed = !f.frame;
+    let drawn = img.complete && img.naturalWidth > 0;
+    const show = () => { if (framed && drawn) fig.classList.remove('av-wait'); };
+    if (f.frame) ornateBorder(img, f.frame, { onReady: () => { framed = true; show(); } });
+    if (!drawn) {
+      const done = () => { drawn = true; show(); };
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
+    }
+    setTimeout(() => { framed = true; drawn = true; show(); }, 2000);
+    show();
   });
   $('av-play')?.addEventListener('click', () => {
     const slot = $('av-player-slot');
@@ -4441,7 +4524,7 @@ async function renderSavedRetired() {
   await Promise.all([catalogReady, loadLiveArtworks()]);
   const items = exploreItemsAll().filter((it) => likedSet.has(it.id));
   $('sv-art').classList.toggle('empty', !items.length);
-  $('sv-art').innerHTML = items.length ? '' : '<p class="pf-empty">nothing saved yet — tap ♥ anywhere in Explore</p>';
+  $('sv-art').innerHTML = items.length ? '' : '<p class="pf-empty">nothing saved yet. tap ♥ anywhere in Explore</p>';
   if (items.length) {
     $('sv-art').replaceChildren(...items.map((it, _i) => {
       const fig = document.createElement('figure');
@@ -4475,7 +4558,7 @@ async function renderSavedRetired() {
   let recs = [];
   try { recs = (await projectTx('readonly', (s) => s.getAll())) ?? []; } catch { /* blocked */ }
   recs.sort((x, y) => y.savedAt - x.savedAt);
-  $('sv-rooms').innerHTML = recs.length ? '' : '<p class="pf-empty">no saved rooms yet — the save button in Match My Room puts them here</p>';
+  $('sv-rooms').innerHTML = recs.length ? '' : '<p class="pf-empty">no saved rooms yet. the save button in Match My Room puts them here</p>';
   if (recs.length) {
     const grid = document.createElement('div');
     grid.className = 'sv-rooms-grid';
@@ -5915,6 +5998,13 @@ async function renderOrders() {
     const d = new Date(ms);
     return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
   };
+  // What this buyer has already said about each order, keyed by order id, so a
+  // rated piece shows its stars instead of asking again.
+  const myReviews = {};
+  try {
+    ((await (await fetch('/api/reviews?mine=1')).json()).mine || [])
+      .forEach((r) => { myReviews[r.orderId] = r; });
+  } catch { /* rating rows simply don't render pre-filled */ }
   wrap.replaceChildren(...orders.map((o) => {
     const [label, note] = ORDER_STATUS[o.orderStatus] || [o.orderStatus, ''];
     const when = new Date(o.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -5939,6 +6029,14 @@ async function renderOrders() {
         ${canConfirm && o.payoutReleaseAt ? `<span class="lc-note">Note: if you don’t confirm receipt by ${ymd(o.payoutReleaseAt)}, payment releases to the artist automatically.</span>` : ''}
         <div class="lc-actions"></div>
       </div>`;
+    // Feedback belongs to a piece the buyer is living with, so the stars only
+    // appear once it has arrived (confirmed, or the status says delivered).
+    if (o.deliveredAt || ['delivered', 'completed'].includes(o.orderStatus)) {
+      const row = document.createElement('div');
+      row.className = 'lc-review';
+      card.querySelector('.lc-body').appendChild(row);
+      mountOrderReview(row, o, myReviews[o.id]);
+    }
     if (canConfirm) {
       const b = document.createElement('button');
       b.className = 'ghost-btn';
@@ -5960,6 +6058,60 @@ async function renderOrders() {
     }
     return card;
   }));
+}
+
+// The buyer's stars for one order. Tapping a star opens the rest of the form
+// (note + name checkbox); saving upserts, so a rating can always be revised.
+// The name checkbox is the aliasing decision: OFF (the default) publishes the
+// review as "a collector" — the buyer's identity never reaches the storefront
+// unless they tick it, and the server resolves the name either way.
+function mountOrderReview(host, order, existing) {
+  let stars = existing?.stars || 0;
+  let open = false;
+  const paint = () => {
+    host.innerHTML = `
+      <span class="lc-rate-lede">${existing ? 'your rating' : 'how is it living with you?'}</span>
+      <span class="lc-stars" role="radiogroup" aria-label="rate this piece">
+        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="lc-star${n <= stars ? ' on' : ''}"
+          data-n="${n}" aria-label="${n} star${n === 1 ? '' : 's'}">${n <= stars ? '\u2605' : '\u2606'}</button>`).join('')}
+      </span>
+      ${open ? `
+      <textarea class="lc-rev-note" maxlength="600"
+        placeholder="a note for the artist's page (optional)">${esc(existing?.body || '')}</textarea>
+      <label class="lc-rev-name"><input type="checkbox" class="lc-rev-show"${existing?.showName ? ' checked' : ''}>
+        show my name with it (otherwise it reads \u201ca collector\u201d)</label>
+      <button type="button" class="btn small solid lc-rev-save">${existing ? 'update' : 'post'}</button>
+      <span class="lc-rev-err" hidden></span>`
+    : (existing?.body ? `<span class="lc-rev-quote">\u201c${esc(existing.body)}\u201d</span>` : '')}`;
+    host.querySelectorAll('.lc-star').forEach((b) => b.addEventListener('click', () => {
+      stars = Number(b.dataset.n);
+      open = true;
+      paint();
+    }));
+    host.querySelector('.lc-rev-save')?.addEventListener('click', async () => {
+      const err = host.querySelector('.lc-rev-err');
+      const btn = host.querySelector('.lc-rev-save');
+      btn.disabled = true;
+      const body = host.querySelector('.lc-rev-note').value.trim();
+      const showName = host.querySelector('.lc-rev-show').checked;
+      const r = await fetch('/api/reviews', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ orderId: order.id, stars, body, showName }),
+      }).catch(() => null);
+      const d = r ? await r.json().catch(() => ({})) : {};
+      if (!r || !r.ok) {
+        btn.disabled = false;
+        err.textContent = d.error || 'that didn\u2019t save; try again';
+        err.hidden = false;
+        return;
+      }
+      existing = { stars, body, showName };
+      open = false;
+      showFlash('thank you. the artist will see it \u2665');
+      paint();
+    });
+  };
+  paint();
 }
 
 // listing wizard — same chunked pattern as onboarding
