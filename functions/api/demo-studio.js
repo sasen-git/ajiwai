@@ -29,6 +29,7 @@ export async function onRequestPost(context) {
   // same vocabulary and the same filter as a real artist's room
   const WALLS = ['gesso', 'bone', 'dove', 'slate', 'charcoal', 'viridian', 'oxblood', 'prussian'];
   const HANGS = ['gallery', 'eyeline', 'salon'];
+  const CHROMES = ['auto', 'light', 'dark'];
   for (const [label, text] of [['wall text', raw.note], ['listening', raw.listening]]) {
     const t = String(text ?? '').trim();
     if (!t) continue;
@@ -68,6 +69,7 @@ export async function onRequestPost(context) {
     // the banner sits ON the wall: half-transparent by default so the two blend
     bannerAlpha: Math.min(100, Math.max(5, Math.round(Number(raw.bannerAlpha)) || 50)),
     reveal: raw.reveal !== false,
+    chrome: CHROMES.includes(raw.chrome) ? raw.chrome : 'auto',
   };
   await env.DB.prepare(
     `INSERT INTO site_config (key, value, updated_by, updated_at) VALUES (?,?,?,?)

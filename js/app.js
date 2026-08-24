@@ -4207,6 +4207,71 @@ function ornateBorder(img, frameId, { minPx = 16, maxPx = 44, onReady = null } =
 // report on their own page), and the VISITOR (everyone else, and the owner when
 // they ask to see the page as one). asVisitor renders the owner as a visitor;
 // arrive:false keeps the curtain from replaying on such re-renders.
+// Which ink the header takes over the room. Two candidates only, light or
+// dark, because the header has to stay legible and a third option is a hue
+// that is only legible over some photographs.
+//
+// The wall answers when there is no banner. When there IS one the header is
+// standing on the artist's photograph, not on the wall, so the photograph
+// answers: the top band of it (which is the part the header actually covers,
+// object-fit: cover crops the sides before the top) is sampled down to a few
+// hundred pixels and averaged in perceived luminance. Bright band, dark ink.
+//
+// Fails closed: any reason the pixels cannot be read, a decode that never
+// finished, a tainted canvas, a zero-width image, leaves the wall's answer in
+// place rather than guessing. The scrim under the header covers the margin
+// either way.
+const DARK_WALLS = new Set(['slate', 'charcoal', 'viridian', 'oxblood', 'prussian']);
+
+function tintChrome(wall, bannerImg, choice) {
+  // the artist's word is final; 'auto' (and anything unrecognised) is read
+  if (choice === 'light' || choice === 'dark') {
+    document.body.dataset.chrome = choice;
+    return;
+  }
+  let chrome = DARK_WALLS.has(wall) ? 'light' : 'dark';
+  if (bannerImg?.naturalWidth) {
+    const lum = bandLuminance(bannerImg);
+    if (lum != null) chrome = lum > 0.55 ? 'dark' : 'light';
+  }
+  document.body.dataset.chrome = chrome;
+}
+
+function bandLuminance(img) {
+  try {
+    const w = 48;
+    const h = Math.max(1, Math.round(w * 0.18));   // the top band, not the whole photo
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    // object-fit: cover scales to fill and crops the overflow, centred, so the
+    // top of the FILE is usually not the top of what you see. Work out the
+    // visible crop, then read only the slice the header actually covers.
+    const box = img.getBoundingClientRect();
+    if (!box.width || !box.height) return null;
+    const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
+    const visibleH = Math.min(img.naturalHeight, box.height / scale);
+    const srcY = Math.max(0, (img.naturalHeight - visibleH) / 2);
+    const hdr = parseFloat(getComputedStyle(document.documentElement)
+      .getPropertyValue('--hdr-h')) || 112;
+    const bandH = Math.max(1, Math.min(visibleH, hdr / scale));
+    ctx.drawImage(img, 0, srcY, img.naturalWidth, bandH, 0, 0, w, h);
+    const { data } = ctx.getImageData(0, 0, w, h);
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 8) continue;              // skip anything transparent
+      sum += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+      n += 1;
+    }
+    return n ? sum / n : null;
+  } catch {
+    // a tainted canvas or a browser refusing getImageData: the wall keeps the vote
+    return null;
+  }
+}
+
 async function openArtistView(artistId, { asVisitor = false, arrive = true } = {}) {
   // Vincent's room is the demo: same renderer, different sources. Works come
   // from the static dataset, the dressing from demoStudio(), and pieces open
@@ -4310,6 +4375,10 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     ].filter(Boolean).join(' \u00b7 '));
   const av = $('artist-view');
   av.dataset.wall = wall;
+  // the header is not inside the room, so it cannot read --wall-ink; the wall
+  // rides on <body> too and room-full turns the chrome to match it
+  document.body.dataset.wall = wall;
+  tintChrome(wall, null, studio.chrome);   // the wall's answer, until the banner has one
   av.classList.remove('room-arrive');
   const playerSrc = musicPlayersOff() ? '' : spotifyEmbed(studio.listeningUrl);
   av.innerHTML = `
@@ -4489,6 +4558,13 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   history.replaceState({}, '', share);
   // The wall bleeds in top to bottom as you arrive — the artist's default, and
   // theirs to turn off. Gesso needs no drama and reduced-motion asks for none.
+  const bannerImg = av.querySelector('.av-banner');
+  if (bannerImg) {
+    const vote = () => tintChrome(wall, bannerImg, studio.chrome);
+    if (bannerImg.complete && bannerImg.naturalWidth) vote();
+    else bannerImg.addEventListener('load', vote, { once: true });
+  }
+
   if (arrive && studio.reveal !== false && wall !== 'gesso'
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     void av.offsetWidth;   // restart the animation on every arrival
@@ -4789,6 +4865,16 @@ const ROOM_WALLS = [
   ['oxblood', 'salon red'],
   ['prussian', 'deep blue'],
 ];
+// The wordmark and the tabs sit on the room now, so they need an ink. Auto
+// reads the banner (or the wall when there is none); the other two are for the
+// photograph auto cannot read as one number, dark on the left where the logo
+// is and bright on the right where the tabs are.
+const ROOM_CHROMES = [
+  ['auto', 'auto', 'reads your photograph, or the wall when there is none'],
+  ['light', 'light', 'white lettering, for a dark photograph'],
+  ['dark', 'dark', 'dark lettering, for a pale photograph'],
+];
+
 const ROOM_HANGS = [
   ['gallery', 'gallery', 'an even grid, quiet spacing'],
   ['eyeline', 'eye line', 'one work per wall, museum pacing'],
@@ -4810,7 +4896,7 @@ const ROOM_HANG_ART = {
 const DEMO_STUDIO_DEFAULT = {
   wall: 'prussian', hang: 'eyeline', featured: 'vg-starry-night',
   note: 'I am seeking, I am striving, I am in it with all my heart.',
-  listening: '', listeningUrl: '', banner: '', reveal: true,
+  listening: '', listeningUrl: '', banner: '', reveal: true, chrome: 'auto',
 };
 let demoCanon = null;
 async function demoStudio() {
@@ -4841,7 +4927,7 @@ async function openRoomEditor(opts = {}) {
   else if (!requireReal()) return;
   const sel = {
     wall: 'gesso', hang: 'gallery', featured: '', note: '', listening: '', listeningUrl: '',
-    banner: '', bannerAlpha: 50, reveal: true,
+    banner: '', bannerAlpha: 50, reveal: true, chrome: 'auto',
     ...(isDemo ? baseStudio : (account.studio ?? {})),
   };
   sel.bannerAlpha = Math.min(100, Math.max(5, Number(sel.bannerAlpha) || 50));
@@ -4874,7 +4960,13 @@ async function openRoomEditor(opts = {}) {
           title="${label}" aria-label="${label}"></button>`).join('')}</div>
       <em class="rw-walllabel" id="rw-walllabel"></em>
       <label class="mini-toggle rw-reveal"><input type="checkbox" id="rw-reveal"${sel.reveal !== false ? ' checked' : ''}>
-        reveal the wall as visitors arrive</label></div>
+        reveal the wall as visitors arrive</label>
+      <div class="rw-chrome" id="rw-chrome">
+        <span class="rw-chrome-label">The header over it</span>
+        ${ROOM_CHROMES.map(([k, label, hint]) => `
+          <button type="button" class="rw-chip${(sel.chrome || 'auto') === k ? ' on' : ''}"
+            data-chrome="${k}" title="${hint}">${label}</button>`).join('')}
+      </div></div>
     <div class="rw-field"><span>The hang</span>
       <div class="rw-hangs">${ROOM_HANGS.map(([k, label, hint]) => `
         <button type="button" class="rw-hang${sel.hang === k ? ' on' : ''}" data-hang="${k}">
@@ -4923,6 +5015,11 @@ async function openRoomEditor(opts = {}) {
     $('rw-walllabel').textContent = ROOM_WALLS.find(([k]) => k === sel.wall)?.[1] ?? '';
   };
   wallLabel();
+  $('room-body').querySelectorAll('.rw-chip[data-chrome]').forEach((b) => b.addEventListener('click', () => {
+    sel.chrome = b.dataset.chrome;
+    $('room-body').querySelectorAll('.rw-chip[data-chrome]')
+      .forEach((o) => o.classList.toggle('on', o === b));
+  }));
   $('room-body').querySelectorAll('.rw-swatch').forEach((b) => b.addEventListener('click', () => {
     sel.wall = b.dataset.wall;
     $('room-body').querySelectorAll('.rw-swatch').forEach((o) => o.classList.toggle('on', o === b));
@@ -5094,6 +5191,7 @@ async function openRoomEditor(opts = {}) {
       banner: sel.banner ?? '',
       bannerAlpha: sel.bannerAlpha,
       reveal: $('rw-reveal').checked,
+      chrome: sel.chrome || 'auto',
     };
     // instant feedback; the server runs the same filter as the authority
     for (const [label, text] of [['wall text', payload.note], ['listening', payload.listening]]) {
@@ -5127,6 +5225,7 @@ async function openRoomEditor(opts = {}) {
       banner: sel.banner ?? '',
       bannerAlpha: sel.bannerAlpha,
       reveal: $('rw-reveal').checked,
+      chrome: sel.chrome || 'auto',
     };
     const r = await fetch('/api/demo-studio', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -10170,6 +10269,17 @@ function hideDesktopOnly() {
 // navigated away from.
 let viewSeq = 0;
 
+// The room pads itself past the floating header, and the banner is pulled up
+// through that padding by the same amount. Both need the header's real height,
+// which changes when the nav wraps, so it is measured rather than guessed.
+function measureHeader() {
+  const h = document.querySelector('.site-header');
+  if (h) document.documentElement.style.setProperty('--hdr-h', `${Math.round(h.offsetHeight)}px`);
+}
+window.addEventListener('resize', () => {
+  if (document.body.classList.contains('room-full')) measureHeader();
+});
+
 function switchTab(name) {
   const prev = analytics.tab();
   const seq = ++viewSeq;
@@ -10191,6 +10301,14 @@ function switchTab(name) {
   }
   document.querySelectorAll('.tab').forEach((t) =>
     t.classList.toggle('active', t.dataset.tab === name));
+
+  // The artist's room is the one view that owns the whole page: it starts at
+  // the top of the document behind a floating header and always reaches the
+  // fold. Read the view's own hidden flag rather than the name, so a narrow
+  // screen showing the desktop-only notice instead never enters room mode.
+  const inRoom = name === 'artist' && !$('artist-view').hidden;
+  document.body.classList.toggle('room-full', inRoom);
+  if (inRoom) measureHeader();
 
   // Hold the view blank while it builds, then fade it in fully formed. The
   // timeout is a floor, not a schedule: whichever comes first wins, so a render

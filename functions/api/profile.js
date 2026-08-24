@@ -168,6 +168,8 @@ export async function onRequestPost(context) {
     // free markup or a colour picker.
     const WALLS = ['gesso', 'bone', 'dove', 'slate', 'charcoal', 'viridian', 'oxblood', 'prussian'];
     const HANGS = ['gallery', 'eyeline', 'salon'];
+    // the ink the wordmark and tabs take over the room; auto reads the banner
+    const CHROMES = ['auto', 'light', 'dark'];
     const raw = body.studio ?? {};
 
     // Wall text and the listening line are public artist copy, so they pass
@@ -230,6 +232,7 @@ export async function onRequestPost(context) {
       bannerAlpha: Math.min(100, Math.max(5, Math.round(Number(raw.bannerAlpha)) || 50)),
       // the arrival reveal is on unless the artist turns it off
       reveal: raw.reveal !== false,
+      chrome: CHROMES.includes(raw.chrome) ? raw.chrome : 'auto',
     };
     await db.prepare('UPDATE users SET studio = ? WHERE id = ?')
       .bind(JSON.stringify(studio), user.id).run();

@@ -3099,7 +3099,8 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   /* thicker than the first cut, and the fade owns the lower ~35%: the banner
      pulls the header up over its dissolving tail (negative bottom margin), so
      the point where it reaches zero is where the artist's name begins */
-  height: clamp(210px, 34vw, 360px); object-fit: cover;
+  --av-banner-h: clamp(210px, 34vw, 360px);
+  height: var(--av-banner-h); object-fit: cover;
   margin-bottom: clamp(-96px, -9vw, -44px);
   -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent 99%);
   mask-image: linear-gradient(to bottom, #000 65%, transparent 99%);
@@ -3557,3 +3558,91 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   .ship-controls input { width: 100%; }
   .ship-controls .ship-save { flex: 1 0 100%; margin-left: 0; text-align: right; }
 }
+
+/* ---- the room as a full page ---------------------------------------------- */
+/* Two things were wrong with the room as a panel in the page. A storefront
+   with two listings painted a short strip of wall and stopped, leaving the
+   site background under it; and the header sat on that background above the
+   room, so the whole thing read as a card rather than as somewhere you had
+   walked into. In room-full the wall starts at the top of the document and
+   always reaches the fold, and the header floats on it with no ground of its
+   own. Everything else about the room, the drape, the gradient, the arrival,
+   the banner's fade, is untouched. */
+
+/* The header sits outside #artist-view, so it cannot see --wall-ink, and when
+   a banner is present it is not standing on the wall at all: it is standing on
+   the artist's photograph. So the chrome's ink is resolved to one of two
+   values by tintChrome() in js/app.js, which reads the banner's own top strip
+   when there is one and falls back to the wall when there is not. CSS keys off
+   that single answer rather than trying to infer it twice. */
+body.room-full[data-chrome='light'] {
+  --room-ink: #f4f3f1;
+  --room-muted: rgba(244, 243, 241, 0.72);
+  --room-scrim: rgba(0, 0, 0, 0.28);
+}
+body.room-full[data-chrome='dark'] {
+  --room-ink: #1a1a1a;
+  --room-muted: rgba(26, 26, 26, 0.62);
+  --room-scrim: rgba(255, 255, 255, 0.5);
+}
+
+body.room-full .site-header {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 6;
+  background: none;
+  --ink: var(--room-ink);
+  --muted: var(--room-muted);
+  /* the logo and "sign in" are both painted in --logo-blue, so redefining it
+     here turns the wordmark and the link together and nothing needs naming */
+  --logo-blue: var(--room-ink);
+}
+/* the nav is 55% opaque until you reach for it, which is enough over the site
+   background and not enough over a photograph */
+body.room-full .site-header .header-right { opacity: 0.9; }
+
+/* A banner is someone else's photograph and can be bright anywhere, so the
+   chrome cannot rely on the wall being dark. A shallow scrim, only as tall as
+   the header and invisible against a dark banner, keeps the tabs legible
+   without putting a bar back. */
+body.room-full main::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0;
+  height: calc(var(--hdr-h, 112px) * 1.5);
+  background: linear-gradient(to bottom, var(--room-scrim), transparent);
+  pointer-events: none; z-index: 5;
+}
+body.room-full main { position: relative; }
+
+/* the logged-out nudge points at a link that is now white on a photograph */
+body.room-full #signin-hint .sh-text { color: var(--room-ink); }
+body.room-full #signin-hint .sh-arrow path { stroke: var(--room-muted); }
+body.room-full #signin-hint .sparkle { color: var(--room-muted); }
+
+/* The header is out of flow now, so main no longer needs to clear it and the
+   room can begin at y=0. The room's own top padding is what keeps the artist's
+   name from sliding under the logo. */
+body.room-full main { padding-top: 0; }
+body.room-full #artist-view {
+  padding-top: var(--hdr-h, 112px);
+  min-height: 100vh;
+}
+
+/* The banner reaches the very top and still ends exactly where it ended
+   before: it is pulled up through the room's padding and grows by the same
+   amount. object-fit: cover was already on it, so the extra height crops the
+   photograph rather than stretching it. */
+body.room-full .av-banner {
+  margin-top: calc(-1 * var(--hdr-h, 112px));
+  height: calc(var(--av-banner-h) + var(--hdr-h, 112px));
+}
+
+/* the header's ink: three chips under the wall, the same quiet dress the
+   wizard's chips already wear */
+.rw-chrome { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.55rem; }
+.rw-chrome-label { font-size: 0.8rem; color: var(--muted); margin-right: 0.15rem; }
+.rw-chip {
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--muted);
+  font-family: inherit; font-size: 0.78rem; padding: 0.22rem 0.7rem;
+  cursor: pointer; transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+.rw-chip:hover { border-color: var(--accent); color: var(--ink); }
+.rw-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
