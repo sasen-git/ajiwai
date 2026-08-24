@@ -164,7 +164,7 @@ async function loadCatalog() {
     ({ works } = await catRes.json());
   } catch {
     statusEl.textContent =
-      'Couldn’t load the catalogue. Is the server running? Refresh to retry. Measuring still works.';
+      'Couldn’t load the catalogue. Is the server running? Refresh to retry; measuring still works.';
     return;
   }
   let shipped = {};
@@ -237,7 +237,7 @@ function askRoomConsent() {
     const yes = b.dataset.c === 'yes';
     state.roomConsent = yes;
     el.remove();
-    showFlash(yes ? 'Thank you. This may help others find art they love. ♥' : 'Understood. Your room stays private.');
+    showFlash(yes ? 'Thank you, this may help others find art they love. ♥' : 'Understood. Your room stays private.');
     if (yes) submitRoomToPool();
   }));
 }
@@ -1175,7 +1175,7 @@ function demoEyeHandoff() {
   const bar = $('workspace-actions');
   bar.classList.add('attn'); // keep the toolbar visible for the tip
   showEyeTip('click the eye to see and adjust your wall anytime');
-  setHint('your wall is saved, the eye brings it back anytime');
+  setHint('your wall is saved; the eye brings it back anytime');
   let n = 0;
   const iv = setInterval(() => {
     n += 1;
@@ -2215,7 +2215,7 @@ async function onGoogleCredential(resp) {
       sessionStorage.removeItem('ajw_invite');
       inviteCode = '';
       applyInviteGate();
-      err.textContent = d.message || 'that code didn’t work. Check it and try again';
+      err.textContent = d.message || 'that code didn’t work, check it and try again';
       $('invite-input')?.focus();
       return;
     }
@@ -2692,7 +2692,7 @@ function wizardSteps(role) {
     steps.push({
       key: 'practice',
       title: 'About your practice',
-      sub: 'Helps buyers find you. Skip anything, you can fill it in later.',
+      sub: 'Helps buyers find you. Skip anything; you can fill it in later.',
       html: `
         <div class="fld"><label>how long have you been making art?</label>
           ${selectRow('wz-years', OPTS.years, p.years)}</div>
@@ -5531,7 +5531,7 @@ async function renderPayoutBanner() {
   }
   const label = s.detailsSubmitted ? 'Finish payout setup' : 'Set up payouts';
   el.innerHTML = '<span>Set up payouts before your work can go on sale. Stripe handles it '
-    + 'securely. Ajiwai never sees your bank details.</span>'
+    + 'securely, and Ajiwai never sees your bank details.</span>'
     + `<button type="button" class="btn small solid go" id="payout-go">${label}</button>`;
   $('payout-go').addEventListener('click', async () => {
     const btn = $('payout-go');
@@ -5738,7 +5738,7 @@ async function renderStudioSaved() {
     fig.appendChild(pinBtn('works', it.id, renderStudioSaved));
     fig.addEventListener('click', () => openArtPop(it));
     return fig;
-  }, { empty: 'nothing saved yet. Tap ♥ anywhere in Explore' });
+  }, { empty: 'nothing saved yet; tap ♥ anywhere in Explore' });
 }
 
 // Studio · Artists: who they follow.
@@ -5754,7 +5754,7 @@ async function renderStudioArtists() {
       el.classList.add('pinnable');
       el.appendChild(pinBtn('artists', c.id, renderStudioArtists));
       return el;
-    }, { size: 9, gridClass: 'artist-grid', empty: 'no favourite artists yet. Follow someone from their page' });
+    }, { size: 9, gridClass: 'artist-grid', empty: 'no favourite artists yet; follow someone from their page' });
   } catch { host.innerHTML = '<p class="pf-empty">could not load your artists</p>'; }
 }
 
@@ -5771,7 +5771,7 @@ async function renderStudioRooms() {
     { month: 'short', day: 'numeric' })} · ${rec.data.placed.length} piece${rec.data.placed.length === 1 ? '' : 's'}</span>`;
     card.addEventListener('click', () => { switchTab('match'); restoreProject(rec); });
     return card;
-  }, { size: 8, gridClass: 'rooms-grid', empty: 'no rooms in progress. Build one in Match My Room' });
+  }, { size: 8, gridClass: 'rooms-grid', empty: 'no rooms in progress; build one in Match My Room' });
 }
 
 // The Studio's shipping page: every sellable piece with its estimated carrier
@@ -5957,7 +5957,7 @@ function handleReturnParams() {
   const checkout = p.get('checkout');
   const connect = p.get('connect');
   if (checkout === 'success') {
-    showFlash('Thank you. Your order is confirmed. The artist will be notified to prepare it. ♥');
+    showFlash('Thank you, your order is confirmed. The artist will be notified to prepare it. ♥');
     pendingOrdersReturn = true; // drop them on Orders once the account loads
   } else if (checkout === 'cancel') {
     showFlash('Checkout canceled. The piece is still available whenever you’re ready.');
@@ -6135,7 +6135,7 @@ function openListingWizard(existing) {
   const steps = [
     {
       title: 'Images',
-      sub: 'Up to 8. The first is the cover. JPEG, PNG or WebP.',
+      sub: 'Up to 8; the first is the cover. JPEG, PNG or WebP.',
       html: `
         <div id="lw-previews" class="lw-previews"></div>
         <label class="btn small" for="lw-files">add images</label>

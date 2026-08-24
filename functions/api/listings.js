@@ -106,7 +106,7 @@ export async function onRequestPost(context) {
       existing = await ownListing(db, user, id);
       if (!existing) return json({ error: 'not your listing' }, 403);
       if (!['draft', 'changes_requested'].includes(existing.status)) {
-        return json({ error: `can't edit a ${existing.status} listing. Pause or archive it first` }, 400);
+        return json({ error: `can't edit a ${existing.status} listing, pause or archive it first` }, 400);
       }
     } else {
       id = crypto.randomUUID();

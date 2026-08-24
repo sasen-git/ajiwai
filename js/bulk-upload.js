@@ -576,7 +576,7 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
     $('bu-body').innerHTML = `
       <p class="us-lede">${p.finished
         ? `${p.saved} piece${p.saved === 1 ? '' : 's'} saved as drafts in your Studio. Submit them for review whenever you're ready.`
-        : 'Uploading. Keep this open. Closing it now would lose the rest.'}</p>
+        : 'Uploading. Keep this open: closing it now would lose the rest.'}</p>
       <div class="bu-bar"><i style="width:${pct}%"></i></div>
       <p class="bu-prog">${p.done} of ${p.total} photos${p.label ? ` · ${esc(p.label)}` : ''}</p>
       ${p.errors.length ? `<ul class="bu-errs">${p.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}`;

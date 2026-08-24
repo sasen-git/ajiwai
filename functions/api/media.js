@@ -37,7 +37,7 @@ export async function onRequestPost(context) {
   // A signed-in artist could otherwise fill the bucket. 400 objects covers a
   // very prolific session (5 photos x 3 variants x 26 works) and stops a script.
   if (await tooMany(env, `upload:${user.id}`, 400, 60 * 60 * 1000)) {
-    return json({ error: 'too_many', message: 'upload limit reached. Try again later' }, 429);
+    return json({ error: 'too_many', message: 'upload limit reached, try again later' }, 429);
   }
 
   const url = new URL(request.url);
