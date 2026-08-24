@@ -3485,3 +3485,75 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .art-stage:hover .art-nav { opacity: 1; }
 .art-nav:hover { background: rgba(12, 12, 12, 0.7); }
 @media (hover: none) { .art-nav { opacity: 1; } }
+
+/* ---- the Shipping tab's controls ------------------------------------------ */
+/* This tab is a form (the artist is setting prices), not a filter bar, so its
+   controls take the site's rounded pill dress -- the .wchip vocabulary at input
+   scale -- rather than the quiet dashed underline the Explore filters wear.
+   Native selects cannot be rounded convincingly with their own arrow well, so
+   appearance is cleared and the chevron is drawn as a background SVG. */
+.ship-controls { align-items: center; gap: 0.6rem; }
+
+.ship-controls label {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  font-size: 0.8rem; color: var(--muted); margin: 0;
+  /* "US $" is one token: without this it breaks after "US" when the label
+     becomes a shrinkable flex item on narrow screens */
+  white-space: nowrap;
+}
+
+.ship-controls select,
+.ship-controls input {
+  font-family: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.34rem 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.12s, box-shadow 0.12s;
+  min-width: 0;
+}
+
+.ship-controls select {
+  appearance: none; -webkit-appearance: none;
+  padding-right: 1.9rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237f7f7f' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+
+/* a price is typed, not clicked: the caret says so, and the spinner arrows
+   would break the pill's right edge */
+.ship-controls input {
+  cursor: text; width: 5rem; text-align: center;
+  appearance: textfield; -webkit-appearance: textfield;
+}
+.ship-controls input::-webkit-outer-spin-button,
+.ship-controls input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.ship-controls select:hover,
+.ship-controls input:hover { border-color: var(--accent); }
+.ship-controls select:focus,
+.ship-controls input:focus {
+  outline: none; border-color: var(--accent-ink);
+  box-shadow: 0 0 0 3px rgba(100, 100, 100, 0.12);
+}
+
+/* the save button reads as the row's action, not as a fourth field */
+.ship-controls .ship-save { margin-left: auto; }
+
+/* Must sit AFTER the base rules above: the global mobile rule that sets every
+   input to 16px (against iOS zoom-on-focus) is less specific than
+   `.ship-controls select`, so this section has to restore it for itself. */
+@media (max-width: 720px) {
+  /* one field per idea: where it ships on its own line, the two prices side by
+     side, the action last. Wrapping mid-pair put "save" beside a price box. */
+  .ship-controls { gap: 0.5rem 0.6rem; }
+  .ship-controls select, .ship-controls input { font-size: 16px; padding: 0.42rem 0.85rem; }
+  .ship-controls select { flex: 1 0 100%; padding-right: 2rem; }
+  .ship-controls label { flex: 1 1 0; min-width: 0; }
+  .ship-controls input { width: 100%; }
+  .ship-controls .ship-save { flex: 1 0 100%; margin-left: 0; text-align: right; }
+}
