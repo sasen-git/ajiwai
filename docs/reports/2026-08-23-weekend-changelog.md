@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| Production | `0dd8dc0` |
-| GitHub main | `0dd8dc0` |
+| Production | `f0bf261` |
+| GitHub main | `f0bf261` |
 | State | local, remote, and live all match |
-| Database schema | v23 (v24 in flight) |
+| Database schema | v24 |
 
 ## The big change: profile is the exhibition, Studio is the backstage
 
@@ -72,11 +72,20 @@ An inventory found forty-plus older em dashes across the site's hints and wizard
 - **Eight production deploys**, all from clean worktrees of committed history; the em-dash fix followed its violation to production by minutes.
 - **GitHub is current**: all thirteen commits pushed, auto-deploy off, push is backup only.
 
-## In flight, not yet shipped
+## Late Sunday addendum: buyer reviews shipped
 
-- **Reviews**: schema v24 and a reviews endpoint exist locally in one session; migration is applied locally only, announced for remote before any deploy carries it.
-- **Uncommitted room work** in the shared tree (vangogh data, artworks.js, openArtistView edits), staged around by every commit this weekend.
-- **Open decision**: the site-wide em-dash sweep of the forty-plus older strings.
+Schema v24 (the reviews table) applied to the live database first, then the feature deployed, 20 of 20 production checks on both viewports:
+
+- **Buyers rate arrived orders**: stars, a note, and an alias checkbox for anonymous reviews.
+- **Storefronts carry a stars-and-sales line** that opens a "collected" ledger; sold works veil with their sale dates, and featured pieces arrive frame-synced.
+- **The demo tells its fiction**: the almond blossom sold to Theo by name, another to "a collector, Brussels".
+- Four more em dashes left rendered copy along the way (join lede, demo pill, two empty states).
+
+`8e8fb25` and neighbours · reviews.js (new), app.js, artworks.js, vangogh.json
+
+## Still open
+
+- **One decision**: the site-wide em-dash sweep; what remains is the Match My Room workspace hint strings, left deliberately for that pass.
 
 ---
 
