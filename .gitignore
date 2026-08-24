@@ -78,3 +78,9 @@ ad_art_rooms/
 tdf_art_rooms/
 woi_art_rooms/
 *_art_rooms/
+
+# ------------------------------------------------- session archives --------
+# Claude session transcripts pulled down from GitHub releases (the
+# sessions-YYYY-MM-DD tags). ~300MB of JSONL per archive, regenerable from the
+# release, and nothing the site builds from.
+ajiwai-claude-sessions-*.tar.gz
