@@ -2566,7 +2566,7 @@ function wizardSteps(role) {
           value="${esc(OPTS.pronouns.includes(a.pronouns) ? '' : a.pronouns)}"
           ${OPTS.pronouns.includes(a.pronouns) || !a.pronouns ? 'hidden' : ''}></div>
       ${isArtist ? `
-      <div class="fld"><label>date of birth <span class="opt">for age verification — never shown as a date</span></label>
+      <div class="fld"><label>date of birth <span class="opt">for age verification, never shown as a date</span></label>
         <div class="fld-row"><input type="date" id="wz-dob" value="${esc(a.dob)}">
         <select id="wz-showage">
           <option value="private"${a.showAge === 'private' || !a.showAge ? ' selected' : ''}>keep private</option>
@@ -2746,7 +2746,7 @@ function wizardSteps(role) {
       html: `
         <div class="fld"><label>ethnicity or cultural background</label>
           ${chipRow('wz-eth', OPTS.ethnicity, idn.ethnicity?.values ?? [], idn.ethnicity?.custom ?? '')}
-          <p class="wz-hint">the box above welcomes something more specific — Eritrean, Métis, Korean Canadian…</p>
+          <p class="wz-hint">the box above welcomes something more specific: Eritrean, Métis, Korean Canadian…</p>
           ${VIS_SELECT('wz-eth-vis', idn.ethnicity?.vis)}</div>
         <div class="fld"><label>gender</label>
           ${chipRow('wz-gen', OPTS.gender, idn.gender?.values ?? [], idn.gender?.custom ?? '')}

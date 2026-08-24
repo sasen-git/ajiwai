@@ -9,7 +9,8 @@
     "profiles": "node scripts/build-profiles.mjs",
     "serve": "python3 scripts/serve.py",
     "deploy": "node scripts/stage.mjs && wrangler pages deploy dist --project-name ajiwai",
-    "test:filter": "node scripts/test-contact-filter.mjs"
+    "test:filter": "node scripts/test-contact-filter.mjs",
+    "test:taxonomy": "node scripts/test-taxonomy.mjs"
   },
   "devDependencies": {
     "onnxruntime-web": "^1.27.0",
