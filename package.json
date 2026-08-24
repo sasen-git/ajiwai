@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Find art that fits your space \u2014 phase 1 demo",
+  "description": "Find art that fits your space — phase 1 demo",
   "scripts": {
     "catalog": "node scripts/build-catalog.mjs",
     "profiles": "node scripts/build-profiles.mjs",
@@ -14,6 +14,6 @@
   "devDependencies": {
     "onnxruntime-web": "^1.27.0",
     "playwright": "^1.49.1",
-    "wrangler": "^3.114.17"
+    "wrangler": "^4.86.0"
   }
 }
