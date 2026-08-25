@@ -3736,3 +3736,21 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
 #rw-perrows { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.7rem;
   max-height: 46vh; overflow-y: auto; }
 #rw-perrows .rw-featrow { margin: 0; }
+
+/* ---- the two ledgers, and the review a confirmation just invited ---------- */
+/* Each section of the collected panel carries its own average, because a
+   person is a seller in one of them and a buyer in the other and the two
+   reputations are not the same number. */
+.av-sect-avg { font-style: normal; font-size: 0.8rem; color: var(--wall-muted, var(--muted)); margin-left: 0.5rem; }
+.av-sect-avg .stars { letter-spacing: 0.04em; }
+
+/* Confirming receipt is the moment the piece becomes reviewable, so the form
+   it unlocks says so for a beat rather than sitting there looking the same as
+   it did before. Fades rather than flashes: reduced-motion gets the resting
+   state immediately and loses nothing but the transition. */
+.lc-review-ask { animation: rev-ask 2.4s ease-out 1; border-radius: 8px; }
+@keyframes rev-ask {
+  from { background: rgba(42, 127, 0, 0.10); }
+  to   { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .lc-review-ask { animation: none; } }

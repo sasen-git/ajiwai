@@ -52,10 +52,36 @@ export async function onRequestGet(context) {
       detail.sections.likedIds = results.map((r) => String(r.work_id));
     }
     if (pub.purchases) {
-      const n = await env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM orders WHERE buyer_id = ? AND payment_status = 'paid'")
-        .bind(id).first();
-      detail.sections.purchases = n.n;
+      // What they have COLLECTED, for the storefront's second ledger section.
+      // Gated on pub_sections.purchases exactly as the count was: purchases are
+      // private by default everywhere else, and a page that lists them without
+      // the toggle would undo a decision someone made deliberately rather than
+      // fill a gap someone forgot. Signed-out and un-opted-in callers get
+      // neither the list nor the count, which is why the whole block is inside
+      // the gate rather than the list alone.
+      const cover = `(SELECT r2_key FROM artwork_media m
+                       WHERE m.artwork_id = o.artwork_id ORDER BY sort LIMIT 1)`;
+      const { results } = await env.DB.prepare(
+        `SELECT o.id AS order_id, o.artwork_id, o.created_at, ${cover} AS cover,
+                a.title AS title,
+                COALESCE(NULLIF(s.artist_display, ''), s.name) AS seller,
+                o.artist_id AS seller_id
+           FROM orders o
+           LEFT JOIN artworks a ON a.id = o.artwork_id
+           LEFT JOIN users s ON s.id = o.artist_id
+          WHERE o.buyer_id = ? AND o.payment_status = 'paid'
+          ORDER BY o.created_at DESC LIMIT 60`).bind(id).all();
+      const rows = results || [];
+      detail.sections.purchases = rows.length;
+      detail.sections.collected = rows.map((r) => ({
+        orderId: r.order_id,
+        artworkId: r.artwork_id,
+        title: r.title || 'untitled',
+        cover: r.cover || '',
+        seller: (r.seller || '').trim(),
+        sellerId: r.seller_id || '',
+        at: r.created_at,
+      }));
     }
     return json(detail);
   }

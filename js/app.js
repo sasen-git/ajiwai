@@ -4396,7 +4396,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
       works = (await (await fetch(`/api/artworks?artist=${encodeURIComponent(artistId)}`)).json()).artworks ?? [];
     } catch { /* none */ }
     try {
-      reviews = await (await fetch(`/api/reviews?artist=${encodeURIComponent(artistId)}`)).json();
+      reviews = await (await fetch(`/api/reviews?of=${encodeURIComponent(artistId)}`)).json();
     } catch { /* the stars line simply stays absent */ }
   }
   await catalogReady;   // the liked-pieces grid below still reads state.catalog
@@ -4425,11 +4425,40 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   // Signed out, a room shows the work but not the price: title, medium, and how
   // the piece is received (likes, notes). Membership is the way to the rest.
   const soldAll = works.filter((w) => w.status === 'sold');
-  const revByWork = Object.fromEntries((reviews.reviews || []).map((r) => [r.artworkId, r]));
+  // Two ledgers, because a person on this site is both things. SOLD is what
+  // they sold and what buyers said about them; COLLECTED is what they bought
+  // and what sellers said about them. The collected list arrives only when
+  // pub_sections.purchases is on, so its absence means "kept private", never
+  // "bought nothing", and nothing below may render it as the latter.
+  const asSeller = reviews.asSeller ?? { count: 0, average: 0, reviews: [] };
+  const asBuyer = reviews.asBuyer ?? { count: 0, average: 0, reviews: [] };
+  const collected = sections.collected ?? null;
+  const revByWork = Object.fromEntries((asSeller.reviews || []).map((r) => [r.artworkId, r]));
+  const revByOrder = Object.fromEntries((asBuyer.reviews || []).map((r) => [r.orderId, r]));
   const starRow = (n) => '\u2605\u2605\u2605\u2605\u2605'.slice(0, n)
     + '\u2606\u2606\u2606\u2606\u2606'.slice(0, 5 - n);
   const soldDate = (ms) => new Date(ms)
     .toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  // A section's own average, shown beside its heading. Absent rather than "0.0"
+  // when nobody has rated yet: a zero here would read as a bad score, and the
+  // truth is that there is no score.
+  const avgTag = (side) => (side.count
+    ? ` <i class="av-sect-avg"><span class="stars" aria-hidden="true">${starRow(Math.round(side.average))}</span> ${side.average.toFixed(1)} · ${side.count} rated</i>`
+    : '');
+  // One row shape for both ledgers. Sold and collected differ only in what the
+  // picture is, what the date means, and who owed the note, so they differ in
+  // arguments rather than in markup.
+  const saleRow = ({ cover, title, when, review, empty }) => `<div class="av-sale-row">
+        ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<div class="lc-blank"></div>'}
+        <div class="av-sale-body">
+          <strong>${esc(title || 'untitled')}</strong>
+          <span class="av-sale-when">${esc(when)}</span>
+          ${review ? `<span class="av-sale-stars" title="${review.stars} of 5">${starRow(review.stars)}</span>
+          <span class="av-sale-by">${esc(review.by)}</span>
+          ${review.body ? `<p class="av-sale-note">${esc(review.body)}</p>` : ''}`
+    : `<span class="av-sale-none">${esc(empty)}</span>`}
+        </div>
+      </div>`;
   const workMeta = (w) => (account
     ? artPrice({ priceCents: w.priceCents })
     : [w.medium,
@@ -4500,10 +4529,13 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
         <p id="pf-line">${esc(line)}</p>
         ${!isDemo ? `<p class="av-counts"><b>${Number(card.followers ?? 0)}</b> followers
           · <b>${Number(card.following ?? 0)}</b> following</p>` : ''}
-        ${soldAll.length ? `<p class="av-stars"><button type="button" id="av-sales-link"
-          title="the pieces that found homes">${reviews.count
-    ? `<span class="stars" aria-hidden="true">${starRow(Math.round(reviews.average))}</span> ${Number(reviews.average).toFixed(1)} · `
-    : ''}${soldAll.length} sale${soldAll.length === 1 ? '' : 's'}</button></p>` : ''}
+        ${soldAll.length || collected?.length ? `<p class="av-stars"><button type="button" id="av-sales-link"
+          title="the pieces that found homes, and the ones they took in">${asSeller.count
+    ? `<span class="stars" aria-hidden="true">${starRow(Math.round(asSeller.average))}</span> ${asSeller.average.toFixed(1)} · `
+    : ''}${[
+    soldAll.length ? `${soldAll.length} sale${soldAll.length === 1 ? '' : 's'}` : '',
+    collected?.length ? `${collected.length} collected` : '',
+  ].filter(Boolean).join(' · ')}</button></p>` : ''}
         <p id="pf-tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
         ${card.bio ? `<p id="pf-bio">${esc(card.bio)}</p>` : ''}
         <p class="artist-meta">${[
@@ -4547,22 +4579,23 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
       ${soldGrid.length ? `<h3 class="av-sect">sold</h3>${gridBlock(soldGrid, 'av-grid-sold', 'av-sold')}` : ''}
       ${!works.length ? '<p class="pf-empty">no live works yet</p>' : ''}
     </div>
-    ${soldAll.length ? `<div class="pf-section av-sales" id="av-sales" hidden>
-      <h3 class="av-sect">collected</h3>
-      ${soldAll.map((w) => {
-    const r = revByWork[w.id];
-    return `<div class="av-sale-row">
-        <img src="${esc(w.media[0] ?? '')}" alt="" loading="lazy">
-        <div class="av-sale-body">
-          <strong>${esc(w.title)}</strong>
-          <span class="av-sale-when">${w.soldAt ? `sold ${soldDate(w.soldAt)}` : 'sold'}</span>
-          ${r ? `<span class="av-sale-stars" title="${r.stars} of 5">${starRow(r.stars)}</span>
-          <span class="av-sale-by">${esc(r.by)}</span>
-          ${r.body ? `<p class="av-sale-note">${esc(r.body)}</p>` : ''}`
-    : '<span class="av-sale-none">no note from its collector yet</span>'}
-        </div>
-      </div>`;
-  }).join('')}
+    ${soldAll.length || collected?.length ? `<div class="pf-section av-sales" id="av-sales" hidden>
+      ${soldAll.length ? `<h3 class="av-sect">sold${avgTag(asSeller)}</h3>
+      ${soldAll.map((w) => saleRow({
+    cover: w.media[0] ?? '',
+    title: w.title,
+    when: w.soldAt ? `sold ${soldDate(w.soldAt)}` : 'sold',
+    review: revByWork[w.id],
+    empty: 'no note from its collector yet',
+  })).join('')}` : ''}
+      ${collected?.length ? `<h3 class="av-sect">collected${avgTag(asBuyer)}</h3>
+      ${collected.map((c) => saleRow({
+    cover: c.cover ? `/api/media/${encodeURIComponent(c.cover)}` : '',
+    title: c.title,
+    when: `${c.seller ? `from ${c.seller} · ` : ''}${soldDate(c.at)}`,
+    review: revByOrder[c.orderId],
+    empty: 'no note from its seller yet',
+  })).join('')}` : ''}
     </div>` : ''}
     ${isDemo || own ? '' : '<p class="av-report"><button type="button" id="av-report">report this seller</button></p>'}
     ${own && asVisitor ? '<button type="button" id="av-exit-visitor">← exit visitor view</button>' : ''}`;
@@ -6373,10 +6406,17 @@ async function renderStudioOrders() {
       { className: 'pf-empty', textContent: 'no sales yet: when someone buys your work, it’ll appear here to fulfill.' }));
     return;
   }
-  el.replaceChildren(...active.map(studioOrderCard));
+  // what this seller has already written, so a rated sale shows the rating
+  // rather than asking again. Keyed order:role like the buyer's page.
+  const mine = {};
+  try {
+    ((await (await fetch('/api/reviews?mine=1')).json()).mine || [])
+      .forEach((r) => { mine[`${r.orderId}:${r.role || 'buyer'}`] = r; });
+  } catch { /* offline: the rows still render, just without their stars */ }
+  el.replaceChildren(...active.map((o) => studioOrderCard(o, mine)));
 }
 
-function studioOrderCard(o) {
+function studioOrderCard(o, mine = {}) {
   const [label] = ORDER_STATUS[o.orderStatus] || [o.orderStatus];
   const payout = payoutInfo(o);
   const when = new Date(o.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -6400,6 +6440,15 @@ function studioOrderCard(o) {
     if (e.target.closest('button')) return;
     openSalePop(o);
   });
+  // The seller's half of the review. Same gate as the buyer's: feedback belongs
+  // to a completed transaction, so it appears once the piece has arrived rather
+  // than while it is still in transit and nobody knows how it went.
+  if (o.deliveredAt || ['delivered', 'completed'].includes(o.orderStatus)) {
+    const row = document.createElement('div');
+    row.className = 'lc-review';
+    card.querySelector('.lc-body').appendChild(row);
+    mountOrderReview(row, o, mine[`${o.id}:seller`], 'seller');
+  }
   const actions = card.querySelector('.lc-actions');
   const act = async (action, tracking) => {
     const r = await fetch('/api/orders', {
@@ -6449,6 +6498,9 @@ function showFlash(msg) {
 }
 
 // Handle returns from Stripe (checkout success/cancel, Connect onboarding).
+// Set when the buyer confirms receipt; read once by the next renderOrders to
+// open that order's review, then cleared. One-shot, like the Stripe returns.
+let promptReviewOrder = null;
 let pendingStudioReturn = false;
 let pendingOrdersReturn = false;
 function handleReturnParams() {
@@ -6502,7 +6554,7 @@ async function renderOrders() {
   const myReviews = {};
   try {
     ((await (await fetch('/api/reviews?mine=1')).json()).mine || [])
-      .forEach((r) => { myReviews[r.orderId] = r; });
+      .forEach((r) => { myReviews[`${r.orderId}:${r.role || 'buyer'}`] = r; });
   } catch { /* rating rows simply don't render pre-filled */ }
   wrap.replaceChildren(...orders.map((o) => {
     const [label, note] = ORDER_STATUS[o.orderStatus] || [o.orderStatus, ''];
@@ -6534,7 +6586,12 @@ async function renderOrders() {
       const row = document.createElement('div');
       row.className = 'lc-review';
       card.querySelector('.lc-body').appendChild(row);
-      mountOrderReview(row, o, myReviews[o.id]);
+      const ask = promptReviewOrder === o.id;
+      mountOrderReview(row, o, myReviews[`${o.id}:buyer`], 'buyer', ask);
+      if (ask) {
+        promptReviewOrder = null;
+        requestAnimationFrame(() => row.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      }
     }
     if (canConfirm) {
       const b = document.createElement('button');
@@ -6551,6 +6608,12 @@ async function renderOrders() {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { b.disabled = false; showFlash(d.error || 'that didn’t work'); return; }
         showFlash('Thanks for confirming. ♥');
+        // Confirming receipt is the moment the piece becomes reviewable, for
+        // BOTH sides: the buyer is asked here and now, and the seller's own row
+        // in the Studio unlocks the same form the next time they open it. The
+        // flag survives exactly one re-render and then clears itself, so a
+        // revisit to the orders page is not nagged a second time.
+        promptReviewOrder = o.id;
         renderOrders();
       });
       card.querySelector('.lc-actions').appendChild(b);
@@ -6564,21 +6627,44 @@ async function renderOrders() {
 // The name checkbox is the aliasing decision: OFF (the default) publishes the
 // review as "a collector" — the buyer's identity never reaches the storefront
 // unless they tick it, and the server resolves the name either way.
-function mountOrderReview(host, order, existing) {
+// Who is speaking decides the words. The mechanics are identical in both
+// directions — stars, an optional note, and the name checkbox that decides
+// whether the author is named or aliased — so the difference is copy, not code.
+const REVIEW_COPY = {
+  buyer: {
+    ask: 'how is it living with you?',
+    nudge: 'it has arrived. how is it living with you?',
+    note: 'a note for the artist’s page (optional)',
+    alias: 'show my name with it (otherwise it reads “a collector”)',
+  },
+  seller: {
+    ask: 'how was this sale to see through?',
+    nudge: 'it has arrived. how was this sale to see through?',
+    note: 'a note for this collector’s page (optional)',
+    alias: 'show my name with it (otherwise it reads “the artist”)',
+  },
+};
+
+function mountOrderReview(host, order, existing, role = 'buyer', prompt = false) {
+  const copy = REVIEW_COPY[role] || REVIEW_COPY.buyer;
   let stars = existing?.stars || 0;
   let open = false;
+  // A prompt is an invitation, never a demand: it opens the ask and draws the
+  // eye, and a review that is never written stays absent rather than nagging.
+  if (prompt && !existing) host.classList.add('lc-review-ask');
   const paint = () => {
     host.innerHTML = `
-      <span class="lc-rate-lede">${existing ? 'your rating' : 'how is it living with you?'}</span>
+      <span class="lc-rate-lede">${existing ? 'your rating'
+    : (prompt ? copy.nudge : copy.ask)}</span>
       <span class="lc-stars" role="radiogroup" aria-label="rate this piece">
         ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="lc-star${n <= stars ? ' on' : ''}"
           data-n="${n}" aria-label="${n} star${n === 1 ? '' : 's'}">${n <= stars ? '\u2605' : '\u2606'}</button>`).join('')}
       </span>
       ${open ? `
       <textarea class="lc-rev-note" maxlength="600"
-        placeholder="a note for the artist's page (optional)">${esc(existing?.body || '')}</textarea>
+        placeholder="${esc(copy.note)}">${esc(existing?.body || '')}</textarea>
       <label class="lc-rev-name"><input type="checkbox" class="lc-rev-show"${existing?.showName ? ' checked' : ''}>
-        show my name with it (otherwise it reads \u201ca collector\u201d)</label>
+        ${esc(copy.alias)}</label>
       <button type="button" class="btn small solid lc-rev-save">${existing ? 'update' : 'post'}</button>
       <span class="lc-rev-err" hidden></span>`
     : (existing?.body ? `<span class="lc-rev-quote">\u201c${esc(existing.body)}\u201d</span>` : '')}`;
