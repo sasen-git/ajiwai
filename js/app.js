@@ -4375,9 +4375,8 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     ].filter(Boolean).join(' \u00b7 '));
   const av = $('artist-view');
   av.dataset.wall = wall;
-  // the header is not inside the room, so it cannot read --wall-ink; the wall
-  // rides on <body> too and room-full turns the chrome to match it
-  document.body.dataset.wall = wall;
+  // The header is not inside the room, so it cannot read --wall-ink. It reads
+  // body[data-chrome] instead, which tintChrome resolves to light or dark.
   tintChrome(wall, null, studio.chrome);   // the wall's answer, until the banner has one
   av.classList.remove('room-arrive');
   const playerSrc = musicPlayersOff() ? '' : spotifyEmbed(studio.listeningUrl);
