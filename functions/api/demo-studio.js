@@ -71,6 +71,27 @@ export async function onRequestPost(context) {
     if (k && v && /^[a-z0-9_-]+$/i.test(k) && /^[a-z0-9_-]+$/i.test(v)) frames[k] = v;
   }
 
+  // Where the banner looks: a pan and a zoom, `d` for wide screens and an
+  // optional `m` for narrow ones. Clamped to the same range the editor
+  // enforces, because a crafted payload could otherwise push the picture off
+  // its frame and leave a strip of bare wall down one edge. Three numbers
+  // per entry and at most two entries, so it cannot be used as storage.
+  const oneCrop = (o) => {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    const z = Math.min(3, Math.max(1, Number(o.z) || 1));
+    const lim = ((z - 1) / 2) * 100;
+    const at = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(-lim, Math.min(lim, n)) : 0;
+    };
+    return { x: at(o.x), y: at(o.y), z };
+  };
+  const rawCrop = (raw.bannerCrop && typeof raw.bannerCrop === 'object'
+    && !Array.isArray(raw.bannerCrop)) ? raw.bannerCrop : {};
+  const bannerCrop = {
+    d: oneCrop(rawCrop.d) || { x: 0, y: 0, z: 1 },
+    m: oneCrop(rawCrop.m),
+  };
   const studio = {
     wall: WALLS.includes(raw.wall) ? raw.wall : 'gesso',
     hang: HANGS.includes(raw.hang) ? raw.hang : 'gallery',
@@ -82,6 +103,7 @@ export async function onRequestPost(context) {
     banner,
     // the banner sits ON the wall: half-transparent by default so the two blend
     bannerAlpha: Math.min(100, Math.max(5, Math.round(Number(raw.bannerAlpha)) || 50)),
+    bannerCrop,
     reveal: raw.reveal !== false,
     chrome: CHROMES.includes(raw.chrome) ? raw.chrome : 'auto',
     frames,

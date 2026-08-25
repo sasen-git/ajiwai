@@ -4228,7 +4228,38 @@ function ornateBorder(img, frameId, { minPx = 16, maxPx = 44, onReady = null } =
 // either way.
 const DARK_WALLS = new Set(['slate', 'charcoal', 'viridian', 'oxblood', 'prussian']);
 
-function tintChrome(wall, bannerImg, choice) {
+// A narrow screen crops the banner to a different shape than a wide one, so an
+// artist can save a second framing for it. Absent, mobile inherits the desktop
+// one, which is also what every banner saved before this existed does.
+const ROOM_NARROW = '(max-width: 720px)';
+function activeCrop(studio) {
+  const c = studio?.bannerCrop || {};
+  const narrow = window.matchMedia(ROOM_NARROW).matches;
+  const pick = (narrow && c.m) ? c.m : c.d;
+  return {
+    x: Number(pick?.x) || 0,
+    y: Number(pick?.y) || 0,
+    z: Math.min(3, Math.max(1, Number(pick?.z) || 1)),
+  };
+}
+// The pannable range is (z - 1) / 2 of the frame in each direction, because
+// translate is applied before scale and so is not multiplied by it. Past that
+// the frame would show its own background down one edge.
+function clampCrop(crop) {
+  const z = Math.min(3, Math.max(1, Number(crop?.z) || 1));
+  const lim = ((z - 1) / 2) * 100;
+  const at = (v) => Math.max(-lim, Math.min(lim, Number(v) || 0));
+  return { x: at(crop?.x), y: at(crop?.y), z };
+}
+function applyCrop(img, crop) {
+  if (!img) return;
+  const c = clampCrop(crop);
+  img.style.setProperty('--bx', `${c.x.toFixed(3)}%`);
+  img.style.setProperty('--by', `${c.y.toFixed(3)}%`);
+  img.style.setProperty('--bz', c.z.toFixed(4));
+}
+
+function tintChrome(wall, bannerImg, choice, crop) {
   // the artist's word is final; 'auto' (and anything unrecognised) is read
   if (choice === 'light' || choice === 'dark') {
     document.body.dataset.chrome = choice;
@@ -4236,13 +4267,13 @@ function tintChrome(wall, bannerImg, choice) {
   }
   let chrome = DARK_WALLS.has(wall) ? 'light' : 'dark';
   if (bannerImg?.naturalWidth) {
-    const lum = bandLuminance(bannerImg);
+    const lum = bandLuminance(bannerImg, crop);
     if (lum != null) chrome = lum > 0.55 ? 'dark' : 'light';
   }
   document.body.dataset.chrome = chrome;
 }
 
-function bandLuminance(img) {
+function bandLuminance(img, crop) {
   try {
     const w = 48;
     const h = Math.max(1, Math.round(w * 0.18));   // the top band, not the whole photo
@@ -4250,18 +4281,47 @@ function bandLuminance(img) {
     c.width = w; c.height = h;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     if (!ctx) return null;
-    // object-fit: cover scales to fill and crops the overflow, centred, so the
-    // top of the FILE is usually not the top of what you see. Work out the
-    // visible crop, then read only the slice the header actually covers.
-    const box = img.getBoundingClientRect();
-    if (!box.width || !box.height) return null;
-    const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
-    const visibleH = Math.min(img.naturalHeight, box.height / scale);
-    const srcY = Math.max(0, (img.naturalHeight - visibleH) / 2);
+    // The crop is DATA now, not something to infer from layout. This used to
+    // read the image's own box and assume object-fit had centred it, which was
+    // true only while nobody could pan or zoom.
+    //
+    // Be precise about what was broken, because two of the three quantities
+    // were always fine and a reader who "fixes" them repairs nothing. `scale`
+    // was correct: the zoom appears in both terms of max(box.w/nw, box.h/nh)
+    // and cancels. `bandH` was correct: source-to-screen is s*z, so the
+    // header's pixels are hdr/(s*z) of source by definition. The defect was
+    // that box.height belonged to the SCALED IMAGE while the visible region is
+    // bounded by the FRAME, so visH inherited a stray zoom, and srcY, computed
+    // from visH by assuming a centred crop, was the thing that pointed at the
+    // wrong part of the photograph: 150px out at z=2, 225px at z=4, and wrong
+    // at z=1 the instant anyone panned. Nothing threw. The header simply took
+    // its ink from a band nobody was looking at.
+    //
+    // So the offset arrives as data and the image's box is never read. The one
+    // surviving layout read is the FRAME's, which is safe precisely because
+    // the frame is the element the geometry moved onto: it carries no
+    // transform, so it means what it says.
+    const frame = img.parentElement;
+    const box = frame?.getBoundingClientRect();
+    if (!box?.width || !box.height) return null;
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    if (!nw || !nh) return null;
+    const z = Math.max(1, Number(crop?.z) || 1);
+    const s = Math.max(box.width / nw, box.height / nh);
+    // the source rectangle actually inside the frame, given cover, pan and zoom
+    const visW = Math.min(nw, box.width / (s * z));
+    const visH = Math.min(nh, box.height / (s * z));
+    const dx = ((Number(crop?.x) || 0) / 100) * box.width;
+    const dy = ((Number(crop?.y) || 0) / 100) * box.height;
+    const cx = (nw - box.width / s) / 2 + (box.width / 2 - dx / z) / s;
+    const cy = (nh - box.height / s) / 2 + (box.height / 2 - dy / z) / s;
+    const srcX = Math.max(0, Math.min(nw - visW, cx - visW / 2));
+    const srcY = Math.max(0, Math.min(nh - visH, cy - visH / 2));
     const hdr = parseFloat(getComputedStyle(document.documentElement)
       .getPropertyValue('--hdr-h')) || 112;
-    const bandH = Math.max(1, Math.min(visibleH, hdr / scale));
-    ctx.drawImage(img, 0, srcY, img.naturalWidth, bandH, 0, 0, w, h);
+    const bandH = Math.max(1, Math.min(visH, hdr / (s * z)));
+    ctx.drawImage(img, srcX, srcY, visW, bandH, 0, 0, w, h);
     const { data } = ctx.getImageData(0, 0, w, h);
     let sum = 0;
     let n = 0;
@@ -4380,7 +4440,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   av.dataset.wall = wall;
   // The header is not inside the room, so it cannot read --wall-ink. It reads
   // body[data-chrome] instead, which tintChrome resolves to light or dark.
-  tintChrome(wall, null, studio.chrome);   // the wall's answer, until the banner has one
+  tintChrome(wall, null, studio.chrome, activeCrop(studio));   // the wall's answer, until the banner has one
   // The page below the room (the footer's band) has to be the same colour as
   // the wall, and the wall's eight tones are defined once, on #artist-view.
   // Read the resolved value rather than restating them: --wall is the tone
@@ -4429,8 +4489,8 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   };
 
   av.innerHTML = `
-    ${studio.banner ? `<img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy"
-      style="opacity:${(Math.min(100, Math.max(5, Number(studio.bannerAlpha) || 50)) / 100).toFixed(2)}">` : ''}`
+    ${studio.banner ? `<div class="av-banner-frame"><img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy"
+      style="opacity:${(Math.min(100, Math.max(5, Number(studio.bannerAlpha) || 50)) / 100).toFixed(2)}"></div>` : ''}`
     + `
     <div id="profile-head">
       ${card.avatar ? `<img id="pf-avatar" src="${esc(card.avatar)}" alt="">` : '<div class="ac-blank" style="width:108px;height:108px"></div>'}
@@ -4633,9 +4693,22 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   // theirs to turn off. Gesso needs no drama and reduced-motion asks for none.
   const bannerImg = av.querySelector('.av-banner');
   if (bannerImg) {
-    const vote = () => tintChrome(wall, bannerImg, studio.chrome);
-    if (bannerImg.complete && bannerImg.naturalWidth) vote();
-    else bannerImg.addEventListener('load', vote, { once: true });
+    // The crop is applied before the ink is resolved, and re-applied when the
+    // viewport crosses into the narrow shape, because the ink has to come from
+    // the framing the visitor is actually looking at rather than the other one.
+    const dress = () => {
+      const crop = activeCrop(studio);
+      applyCrop(bannerImg, crop);
+      if (bannerImg.naturalWidth) tintChrome(wall, bannerImg, studio.chrome, crop);
+    };
+    dress();
+    if (!bannerImg.complete || !bannerImg.naturalWidth) {
+      bannerImg.addEventListener('load', dress, { once: true });
+    }
+    const mq = window.matchMedia(ROOM_NARROW);
+    const onFlip = () => { if (document.body.contains(bannerImg)) dress(); };
+    if (mq.addEventListener) mq.addEventListener('change', onFlip);
+    else mq.addListener(onFlip);
   }
 
   if (arrive && studio.reveal !== false && wall !== 'gesso'
@@ -5004,6 +5077,17 @@ async function openRoomEditor(opts = {}) {
     ...(isDemo ? baseStudio : (account.studio ?? {})),
   };
   sel.bannerAlpha = Math.min(100, Math.max(5, Number(sel.bannerAlpha) || 50));
+  // Where the banner is looking. `d` is the wide framing and `m` an optional
+  // second one for narrow screens; null means a phone inherits the wide one,
+  // which is what every banner saved before this feature existed does.
+  {
+    const raw = (sel.bannerCrop && typeof sel.bannerCrop === 'object') ? sel.bannerCrop : {};
+    sel.bannerCrop = {
+      d: clampCrop(raw.d),
+      m: raw.m ? clampCrop(raw.m) : null,
+    };
+  }
+  let cropTab = 'd';
   // up to three, ordered; the legacy single `featured` seeds slot one
   sel.frames = (sel.frames && typeof sel.frames === 'object') ? { ...sel.frames } : {};
   sel.featuredList = (Array.isArray(sel.featuredList) && sel.featuredList.length
@@ -5071,7 +5155,23 @@ async function openRoomEditor(opts = {}) {
         <span>presence</span>
         <input type="range" id="rw-banner-alpha" min="5" max="100" step="5" value="${sel.bannerAlpha}">
         <em id="rw-alpha-val">${sel.bannerAlpha}%</em>
-      </label></div>` : ''}
+      </label>
+      <div id="rw-crop-row"${sel.banner ? '' : ' hidden'}>
+        <div class="rw-crop-tabs">
+          <button type="button" class="rw-chip" id="rw-crop-wide" data-tab="d">wide screen</button>
+          <button type="button" class="rw-chip" id="rw-crop-phone" data-tab="m">phone</button>
+          <button type="button" class="ghost-btn" id="rw-crop-reset">recentre</button>
+        </div>
+        <div class="rw-crop" id="rw-crop">
+          ${sel.banner ? `<img id="rw-crop-img" src="/api/media/${esc(sel.banner)}" alt="">` : ''}
+        </div>
+        <label class="rw-zoom">
+          <span>zoom</span>
+          <input type="range" id="rw-crop-zoom" min="100" max="300" step="1" value="100">
+          <em id="rw-zoom-val">100%</em>
+        </label>
+        <em class="rw-crop-hint" id="rw-crop-hint"></em>
+      </div></div>` : ''}
     <div class="rw-field"><span>In the studio &#9834;</span>
       <div class="rw-listenwrap">
         <input id="rw-listening" maxlength="120" value="${esc(sel.listening)}"
@@ -5299,6 +5399,20 @@ async function openRoomEditor(opts = {}) {
       $('rw-banner-clear').hidden = false;
       $('rw-alpha-row').hidden = false;
       $('rw-banner-note').textContent = '';
+      // a different photograph is a different framing: start it centred rather
+      // than inheriting a crop chosen for the picture it replaced
+      sel.bannerCrop = { d: { x: 0, y: 0, z: 1 }, m: null };
+      cropTab = 'd';
+      const cropRow = $('rw-crop-row');
+      if (cropRow) cropRow.hidden = false;
+      let cimg = $('rw-crop-img');
+      if (!cimg) {
+        cimg = document.createElement('img');
+        cimg.id = 'rw-crop-img';
+        $('rw-crop')?.prepend(cimg);
+      }
+      cimg.src = el.src;
+      paintCrop();
     } catch (err) {
       $('rw-banner-note').textContent = err.message || 'upload failed';
     }
@@ -5309,6 +5423,8 @@ async function openRoomEditor(opts = {}) {
     $('rw-banner-add').textContent = 'add one';
     $('rw-banner-clear').hidden = true;
     $('rw-alpha-row').hidden = true;
+    $('rw-crop-row')?.setAttribute('hidden', '');
+    sel.bannerCrop = { d: { x: 0, y: 0, z: 1 }, m: null };
   });
   const alphaPreview = () => {
     sel.bannerAlpha = Number($('rw-banner-alpha').value);
@@ -5317,6 +5433,115 @@ async function openRoomEditor(opts = {}) {
     if (img?.style) img.style.opacity = (sel.bannerAlpha / 100).toFixed(2);
   };
   $('rw-banner-alpha')?.addEventListener('input', alphaPreview);
+
+  // ---- the banner crop: drag to move it, zoom to fill -----------------------
+  // The preview is the room's own frame at editor scale. Its shape mirrors the
+  // CSS clamps at a representative width for each breakpoint, including the
+  // header's height, because in room-full the banner reaches the top of the
+  // page and the artist is framing all of it, not just the part below the nav.
+  const CROP_ASPECT = { d: 1440 / 432, m: 390 / 282 };
+  const cropOf = () => (cropTab === 'm'
+    ? (sel.bannerCrop.m ?? sel.bannerCrop.d)
+    : sel.bannerCrop.d);
+  const putCrop = (c) => {
+    const v = clampCrop(c);
+    if (cropTab === 'm') sel.bannerCrop.m = v; else sel.bannerCrop.d = v;
+  };
+  // The live room sits behind the editor, so a drag can show the real thing.
+  // Only when the tab being edited is the one this viewport would actually
+  // use, though: previewing the phone framing on a desktop would be a lie.
+  const liveBanner = () => {
+    const narrow = window.matchMedia(ROOM_NARROW).matches;
+    if ((cropTab === 'm') !== narrow) return null;
+    return document.querySelector('.av-banner');
+  };
+  const paintCrop = () => {
+    const box = $('rw-crop');
+    const img = $('rw-crop-img');
+    if (!box) return;
+    const c = clampCrop(cropOf());
+    box.style.setProperty('--crop-aspect', String(CROP_ASPECT[cropTab] || CROP_ASPECT.d));
+    applyCrop(img, c);
+    const zoomEl = $('rw-crop-zoom');
+    if (zoomEl) zoomEl.value = String(Math.round(c.z * 100));
+    const zv = $('rw-zoom-val');
+    if (zv) zv.textContent = `${Math.round(c.z * 100)}%`;
+    for (const b of $('room-body').querySelectorAll('.rw-crop-tabs .rw-chip')) {
+      b.classList.toggle('on', b.dataset.tab === cropTab);
+    }
+    const phone = $('rw-crop-phone');
+    if (phone) phone.textContent = sel.bannerCrop.m ? 'phone' : 'phone (same)';
+    const hint = $('rw-crop-hint');
+    if (hint) {
+      hint.textContent = c.z <= 1
+        ? 'zoom in to move it around; a phone follows the wide framing until you give it its own'
+        : (cropTab === 'm'
+          ? 'drag to choose what a phone sees'
+          : 'drag to choose what a wide screen sees');
+    }
+    const live = liveBanner();
+    if (live) {
+      applyCrop(live, c);
+      if (live.naturalWidth) tintChrome(sel.wall, live, sel.chrome, c);
+    }
+  };
+
+  {
+    const box = $('rw-crop');
+    let drag = null;
+    box?.addEventListener('pointerdown', (e) => {
+      const c = clampCrop(cropOf());
+      if (c.z <= 1) return;                     // nothing to move at full frame
+      drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x: c.x, y: c.y, z: c.z, w: box.clientWidth, h: box.clientHeight };
+      box.setPointerCapture(e.pointerId);
+      box.classList.add('dragging');
+    });
+    box?.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id || !drag.w || !drag.h) return;
+      // the preview and the room share proportions, so a percentage of the
+      // preview is the same percentage of the frame; no scaling factor needed
+      putCrop({
+        x: drag.x + ((e.clientX - drag.px) / drag.w) * 100,
+        y: drag.y + ((e.clientY - drag.py) / drag.h) * 100,
+        z: drag.z,
+      });
+      paintCrop();
+    });
+    const end = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      box.classList.remove('dragging');
+      drag = null;
+    };
+    box?.addEventListener('pointerup', end);
+    box?.addEventListener('pointercancel', end);
+
+    $('rw-crop-zoom')?.addEventListener('input', () => {
+      const c = clampCrop(cropOf());
+      // clampCrop pulls the pan back in as the zoom drops, so easing out never
+      // leaves a strip of empty frame down one edge
+      putCrop({ x: c.x, y: c.y, z: Number($('rw-crop-zoom').value) / 100 });
+      paintCrop();
+    });
+    $('rw-crop-reset')?.addEventListener('click', () => {
+      putCrop({ x: 0, y: 0, z: 1 });
+      paintCrop();
+    });
+    $('rw-crop-wide')?.addEventListener('click', () => { cropTab = 'd'; paintCrop(); });
+    $('rw-crop-phone')?.addEventListener('click', () => {
+      // first visit to the phone tab seeds it from the wide framing, so the
+      // artist adjusts from what they already have rather than from centre
+      if (cropTab !== 'm') {
+        if (!sel.bannerCrop.m) sel.bannerCrop.m = { ...sel.bannerCrop.d };
+        cropTab = 'm';
+      } else if (sel.bannerCrop.m) {
+        sel.bannerCrop.m = null;                // tapping it again gives the phone the wide framing back
+        cropTab = 'd';
+      }
+      paintCrop();
+    });
+    paintCrop();
+  }
+
 
   // Spotify search under the listening line. Dormant until the server has
   // credentials: `unavailable` stops the querying for the session, and the
@@ -5361,6 +5586,7 @@ async function openRoomEditor(opts = {}) {
       listeningUrl: $('rw-listening-url').value.trim(),
       banner: sel.banner ?? '',
       bannerAlpha: sel.bannerAlpha,
+      bannerCrop: sel.bannerCrop,
       reveal: $('rw-reveal').checked,
       chrome: sel.chrome || 'auto',
       frames: sel.frames,
@@ -5396,6 +5622,7 @@ async function openRoomEditor(opts = {}) {
       listeningUrl: $('rw-listening-url').value.trim(),
       banner: sel.banner ?? '',
       bannerAlpha: sel.bannerAlpha,
+      bannerCrop: sel.bannerCrop,
       reveal: $('rw-reveal').checked,
       chrome: sel.chrome || 'auto',
       frames: sel.frames,

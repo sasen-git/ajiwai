@@ -3094,17 +3094,71 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 
 /* ---- the room, round two ---------------------------------------------------- */
 /* the studio photograph: a wide quiet strip across the very top of the room */
-.av-banner {
+/* The banner is a frame with a picture moving inside it, not a picture with a
+   fade on it. The frame owns every fixed thing: the width, the height, the
+   negative pull, and the mask. The <img> owns only where it is looking, so an
+   artist can pan and zoom without the fade moving a pixel. Scaling the img
+   directly would scale its mask with it and the dissolve would stop landing
+   where the name begins, which is the whole point of the measurement. */
+.av-banner-frame {
   display: block; width: 100vw; margin: -0.6rem calc(50% - 50vw) 0;
-  /* thicker than the first cut, and the fade owns the lower ~35%: the banner
-     pulls the header up over its dissolving tail (negative bottom margin), so
-     the point where it reaches zero is where the artist's name begins */
-  --av-banner-h: clamp(210px, 34vw, 360px);
-  height: var(--av-banner-h); object-fit: cover;
-  margin-bottom: clamp(-96px, -9vw, -44px);
+  /* the fade owns the lower ~35%: the frame pulls the header up over its
+     dissolving tail (negative bottom margin), so the point where it reaches
+     zero is where the artist's name begins */
+  --av-banner-h: clamp(200px, 30vw, 320px);
+  height: var(--av-banner-h); overflow: hidden;
+  margin-bottom: clamp(-104px, -10vw, -52px);
   -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent 99%);
   mask-image: linear-gradient(to bottom, #000 65%, transparent 99%);
 }
+/* --bz is the zoom and --bx/--by are the pan, both written by the room editor
+   and defaulted here so a banner saved before any of this existed renders
+   exactly as it did: centred, unzoomed, cover. translate is listed first so it
+   is NOT multiplied by the scale, which keeps the pan arithmetic in the editor
+   honest: the pannable range is (z - 1) / 2 in each direction, full stop. */
+.av-banner {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  transform: translate(var(--bx, 0%), var(--by, 0%)) scale(var(--bz, 1));
+  transform-origin: center;
+}
+/* A phone met the banner at very nearly its desktop height, so the walk from
+   the nav line down to the artist's name was most of a screen before anything
+   was read. The frame keeps its shape and stops trying to be 200px tall on a
+   390px-wide device, and pulls a little harder underneath. */
+@media (max-width: 720px) {
+  .av-banner-frame {
+    --av-banner-h: clamp(132px, 30vw, 190px);
+    margin-bottom: clamp(-96px, -15vw, -56px);
+  }
+}
+
+/* ---- the banner crop editor ------------------------------------------------ */
+/* The preview is the room's own frame at editor scale, masked the same way, so
+   what the artist drags is what the visitor gets rather than a rectangle that
+   approximates it. */
+.rw-crop {
+  position: relative; overflow: hidden; width: 100%;
+  border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); cursor: grab; touch-action: none;
+  aspect-ratio: var(--crop-aspect, 1200 / 320);
+}
+.rw-crop.dragging { cursor: grabbing; }
+.rw-crop img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  transform: translate(var(--bx, 0%), var(--by, 0%)) scale(var(--bz, 1));
+  transform-origin: center; user-select: none; -webkit-user-drag: none; pointer-events: none;
+}
+/* the same dissolve the room applies, so the artist is judging the real thing */
+.rw-crop::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 65%, var(--card) 99%);
+}
+.rw-crop-hint { display: block; margin-top: 0.35rem; font-size: 0.74rem; color: var(--muted); }
+.rw-zoom { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
+.rw-zoom input[type='range'] { flex: 1 1 auto; min-width: 0; }
+.rw-zoom em { font-style: normal; font-size: 0.78rem; color: var(--muted); min-width: 3.2em; text-align: right; }
+.rw-crop-tabs { display: flex; gap: 0.4rem; margin-top: 0.55rem; flex-wrap: wrap; align-items: center; }
+
 /* the head rides up into the faded tail; being later in flow it paints above */
 #artist-view #profile-head { position: relative; }
 
@@ -3633,7 +3687,7 @@ body.room-full #artist-view {
    before: it is pulled up through the room's padding and grows by the same
    amount. object-fit: cover was already on it, so the extra height crops the
    photograph rather than stretching it. */
-body.room-full .av-banner {
+body.room-full .av-banner-frame {
   margin-top: calc(-1 * var(--hdr-h, 112px));
   height: calc(var(--av-banner-h) + var(--hdr-h, 112px));
 }
