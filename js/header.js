@@ -122,10 +122,17 @@
   // Pages that manage their own account row (/, /app) call this once their
   // real state is known: it refreshes the cache and reveals the nav.
   window.ajwHdr = {
-    // Who is shown what. This file is the authority: the hero page used to
-    // keep its own copy of these rules and drifted, still offering the gear to
-    // artists (whose settings moved into the Studio) and a Saved button that
-    // was retired everywhere else. One caller, one answer.
+    // Who is shown what, for every page that does NOT load js/app.js. The hero
+    // page used to keep its own copy of these rules and drifted, still offering
+    // the gear to artists (whose settings moved into the Studio) and a Saved
+    // button retired everywhere else; it now asks here instead.
+    //
+    // /app is the exception and this file is NOT the authority there. app.js
+    // renderAccount (js/app.js ~2050-2057) writes the same buttons directly,
+    // and being a module it runs after this classic script, so it paints last
+    // and wins. The two rule sets are the same predicates written two ways and
+    // agree today, but nothing enforces that: changing a rule HERE alone will
+    // appear to do nothing on /app. Change both, or neither.
     paint(user, demo) { paint(stateOf(user, !!demo)); },
     sync(user, demo) {
       const st = stateOf(user, !!demo);

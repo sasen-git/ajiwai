@@ -2050,6 +2050,11 @@ function renderAccount() {
   $('studio-btn').hidden = !account?.roles.includes('artist');
 
   $('admin-btn').hidden = !account?.isAdmin;
+  // These three are also decided by paintButtons in js/header.js, which is what
+  // every other page uses. This function runs last on /app (module vs classic
+  // script) so it wins here. Same predicates, written two ways; keep them in
+  // step or a rule changed in one place silently applies on four pages and not
+  // this one, which is exactly how the hero page's gear went wrong.
   $('saved-btn').hidden = true; // saves live in the Studio / profile now
   $('orders-btn').hidden = !account || !!account.demo;
   // Real artists find settings inside the Studio; the header gear is for
