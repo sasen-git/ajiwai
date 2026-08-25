@@ -3619,10 +3619,14 @@ body.room-full #signin-hint .sparkle { color: var(--room-muted); }
 /* The header is out of flow now, so main no longer needs to clear it and the
    room can begin at y=0. The room's own top padding is what keeps the artist's
    name from sliding under the logo. */
-body.room-full main { padding-top: 0; }
+body.room-full main { padding-top: 0; padding-bottom: 0; }
 body.room-full #artist-view {
   padding-top: var(--hdr-h, 112px);
   min-height: 100vh;
+  /* and down past the footer, so the drape's hem falls at the foot of the page
+     rather than leaving a seam wherever the section happened to end */
+  margin-bottom: calc(-1 * var(--ftr-h, 0px));
+  padding-bottom: calc(3rem + var(--ftr-h, 0px));
 }
 
 /* The banner reaches the very top and still ends exactly where it ended
@@ -3646,3 +3650,35 @@ body.room-full .av-banner {
 }
 .rw-chip:hover { border-color: var(--accent); color: var(--ink); }
 .rw-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+/* ---- the room's grids: a rule, pages, and a continuous base ---------------- */
+/* "selling" is gone as a word but its rule stays: it is what separates the
+   entrance above from the grid below. */
+.av-rule { border-bottom: 1px solid var(--wall-line, var(--line)); margin: 1.4rem 0 0.7rem; }
+
+.av-pager {
+  display: flex; align-items: center; justify-content: center; gap: 1rem;
+  margin: 1.4rem 0 0.4rem; font-size: 0.82rem;
+}
+#artist-view .av-pager { color: var(--wall-muted); }
+#artist-view .av-pager .ghost-btn { color: var(--wall-muted); font-style: normal; font-size: 1rem; }
+#artist-view .av-pager .ghost-btn:hover:not(:disabled) { color: var(--wall-ink); }
+.av-pager .ghost-btn:disabled { opacity: 0.3; cursor: default; }
+.av-pageno { letter-spacing: 0.04em; }
+
+/* The room ran to the end of its own content and the page went back to white
+   underneath, which put a hard band across the bottom of a dark room. In
+   room-full the body carries the wall's own colour (published as --room-bg by
+   openArtistView, read off the section so the tones stay defined in one place)
+   and the footer sits on it in the room's ink instead of its own grey. */
+body.room-full { background: var(--room-bg, var(--bg)); }
+body.room-full .site-footer { background: none; color: var(--room-muted); }
+body.room-full .site-footer a { color: var(--room-muted); }
+body.room-full .site-footer a:hover { color: var(--room-ink); }
+
+/* the gallery's frames: one strip for the wall, rows underneath on request */
+.rw-galframes { margin-top: 0.9rem; }
+.rw-per-toggle { margin-top: 0.5rem; align-self: flex-start; }
+#rw-perrows { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.7rem;
+  max-height: 46vh; overflow-y: auto; }
+#rw-perrows .rw-featrow { margin: 0; }

@@ -4339,9 +4339,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
       reviews = await (await fetch(`/api/reviews?artist=${encodeURIComponent(artistId)}`)).json();
     } catch { /* the stars line simply stays absent */ }
   }
-  await catalogReady;
-  const metWorks = state.catalog.filter((e) =>
-    e.meta.artist && card.name && e.meta.artist.includes(card.name));
+  await catalogReady;   // the liked-pieces grid below still reads state.catalog
   const p = card.practice ?? {};
   const line = [card.location, card.pronouns, card.age].filter(Boolean).join(' · ');
   const chips = [...card.identity, ...card.tags].slice(0, 6);
@@ -4383,8 +4381,45 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   // The header is not inside the room, so it cannot read --wall-ink. It reads
   // body[data-chrome] instead, which tintChrome resolves to light or dark.
   tintChrome(wall, null, studio.chrome);   // the wall's answer, until the banner has one
+  // The page below the room (the footer's band) has to be the same colour as
+  // the wall, and the wall's eight tones are defined once, on #artist-view.
+  // Read the resolved value rather than restating them: --wall is the tone
+  // itself, unaffected by the arrival animation painting --bg over it.
+  document.body.style.setProperty('--room-bg',
+    getComputedStyle(av).getPropertyValue('--wall').trim() || '');
   av.classList.remove('room-arrive');
   const playerSrc = musicPlayersOff() ? '' : spotifyEmbed(studio.listeningUrl);
+  // ---- the two grids -------------------------------------------------------
+  // Every piece can wear a frame, not only the three at the entrance: studio
+  // .frames maps a work id to a frame id, and an id we do not know hangs the
+  // piece bare rather than erroring.
+  const frameFor = (id) => (studio.frames ?? {})[id] || '';
+  const figHtml = ({ w, i }) => `
+          <figure class="gallery-item" data-i="${i}"${frameFor(w.id) ? ` data-frame="${esc(frameFor(w.id))}"` : ''}>
+            ${artImgTag(w.media[0] ?? '', w.title, w, i)}
+            ${w.status === 'sold'
+    ? `<span class="sold-veil"><b>sold</b>${w.soldAt ? `<i>${soldDate(w.soldAt)}</i>` : ''}</span>`
+    : '<span class="orig-badge">original</span>'}
+            <figcaption><strong>${esc(w.title)}</strong>
+              <span>${esc(workMeta(w))}</span></figcaption>
+          </figure>`;
+  const sellingW = gridWorks.filter(({ w }) => w.status !== 'sold');
+  const soldGrid = gridWorks.filter(({ w }) => w.status === 'sold');
+  // A page is sized to the hang, not to one number: gallery runs four columns,
+  // salon five and tighter, and eyeline is one work per wall meant to be walked
+  // slowly. Twelve is the house figure (the Studio's tabs page at twelve); the
+  // others are the same idea at their own density.
+  const perPage = { gallery: 12, salon: 15, eyeline: 6 }[hang] ?? 12;
+  const gridBlock = (items, id, extraClass) => {
+    const pages = Math.ceil(items.length / perPage);
+    return `<div class="av-works ${extraClass} hang-${hang}" id="${id}" data-page="0">
+        ${items.slice(0, perPage).map(figHtml).join('')}</div>
+      ${pages > 1 ? `<div class="av-pager" data-for="${id}">
+        <button type="button" class="ghost-btn av-prev" disabled>&larr;</button>
+        <span class="av-pageno">1 of ${pages}</span>
+        <button type="button" class="ghost-btn av-next">&rarr;</button></div>` : ''}`;
+  };
+
   av.innerHTML = `
     ${studio.banner ? `<img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy"
       style="opacity:${(Math.min(100, Math.max(5, Number(studio.bannerAlpha) || 50)) / 100).toFixed(2)}">` : ''}`
@@ -4439,33 +4474,12 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
       <div class="pf-likes-grid">${sections.likedIds
     .map((lid) => state.catalog.find((e) => String(e.meta.id) === lid))
     .filter(Boolean).slice(0, 12)
-    .map((e, _i) => `<figure class="gallery-item">${artImgTag(e.meta.image, e.meta.title, e.meta, _i)}</figure>`)
+    .map((e, _i) => `<figure class="gallery-item av-liked" data-l="${_i}">${artImgTag(e.meta.image, e.meta.title, e.meta, _i)}</figure>`)
     .join('') || '<p class="pf-empty">nothing public yet</p>'}</div></div>` : ''}
     <div class="pf-section av-rest">
-      ${(() => {
-    const fig = ({ w, i }) => `
-          <figure class="gallery-item" data-i="${i}">
-            ${artImgTag(w.media[0] ?? '', w.title, w, i)}
-            ${w.status === 'sold'
-    ? `<span class="sold-veil"><b>sold</b>${w.soldAt ? `<i>${soldDate(w.soldAt)}</i>` : ''}</span>`
-    : '<span class="orig-badge">original</span>'}
-            <figcaption><strong>${esc(w.title)}</strong>
-              <span>${esc(workMeta(w))}</span></figcaption>
-          </figure>`;
-    const selling = gridWorks.filter(({ w }) => w.status !== 'sold');
-    const soldW = gridWorks.filter(({ w }) => w.status === 'sold');
-    return `${selling.length ? `<h3 class="av-sect">selling</h3>
-      <div class="av-works hang-${hang}">${selling.map(fig).join('')}</div>` : ''}
-    ${soldW.length ? `<h3 class="av-sect">sold</h3>
-      <div class="av-works av-sold hang-${hang}">${soldW.map(fig).join('')}</div>` : ''}`;
-  })()}
-      ${metWorks.length ? `<div class="pf-likes-grid">${metWorks.map((e, i) => `
-          <figure class="gallery-item met-work" data-m="${i}">
-            ${artImgTag(e.meta.image, e.meta.title, e.meta, i)}
-            <figcaption><strong>${esc(e.meta.title)}</strong>
-              <span>${esc(e.meta.date ?? '')}</span></figcaption>
-          </figure>`).join('')}</div>` : ''}
-      ${!works.length && !metWorks.length ? '<p class="pf-empty">no live works yet</p>' : ''}
+      ${sellingW.length ? `<div class="av-rule"></div>${gridBlock(sellingW, 'av-grid-selling', '')}` : ''}
+      ${soldGrid.length ? `<h3 class="av-sect">sold</h3>${gridBlock(soldGrid, 'av-grid-sold', 'av-sold')}` : ''}
+      ${!works.length ? '<p class="pf-empty">no live works yet</p>' : ''}
     </div>
     ${soldAll.length ? `<div class="pf-section av-sales" id="av-sales" hidden>
       <h3 class="av-sect">collected</h3>
@@ -4511,12 +4525,63 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     box.hidden = !box.hidden;
     if (!box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  document.querySelectorAll('#artist-view .gallery-item:not(.met-work)').forEach((fig) =>
-    fig.addEventListener('click', () => (isDemo
-      ? openDemoWork(vgById[works[Number(fig.dataset.i)].id])
-      : openArtPop(listingItem(works[Number(fig.dataset.i)])))));
-  document.querySelectorAll('#artist-view .met-work').forEach((fig) =>
-    fig.addEventListener('click', () => openArtPop(metItem(metWorks[Number(fig.dataset.m)]))));
+  const likedShown = (sections.likedIds ?? [])
+    .map((lid) => state.catalog.find((e) => String(e.meta.id) === lid)).filter(Boolean).slice(0, 12);
+  av.querySelectorAll('.av-liked').forEach((fig) => fig.addEventListener('click', () => {
+    const e = likedShown[Number(fig.dataset.l)];
+    if (e) openArtPop(metItem(e));
+  }));
+
+  // Each tile is wired the same way whichever page it is on, so paging just
+  // re-renders and calls this again. Frames arrive with their piece, matching
+  // the entrance: the figure waits until the image has pixels AND the border is
+  // painted, with the same 2s floor so a hung atlas cannot leave a hole.
+  const wireGrid = (grid, items) => {
+    grid.querySelectorAll('.gallery-item').forEach((fig) => {
+      const at = Number(fig.dataset.i);
+      fig.addEventListener('click', () => (isDemo
+        ? openDemoWork(vgById[works[at].id]) : openArtPop(listingItem(works[at]))));
+      const frame = fig.dataset.frame;
+      const img = fig.querySelector('img');
+      if (!frame || !img) return;
+      fig.classList.add('av-wait');
+      let framed = false;
+      let drawn = img.complete && img.naturalWidth > 0;
+      const show = () => { if (framed && drawn) fig.classList.remove('av-wait'); };
+      ornateBorder(img, frame, { onReady: () => { framed = true; show(); } });
+      if (!drawn) {
+        const done = () => { drawn = true; show(); };
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
+      }
+      setTimeout(() => { framed = true; drawn = true; show(); }, 2000);
+      show();
+    });
+    revealArtImgs(grid);
+  };
+
+  for (const [id, items] of [['av-grid-selling', sellingW], ['av-grid-sold', soldGrid]]) {
+    const grid = $(id);
+    if (!grid) continue;
+    wireGrid(grid, items);
+    const pager = av.querySelector(`.av-pager[data-for="${id}"]`);
+    if (!pager) continue;
+    const pages = Math.ceil(items.length / perPage);
+    const go = (n) => {
+      const page = Math.min(pages - 1, Math.max(0, n));
+      grid.dataset.page = String(page);
+      grid.innerHTML = items.slice(page * perPage, (page + 1) * perPage).map(figHtml).join('');
+      wireGrid(grid, items);
+      pager.querySelector('.av-pageno').textContent = `${page + 1} of ${pages}`;
+      pager.querySelector('.av-prev').disabled = page === 0;
+      pager.querySelector('.av-next').disabled = page === pages - 1;
+      // a new page starts at its own top, not wherever the last one ended
+      grid.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
+    pager.querySelector('.av-prev').addEventListener('click', () => go(Number(grid.dataset.page) - 1));
+    pager.querySelector('.av-next').addEventListener('click', () => go(Number(grid.dataset.page) + 1));
+  }
+
   featuredList.forEach((f, k) => {
     const fig = $(`av-feat-${k}`);
     fig?.addEventListener('click', () => (isDemo
@@ -4900,7 +4965,7 @@ const ROOM_HANG_ART = {
 const DEMO_STUDIO_DEFAULT = {
   wall: 'prussian', hang: 'eyeline', featured: 'vg-starry-night',
   note: 'I am seeking, I am striving, I am in it with all my heart.',
-  listening: '', listeningUrl: '', banner: '', reveal: true, chrome: 'auto',
+  listening: '', listeningUrl: '', banner: '', reveal: true, chrome: 'auto', frames: {},
 };
 let demoCanon = null;
 async function demoStudio() {
@@ -4931,11 +4996,12 @@ async function openRoomEditor(opts = {}) {
   else if (!requireReal()) return;
   const sel = {
     wall: 'gesso', hang: 'gallery', featured: '', note: '', listening: '', listeningUrl: '',
-    banner: '', bannerAlpha: 50, reveal: true, chrome: 'auto',
+    banner: '', bannerAlpha: 50, reveal: true, chrome: 'auto', frames: {},
     ...(isDemo ? baseStudio : (account.studio ?? {})),
   };
   sel.bannerAlpha = Math.min(100, Math.max(5, Number(sel.bannerAlpha) || 50));
   // up to three, ordered; the legacy single `featured` seeds slot one
+  sel.frames = (sel.frames && typeof sel.frames === 'object') ? { ...sel.frames } : {};
   sel.featuredList = (Array.isArray(sel.featuredList) && sel.featuredList.length
     ? sel.featuredList : (sel.featured ? [{ id: sel.featured, frame: '' }] : []))
     .slice(0, 3).map((f) => ({ id: f.id, frame: f.frame || '' }));
@@ -4982,6 +5048,11 @@ async function openRoomEditor(opts = {}) {
           <img src="${esc(w.media?.[0] ?? '')}" alt=""></button>`).join('')}</div>
       <div id="rw-featrows"></div>`
     : '<p class="pf-empty">your live works will appear here to choose from</p>'}
+      ${works.length ? `<div class="rw-field rw-galframes"><span>Frames in the gallery
+        <i class="opt">the pieces that are not featured; one choice for the wall, or set them piece by piece</i></span>
+        <div id="rw-galstrip"></div>
+        <button type="button" class="ghost-btn rw-per-toggle" id="rw-per-toggle">set them piece by piece</button>
+        <div id="rw-perrows" hidden></div></div>` : ''}
       <input id="rw-note" maxlength="200" value="${esc(sel.note)}"
         placeholder="wall text under it, a line in your own voice"></div>
     ${(!isDemo || realAdmin) ? `<div class="rw-field"><span>A studio photograph <i class="opt">a wide image across the top (optional)</i></span>
@@ -5033,6 +5104,96 @@ async function openRoomEditor(opts = {}) {
     sel.hang = b.dataset.hang;
     $('room-body').querySelectorAll('.rw-hang').forEach((o) => o.classList.toggle('on', o === b));
   }));
+  // ---- one frame strip, used by the entrance rows and the gallery ----------
+  // The swatches ARE the frames, scaled down: you pick a picture of the result,
+  // never a name. Painting a swatch is async (an atlas build or a canvas
+  // rescale), so it is a function both callers share rather than two copies.
+  const paintFrameSwatch = (sw) => {
+    const id = sw.dataset.frame;
+    const thumbImg = sw.querySelector('img');
+    if (!id || !thumbImg) return;
+    if (id.startsWith('wood-')) {
+      // the atlas is a hollow 720px ring; shown raw at swatch size the
+      // transparent middle swallows it. Scale the whole ring down.
+      const a = woodAtlas(id);
+      if (!a) return;
+      const c = document.createElement('canvas');
+      c.width = 84; c.height = 64;
+      c.getContext('2d').drawImage(a.canvas, 0, 0, a.w, a.h, 0, 0, 84, 64);
+      thumbImg.src = c.toDataURL('image/png');
+    } else if (ORNATE_BY_ID[id]) {
+      frameThumb(id, ORNATE_BY_ID[id].defaultTone, 84, 64)
+        .then((url) => { if (url) thumbImg.src = url; });
+    }
+  };
+  const frameSwatchesHtml = (current) => `<div class="rw-swatches">
+      <button type="button" class="rw-sw rw-sw-none${current ? '' : ' on'}"
+        data-frame="" title="no frame">none</button>
+      ${ORNATE_FRAMES.map((fr) => `<button type="button" class="rw-sw${current === fr.id ? ' on' : ''}"
+        data-frame="${esc(fr.id)}" title="${esc(fr.name)}"><img alt=""></button>`).join('')}
+      ${WOOD_POOL.map((fr) => `<button type="button" class="rw-sw rw-sw-wood${current === fr.id ? ' on' : ''}"
+        data-frame="${esc(fr.id)}" title="${esc(fr.name)}"><img alt=""></button>`).join('')}
+    </div>`;
+  const wireFrameStrip = (box, onPick) => {
+    box.querySelectorAll('.rw-sw').forEach((sw) => {
+      paintFrameSwatch(sw);
+      sw.addEventListener('click', () => {
+        box.querySelectorAll('.rw-sw').forEach((o) => o.classList.toggle('on', o === sw));
+        onPick(sw.dataset.frame);
+      });
+    });
+  };
+
+  // ---- frames for the gallery ----------------------------------------------
+  // The pieces that are not featured. One strip sets the whole wall, which is
+  // the usual answer; the per-piece rows are there for the piece that wants
+  // something else, and are built only when asked because each row paints
+  // twenty swatches and most artists will never open it.
+  const galleryWorks = () => works.filter((w) => !sel.featuredList.some((f) => f.id === w.id));
+  const paintGalleryFrames = () => {
+    const strip = $('rw-galstrip');
+    if (!strip) return;
+    const gw = galleryWorks();
+    const frames = gw.map((w) => sel.frames[w.id] || '');
+    const common = frames.every((f) => f === frames[0]) ? (frames[0] || '') : '';
+    strip.innerHTML = frameSwatchesHtml(common);
+    wireFrameStrip(strip, (id) => {
+      for (const w of gw) { if (id) sel.frames[w.id] = id; else delete sel.frames[w.id]; }
+      if (!$('rw-perrows').hidden) paintPerPiece();
+    });
+  };
+  const paintPerPiece = () => {
+    const rows = $('rw-perrows');
+    if (!rows) return;
+    rows.innerHTML = galleryWorks().map((w) => `
+      <div class="rw-featrow" data-id="${esc(w.id)}">
+        <div class="rw-fr-head"><span>${esc(w.title || 'untitled')}</span>
+          <i class="rw-fr-name">${esc(frameName(sel.frames[w.id] || ''))}</i></div>
+        <div class="rw-fr-body">
+          <img class="rw-fr-prev" src="${esc(w.media?.[0] ?? '')}" alt="">
+          ${frameSwatchesHtml(sel.frames[w.id] || '')}
+        </div>
+      </div>`).join('') || '<p class="pf-empty">every piece is at the entrance</p>';
+    rows.querySelectorAll('.rw-featrow').forEach((row) => {
+      const id = row.dataset.id;
+      const prev = row.querySelector('.rw-fr-prev');
+      const wear = () => ornateBorder(prev, sel.frames[id] || '', { minPx: 7, maxPx: 12 });
+      wear();
+      wireFrameStrip(row, (fid) => {
+        if (fid) sel.frames[id] = fid; else delete sel.frames[id];
+        row.querySelector('.rw-fr-name').textContent = frameName(fid);
+        wear();
+      });
+    });
+  };
+  $('rw-per-toggle')?.addEventListener('click', () => {
+    const rows = $('rw-perrows');
+    const opening = rows.hidden;
+    rows.hidden = !opening;
+    $('rw-per-toggle').textContent = opening ? 'one frame for the wall' : 'set them piece by piece';
+    if (opening) paintPerPiece();
+  });
+
   const paintFeatured = () => {
     sel.featured = sel.featuredList[0]?.id ?? '';   // legacy mirror, always slot one
     $('room-body').querySelectorAll('.rw-work').forEach((o) => {
@@ -5102,6 +5263,8 @@ async function openRoomEditor(opts = {}) {
         paintFeatured();
       });
     });
+    // the gallery is whatever the entrance did not take, so it follows from here
+    paintGalleryFrames();
   };
   $('room-body').querySelectorAll('.rw-work').forEach((b) => b.addEventListener('click', () => {
     // tap to feature (order = the order you tap), tap again to unhang
@@ -5196,6 +5359,7 @@ async function openRoomEditor(opts = {}) {
       bannerAlpha: sel.bannerAlpha,
       reveal: $('rw-reveal').checked,
       chrome: sel.chrome || 'auto',
+      frames: sel.frames,
     };
     // instant feedback; the server runs the same filter as the authority
     for (const [label, text] of [['wall text', payload.note], ['listening', payload.listening]]) {
@@ -5230,6 +5394,7 @@ async function openRoomEditor(opts = {}) {
       bannerAlpha: sel.bannerAlpha,
       reveal: $('rw-reveal').checked,
       chrome: sel.chrome || 'auto',
+      frames: sel.frames,
     };
     const r = await fetch('/api/demo-studio', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -10279,6 +10444,13 @@ let viewSeq = 0;
 function measureHeader() {
   const h = document.querySelector('.site-header');
   if (h) document.documentElement.style.setProperty('--hdr-h', `${Math.round(h.offsetHeight)}px`);
+  // The room also has to run BEHIND the footer. Its drape ends where the
+  // section ends, so a section stopping above the footer put a horizontal seam
+  // across the page: flat colour below, folds and hem above. Extending it by
+  // the footer's own height lands the hem at the foot of the page, which is
+  // where cloth pooling on the floor belongs.
+  const f = document.querySelector('.site-footer');
+  if (f) document.documentElement.style.setProperty('--ftr-h', `${Math.round(f.offsetHeight)}px`);
 }
 window.addEventListener('resize', () => {
   if (document.body.classList.contains('room-full')) measureHeader();

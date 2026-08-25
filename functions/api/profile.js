@@ -219,6 +219,19 @@ export async function onRequestPost(context) {
     let banner = clip(raw.banner, 120);
     if (banner && !/^[a-z]_[A-Za-z0-9-]+$/.test(banner)) banner = '';
 
+
+    // Frames for the gallery pieces: a work id to a frame id. Shape-checked
+    // only, exactly as the featured frames are, because an unknown frame id
+    // hangs the piece bare at render rather than breaking anything. Bounded so
+    // the JSON cannot be used as storage.
+    const frames = {};
+    const rawFrames = (raw.frames && typeof raw.frames === 'object' && !Array.isArray(raw.frames))
+      ? raw.frames : {};
+    for (const [wid, fid] of Object.entries(rawFrames).slice(0, 200)) {
+      const k = clip(wid, 60);
+      const v = clip(fid, 24);
+      if (k && v && /^[a-z0-9_-]+$/i.test(k) && /^[a-z0-9_-]+$/i.test(v)) frames[k] = v;
+    }
     const studio = {
       wall: WALLS.includes(raw.wall) ? raw.wall : 'gesso',
       hang: HANGS.includes(raw.hang) ? raw.hang : 'gallery',
@@ -233,6 +246,7 @@ export async function onRequestPost(context) {
       // the arrival reveal is on unless the artist turns it off
       reveal: raw.reveal !== false,
       chrome: CHROMES.includes(raw.chrome) ? raw.chrome : 'auto',
+      frames,
     };
     await db.prepare('UPDATE users SET studio = ? WHERE id = ?')
       .bind(JSON.stringify(studio), user.id).run();

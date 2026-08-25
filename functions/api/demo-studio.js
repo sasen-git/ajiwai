@@ -57,6 +57,20 @@ export async function onRequestPost(context) {
   let featured = featuredList[0]?.id ?? clip(raw.featured, 60);
   if (featured && !/^[a-z0-9-]+$/i.test(featured)) featured = '';
 
+
+  // Frames for the gallery pieces: a work id to a frame id. Shape-checked
+  // only, exactly as the featured frames are, because an unknown frame id
+  // hangs the piece bare at render rather than breaking anything. Bounded so
+  // the JSON cannot be used as storage.
+  const frames = {};
+  const rawFrames = (raw.frames && typeof raw.frames === 'object' && !Array.isArray(raw.frames))
+    ? raw.frames : {};
+  for (const [wid, fid] of Object.entries(rawFrames).slice(0, 200)) {
+    const k = clip(wid, 60);
+    const v = clip(fid, 24);
+    if (k && v && /^[a-z0-9_-]+$/i.test(k) && /^[a-z0-9_-]+$/i.test(v)) frames[k] = v;
+  }
+
   const studio = {
     wall: WALLS.includes(raw.wall) ? raw.wall : 'gesso',
     hang: HANGS.includes(raw.hang) ? raw.hang : 'gallery',
@@ -70,6 +84,7 @@ export async function onRequestPost(context) {
     bannerAlpha: Math.min(100, Math.max(5, Math.round(Number(raw.bannerAlpha)) || 50)),
     reveal: raw.reveal !== false,
     chrome: CHROMES.includes(raw.chrome) ? raw.chrome : 'auto',
+    frames,
   };
   await env.DB.prepare(
     `INSERT INTO site_config (key, value, updated_by, updated_at) VALUES (?,?,?,?)
