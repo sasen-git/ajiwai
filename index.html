@@ -685,17 +685,14 @@ whoami.then((user) => {
     demo = true; // the demo view follows the visitor across pages
     user = { name: 'Vincent van Gogh', roles: ['artist'] };
   }
-  const show = (id, on) => { document.getElementById(id).hidden = !on; };
-  show('signin-btn', !user);
-  show('saved-btn', !!user);
-  show('orders-btn', !!user && !demo);
-  show('studio-btn', !!user && (user.roles || []).includes('artist'));
-  show('admin-btn', !!user?.isAdmin);
-  show('settings-btn', !!user);
-  show('signout-btn', !!user);
-  // The bell lives here too so the row does not change shape between pages, but
-  // the panel is /app's — this one is a doorway, not a copy of it.
-  show('notif-btn', !!user);
+  // js/header.js owns who sees what, and every page asks it rather than
+  // keeping a copy. This page kept one, and it drifted: it still offered the
+  // gear to artists after settings moved into the Studio, and still showed the
+  // Saved button that was retired when saves moved there too. The bell is in
+  // that row on purpose, so the row does not change shape between pages, but
+  // the panel is /app's; this one is a doorway.
+  if (window.ajwHdr) window.ajwHdr.paint(user, demo);
+  else document.getElementById('signin-btn').hidden = !!user; // header.js absent: at least a way in
   window.ajwHdr?.sync(user, demo); // refresh the pre-paint cache for next load
   if (user && !demo) {
     fetch('/api/notifications').then((r) => (r.ok ? r.json() : null)).then((d) => {

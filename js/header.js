@@ -122,6 +122,11 @@
   // Pages that manage their own account row (/, /app) call this once their
   // real state is known: it refreshes the cache and reveals the nav.
   window.ajwHdr = {
+    // Who is shown what. This file is the authority: the hero page used to
+    // keep its own copy of these rules and drifted, still offering the gear to
+    // artists (whose settings moved into the Studio) and a Saved button that
+    // was retired everywhere else. One caller, one answer.
+    paint(user, demo) { paint(stateOf(user, !!demo)); },
     sync(user, demo) {
       const st = stateOf(user, !!demo);
       // "signed out" is cached too — it is the most common state, and without
