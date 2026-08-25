@@ -4389,6 +4389,14 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     getComputedStyle(av).getPropertyValue('--wall').trim() || '');
   av.classList.remove('room-arrive');
   const playerSrc = musicPlayersOff() ? '' : spotifyEmbed(studio.listeningUrl);
+  // The liked pieces, resolved ONCE. data-l on the figure and the entry the
+  // click opens are indices into this array, so the two must be the same array:
+  // derived twice, a changed slice or an added filter in one of them silently
+  // opens the wrong painting, with no error to notice.
+  const likedShown = (sections.likedIds ?? [])
+    .map((lid) => state.catalog.find((e) => String(e.meta.id) === lid))
+    .filter(Boolean).slice(0, 12);
+
   // ---- the two grids -------------------------------------------------------
   // Every piece can wear a frame, not only the three at the entrance: studio
   // .frames maps a work id to a frame id, and an id we do not know hangs the
@@ -4471,9 +4479,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     ${sections.following?.length ? `<div class="pf-section"><h3>following</h3>
       <p class="pf-empty">${sections.following.map(esc).join(' · ')}</p></div>` : ''}
     ${sections.likedIds ? `<div class="pf-section"><h3>liked pieces</h3>
-      <div class="pf-likes-grid">${sections.likedIds
-    .map((lid) => state.catalog.find((e) => String(e.meta.id) === lid))
-    .filter(Boolean).slice(0, 12)
+      <div class="pf-likes-grid">${likedShown
     .map((e, _i) => `<figure class="gallery-item av-liked" data-l="${_i}">${artImgTag(e.meta.image, e.meta.title, e.meta, _i)}</figure>`)
     .join('') || '<p class="pf-empty">nothing public yet</p>'}</div></div>` : ''}
     <div class="pf-section av-rest">
@@ -4525,8 +4531,6 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     box.hidden = !box.hidden;
     if (!box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  const likedShown = (sections.likedIds ?? [])
-    .map((lid) => state.catalog.find((e) => String(e.meta.id) === lid)).filter(Boolean).slice(0, 12);
   av.querySelectorAll('.av-liked').forEach((fig) => fig.addEventListener('click', () => {
     const e = likedShown[Number(fig.dataset.l)];
     if (e) openArtPop(metItem(e));
