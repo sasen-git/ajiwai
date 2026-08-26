@@ -39,7 +39,7 @@ console.log('\n-- demo nudge --');
         return a.width > 0 && a.left > p.left - 20 && a.right < p.right + 20; }) };
   });
   ok(sp.visible.length === 3 && sp.visible.every((x) => x.d !== 'none'), 'three sparkles render on the pill');
-  ok(sp.visible.every((x) => x.anim === 'sh-twinkle-soft'), `sparkles use the soft animation (${sp.visible[0]?.anim})`);
+  ok(sp.visible.every((x) => x.anim === 'nudge-twinkle'), `sparkles use the soft animation (${sp.visible[0]?.anim})`);
   ok(sp.inside, 'sparkles sit on the pill, not adrift');
   await page.screenshot({ path: D + '/nudge-sparkle.png', clip: { x: 0, y: 90, width: 390, height: 90 } });
   // tapping sign in must clear it

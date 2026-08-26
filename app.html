@@ -50,26 +50,7 @@
     .room-note { text-align: center; color: var(--muted); font-size: .82rem; margin-top: 1.2rem; }
     .room-note a { color: var(--logo-blue, #0000f6); }
 
-    /* Logged-out nudge toward the demo sign-in — grey curved arrow, text sparkles */
-    #signin-hint { position: fixed; top: 60px; right: 38px; z-index: 60;
-      display: flex; align-items: flex-end; gap: .5rem; pointer-events: none;
-      opacity: 0; transform: translateY(7px); transition: opacity .8s ease, transform .8s ease; }
-    #signin-hint.show { opacity: 1; transform: translateY(0); }
-    #signin-hint .sh-textwrap { position: relative; display: inline-block; margin-bottom: 6px; }
-    #signin-hint .sh-text { font-size: .9rem; font-style: italic; white-space: nowrap; color: #3a3a3a; }
-    #signin-hint .sh-arrow { width: 108px; height: 58px; overflow: visible; }
-    #signin-hint .sh-arrow path { fill: none; stroke: #bcbcbc;
-      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    #signin-hint .sparkle { position: absolute; color: #bcbcbc; line-height: 1;
-      opacity: 0; animation: sh-twinkle 2.3s ease-in-out infinite; }
-    #signin-hint .s1 { top: -10px; left: 2px; font-size: .62rem; animation-delay: .2s; }
-    #signin-hint .s2 { top: -8px; right: 4px; font-size: .8rem; animation-delay: 1s; }
-    #signin-hint .s3 { bottom: -11px; left: 38%; font-size: .56rem; animation-delay: 1.6s; }
-    @keyframes sh-twinkle { 0%, 100% { opacity: 0; transform: scale(.5); }
-      50% { opacity: .9; transform: scale(1); } }
-    /* the desktop arrow only; the mobile variant that replaces it is in
-       css/header.css and must survive this rule */
-    @media (max-width: 640px) { #signin-hint:not(.sh-mobile) { display: none; } }
+    /* the demo sign-in nudge lives in css/header.css, shared with / */
 
     /* --- admin analytics --- */
     .admin-subnav { display: flex; gap: 1.4rem; border-bottom: 1px solid var(--line); margin-bottom: 1.2rem; }
@@ -273,8 +254,8 @@
 <script src="js/header.js?v=2"></script>
 
   <div id="signin-hint" aria-hidden="true">
-    <span class="sh-textwrap">
-      <span class="sh-text">Try a demo sign-in!</span>
+    <span class="sh-textwrap nudge-wrap">
+      <button type="button" class="sh-text nudge-pill">Try a demo sign-in!</button>
       <span class="sparkle s1">✦</span>
       <span class="sparkle s2">✦</span>
       <span class="sparkle s3">✦</span>
@@ -299,7 +280,12 @@
           <path d="M37 50 C26 47.5 17.5 39 14.6 27.5 C13.2 21.5 13 14.5 14.2 7.5"/>
           <path d="M8.6 14.8 C10.4 12 12.2 9.6 14.2 7.5 C16 9.8 17.6 12.4 18.7 15.2"/>
         </svg>
-        <button id="demo-photo" type="button">try demo photo</button>
+        <span class="nudge-wrap">
+          <button id="demo-photo" type="button" class="nudge-pill">try demo photo</button>
+          <span class="sparkle s1">✦</span>
+          <span class="sparkle s2">✦</span>
+          <span class="sparkle s3">✦</span>
+        </span>
       </div>
       <p id="rooms-link-wrap" hidden>
         <button id="my-rooms-link" type="button">your saved rooms →</button>

@@ -2505,6 +2505,11 @@ function initAuthUi() {
   // that somehow loads without header.js, where it is still the gating.
   if (!window.ajwHdr) renderAccount();
   $('account-name').addEventListener('click', () => switchTab('profile'));
+  // The nudge's pill looks like a button, so it is one: clicking it opens the
+  // same card the arrow points at. Without this it would be the one thing on
+  // the page that looks pressable and is not.
+  document.querySelector('#signin-hint .sh-text')
+    ?.addEventListener('click', () => openAuthPop());
   warmGoogle();   // so the sign-in card opens complete rather than filling in
   initAccount();
 }
@@ -4505,7 +4510,15 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   // The room this storefront hangs in. Validated again here because the page
   // renders whatever the API sends, and an unknown wall must fall back to the
   // default rather than to an unstyled section.
-  const wall = ROOM_WALLS.some(([k]) => k === studio.wall) ? studio.wall : 'gesso';
+  // A room is dressed FOR VISITORS. Opening your own storefront is the one
+  // arrival that is not a visit: you are on your way to the studio or the
+  // editor, and the dressing costs a banner image fetch and an arrival
+  // animation to show you what you already know your room looks like. So your
+  // own page opens plain, and "view as visitor" is what puts the room back.
+  // That is also the honest split, since view-as-visitor is exactly the
+  // question "what does someone else see".
+  const dressed = !own || asVisitor;
+  const wall = dressed && ROOM_WALLS.some(([k]) => k === studio.wall) ? studio.wall : 'gesso';
   const hang = ROOM_HANGS.some(([k]) => k === studio.hang) ? studio.hang : 'gallery';
   // Up to three pieces hang large, in the artist's order, each optionally in
   // an ornate frame. The old single `featured` string is the fallback, so
@@ -4617,7 +4630,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   };
 
   av.innerHTML = `
-    ${studio.banner ? `<div class="av-banner-frame"><img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy"
+    ${dressed && studio.banner ? `<div class="av-banner-frame"><img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy"
       style="opacity:${(Math.min(100, Math.max(5, Number(studio.bannerAlpha) || 50)) / 100).toFixed(2)}"></div>` : ''}`
     + `
     <div id="profile-head">
@@ -5773,7 +5786,9 @@ async function openRoomEditor(opts = {}) {
   });
   $('rw-view').addEventListener('click', () => {
     closeRoomEditor();
-    openArtistView(isDemo ? 'demo-vangogh' : account.id);
+    // asVisitor because that is the whole point of the button: your own page
+    // opens undressed now, and "view it" is a request to see the dressing
+    openArtistView(isDemo ? 'demo-vangogh' : account.id, { asVisitor: true });
   });
   $('room-close').onclick = closeRoomEditor;
   $('room-pop').hidden = false;

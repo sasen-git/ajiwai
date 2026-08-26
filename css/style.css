@@ -1049,7 +1049,9 @@ main {
   align-items: flex-end;
   gap: 0.55rem;
   margin-top: 0.3rem;
-  animation: fade-in 1s ease 2.5s both;
+  /* It used to wait 2.5s. That is long enough to have already started looking
+     for a photo, which is exactly the moment the offer of one is useful. */
+  animation: fade-in 0.6s ease 0.7s both;
 }
 
 #demo-hint svg {
@@ -1064,23 +1066,11 @@ main {
   transform: rotate(-9deg);
 }
 
-#demo-photo {
-  border: none;
-  background: none;
-  font-style: italic;
-  font-size: 1.02rem;
-  color: #727272; /* --accent-ink lightened 20% toward the page bg */
-  color: color-mix(in srgb, var(--accent-ink) 80%, var(--bg));
-  cursor: pointer;
-  padding: 0.1rem 0 0;
-  border-bottom: 1px dashed transparent;
-  transition: border-color 0.15s, color 0.15s;
-}
-
-#demo-photo:hover {
-  color: var(--accent);
-  border-bottom-color: currentColor;
-}
+/* The oval, the sparkles and the hover all come from .nudge-pill in
+   css/header.css, shared with the sign-in nudge: one offer, one look. Only the
+   size is particular here, because this pill sits under a dropzone rather than
+   in a header and can afford to be read from further away. */
+#demo-photo { font-size: 0.95rem; padding: 0.34rem 0.95rem; }
 
 /* workspace ------------------------------------------------------------------ */
 
@@ -2225,10 +2215,7 @@ img[data-fade].loaded { opacity: 1; }
      used to be hidden outright here. It is not hidden any more: header.js
      anchors a MOBILE VARIANT to the sign-in button itself, wherever the wrapped
      header has put it, and only the desktop variant stays hidden. */
-  #signin-hint:not(.sh-mobile) { display: none !important; }
-
-  /* The mobile variant itself lives in css/header.css, which every page loads;
-     this rule only says the DESKTOP arrow stays hidden on a phone. */
+  /* the nudges, desktop and mobile, live in css/header.css */
 
   /* ---- explore: two columns reads better than four squeezed ---- */
   #gallery-grid { columns: 2 150px; column-gap: .6rem; }

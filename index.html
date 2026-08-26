@@ -26,23 +26,7 @@
   #account-name { cursor: pointer; }
   @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
-  /* demo sign-in nudge: grey curved arrow, twinkling text */
-  #signin-hint { position: fixed; top: 60px; right: 38px; z-index: 60;
-    display: flex; align-items: flex-end; gap: .5rem; pointer-events: none;
-    opacity: 0; transform: translateY(7px); transition: opacity .8s ease, transform .8s ease; }
-  #signin-hint.show { opacity: 1; transform: translateY(0); }
-  #signin-hint .sh-textwrap { position: relative; display: inline-block; margin-bottom: 6px; }
-  #signin-hint .sh-text { font-size: .9rem; font-style: italic; white-space: nowrap; color: #3a3a3a; }
-  #signin-hint .sh-arrow { width: 108px; height: 58px; overflow: visible; }
-  #signin-hint .sh-arrow path { fill: none; stroke: #bcbcbc; stroke-width: 2;
-    stroke-linecap: round; stroke-linejoin: round; }
-  #signin-hint .sparkle { position: absolute; color: #bcbcbc; line-height: 1;
-    opacity: 0; animation: sh-twinkle 2.3s ease-in-out infinite; }
-  #signin-hint .s1 { top: -10px; left: 2px; font-size: .62rem; animation-delay: .2s; }
-  #signin-hint .s2 { top: -8px; right: 4px; font-size: .8rem; animation-delay: 1s; }
-  #signin-hint .s3 { bottom: -11px; left: 38%; font-size: .56rem; animation-delay: 1.6s; }
-  @keyframes sh-twinkle { 0%, 100% { opacity: 0; transform: scale(.5); }
-    50% { opacity: .9; transform: scale(1); } }
+  /* the demo sign-in nudge lives in css/header.css, shared with /app */
 
   .hero-head { max-width: 1200px; margin: 1.6rem auto 0; padding: 0 3rem;
     display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem;
@@ -203,11 +187,6 @@
 
   /* ---------------------------------------------------------- mobile ---- */
   @media (max-width: 820px) {
-    /* the arrow points at a desktop header position; on a phone it lands on top
-       of the nav. It was only hidden under 640px, which missed most phones.
-       :not(.sh-mobile) so this hides the ARROW and not the mobile variant that
-       replaces it (css/header.css, positioned by js/header.js). */
-    #signin-hint:not(.sh-mobile) { display: none !important; }
     /* one full-width column: the desktop layout is a two-up split with a 34ch
        measure, which on a phone reads as a narrow strip pinned to the left */
     /* The note sits below the carousel and eats into the strip the popup can
@@ -292,8 +271,8 @@
 <script src="js/header.js?v=2"></script>
 
 <div id="signin-hint" aria-hidden="true">
-  <span class="sh-textwrap">
-    <span class="sh-text">Try a demo sign-in!</span>
+  <span class="sh-textwrap nudge-wrap">
+    <button type="button" class="sh-text nudge-pill">Try a demo sign-in!</button>
     <span class="sparkle s1">✦</span>
     <span class="sparkle s2">✦</span>
     <span class="sparkle s3">✦</span>
@@ -679,6 +658,9 @@ document.getElementById('account-name').addEventListener('click', go('/app?tab=p
 document.getElementById('settings-btn').addEventListener('click', go('/app?tab=settings'));
 document.getElementById('notif-btn').addEventListener('click', go('/app?notifications=1'));
 document.getElementById('signin-btn').addEventListener('click', go('/app?signin=1'));
+// the nudge's pill looks pressable, so it goes the same place the arrow points
+document.querySelector('#signin-hint .sh-text')
+  ?.addEventListener('click', go('/app?signin=1'));
 document.getElementById('signout-btn').addEventListener('click', async () => {
   window.ajwHdr?.clear(); // or the next load previews a signed-in row, then swaps
   if (sessionStorage.getItem('ajw_demo') === '1') { sessionStorage.removeItem('ajw_demo'); location.reload(); return; }
