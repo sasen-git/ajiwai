@@ -18,7 +18,13 @@ export async function onRequestGet(context) {
     //
     // When the artist drive does run, per-artist codes DO leave both markers,
     // so narrowing the cohort later is a change to this one line and needs no
-    // migration.
+    // migration. What it will be narrowing FROM is worth knowing: of the 7
+    // accounts, 6 are @seed.ajiw.ai rows from 2025-07-31 that predate invites
+    // entirely, carry no google_sub, and have no mailbox behind their address,
+    // so nothing can sign in as them and none of them can see this flag. Today
+    // "every signed-in user" is one person. The day a real invited artist signs
+    // in it becomes a cohort, and the seed rows stay in the count without ever
+    // being in the audience.
     out.beta = true;
   }
   const headers = {};
