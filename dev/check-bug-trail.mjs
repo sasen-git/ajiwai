@@ -34,6 +34,19 @@ await page.goto('http://localhost:8788/app', { waitUntil: 'networkidle' });
 await page.waitForTimeout(1500);
 
 // do a few things, including typing into a field, then report
+// #account-name is an <a> on the link-header pages, and its text is the
+// display name or, failing that, the email. Click it where it is an anchor.
+{
+  const p2 = await ctx.newPage();
+  await p2.goto('http://localhost:8788/about', { waitUntil: 'networkidle' });
+  await p2.waitForTimeout(1200);
+  const label = await p2.evaluate(() => {
+    const a = document.getElementById('account-name');
+    return a ? { tag: a.tagName, text: a.textContent.trim() } : null;
+  });
+  console.log('  account link on /about:', JSON.stringify(label));
+  await p2.close();
+}
 await page.locator('.tab[data-tab="gallery"]').first().click().catch(() => {});
 await page.waitForTimeout(700);
 const search = page.locator('#search, input[type=search], #explore-bar input').first();
@@ -59,6 +72,8 @@ for (const t of sent.trail || []) console.log(`    ${t.t}s  ${t.at}   ${t.p}`);
 ok((sent.trail || []).length >= 3, `the clicks were recorded (${(sent.trail || []).length})`);
 ok(!JSON.stringify(sent.trail).includes('SECRETVALUE123'), 'nothing typed into a field rode along');
 ok(!(sent.trail || []).some((t) => /beta-chip|bp-send|bp-note/.test(t.at)), 'filing the report is not itself in the trail');
+ok(!(sent.trail || []).some((t) => /\S+@\S+\.\S/.test(t.at)), 'no entry carries an email address');
+ok(!(sent.trail || []).some((t) => /account-name.*"/.test(t.at)), 'the account link records its id, never its label');
 ok((sent.trail || []).some((t) => /demo-photo/.test(t.at)), 'the demo photo click is there');
 ok((sent.trail || []).every((t) => typeof t.t === 'number' && t.at), 'every entry has an age and a label');
 
@@ -100,6 +115,43 @@ await page.screenshot({ path: process.argv[3] + '/bugcard-closed.png', clip: awa
 for (const f of await page.locator('.bug-card .bug-fold summary').all()) await f.click();
 await page.waitForTimeout(400);
 await page.screenshot({ path: process.argv[3] + '/bugcard-open.png', clip: await page.locator('#mod-bugs').boundingBox() });
+// ---- the account link, on an account with NO display name -----------------
+// The fixture user has a name, so the assertions above pass without ever
+// exercising the case: #account-name only reads as an email when name is
+// empty. Force that shape and click it for real, on /about where the header
+// paints it as an anchor and the reporter is also present.
+{
+  const p3 = await ctx.newPage();
+  await p3.goto('http://localhost:8788/about', { waitUntil: 'networkidle' });
+  await p3.waitForTimeout(1400);
+  const ready = await p3.evaluate(() => {
+    const a = document.getElementById('account-name');
+    if (!a || a.tagName !== 'A') return null;
+    a.textContent = 'nodisplayname@example.com';        // the no-name shape
+    a.addEventListener('click', (e) => e.preventDefault(), true);  // stay put
+    return a.tagName;
+  });
+  ok(ready === 'A', `the account link is an anchor on /about (${ready})`);
+  await p3.locator('#account-name').click();
+  await p3.waitForTimeout(300);
+  await p3.locator('#beta-chip').click();
+  await p3.waitForTimeout(300);
+  await p3.locator('#bp-note').fill('checking what the account link records');
+  const [r3] = await Promise.all([
+    p3.waitForResponse((r) => r.url().includes('/api/bug') && r.request().method() === 'POST'),
+    p3.locator('#bp-send').click(),
+  ]);
+  const t3 = JSON.parse(r3.request().postData() || '{}').trail || [];
+  console.log('  trail from /about:');
+  for (const t of t3) console.log(`    ${t.t}s  ${t.at}`);
+  const entry = t3.find((t) => /account-name/.test(t.at));
+  ok(!!entry, 'the account link click was recorded at all');
+  ok(entry && !entry.at.includes('nodisplayname@example.com'),
+    `and WITHOUT the address in its label (${entry?.at})`);
+  ok(!JSON.stringify(t3).includes('@example.com'), 'no address anywhere in that trail');
+  await p3.close();
+}
+
 await b.close();
 console.log(fail.length ? `\n${fail.length} FAILED` : '\nall passed');
 process.exit(fail.length ? 1 : 0);

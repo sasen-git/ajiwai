@@ -156,9 +156,21 @@
     }
     // the words on the control, which is what a tester will actually name when
     // asked what they pressed. Never for a field, whose text is what they typed.
-    if (!typed) {
+    //
+    // And never where the label IS the identity. #account-name is an <a> whose
+    // text is `user.name || user.email` (js/header.js paintLinks, js/app.js
+    // renderAccount), so on any account without a display name its label is an
+    // email address. Nothing reaches the admin that the report's own `who` did
+    // not already carry, but a trail is meant to be a thing you can paste into
+    // an issue or hand to someone helping diagnose, and one address in the
+    // middle of it quietly makes that untrue. The id alone says what was
+    // clicked, so nothing diagnostic is lost. (ajiwai-ea's catch.)
+    //
+    // The address test is the general form of the same rule, for the next
+    // control that renders one without anybody remembering this comment.
+    if (!typed && el.id !== 'account-name') {
       const txt = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-      if (txt && !base.includes(txt)) return `${base} "${txt}"`;
+      if (txt && !/\S+@\S+\.\S/.test(txt) && !base.includes(txt)) return `${base} "${txt}"`;
     }
     return base;
   };
