@@ -112,7 +112,9 @@ ok(card && card.envHidden, 'the environment is hidden until asked for');
 ok(card && card.heightClosed < 220, `a closed card is compact (${card?.heightClosed}px)`);
 await page.locator('#mod-bugs').scrollIntoViewIfNeeded();
 await page.screenshot({ path: process.argv[3] + '/bugcard-closed.png', clip: await page.locator('#mod-bugs').boundingBox() });
-for (const f of await page.locator('.bug-card .bug-fold summary').all()) await f.click();
+// only the open list: cards on the icebox and fixed shelves live inside a
+// closed <details> of their own, so their summaries are not clickable
+for (const f of await page.locator('#mod-bugs-list > .bug-card .bug-fold summary').all()) await f.click();
 await page.waitForTimeout(400);
 await page.screenshot({ path: process.argv[3] + '/bugcard-open.png', clip: await page.locator('#mod-bugs').boundingBox() });
 // ---- the account link, on an account with NO display name -----------------

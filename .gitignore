@@ -84,3 +84,8 @@ woi_art_rooms/
 # sessions-YYYY-MM-DD tags). ~300MB of JSONL per archive, regenerable from the
 # release, and nothing the site builds from.
 ajiwai-claude-sessions-*.tar.gz
+
+# Reports Sasen has sent to Claude, pulled by scripts/pull-claude-queue.mjs.
+# These carry testers' email addresses and user agents; this repo has a GitHub
+# remote, so the inbox stays local.
+claude-inbox/

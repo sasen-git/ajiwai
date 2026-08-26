@@ -3840,3 +3840,59 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
   .bug-card .bug-facts { grid-template-columns: 1fr; gap: 0; }
   .bug-card .bug-facts dt { margin-top: 0.3rem; }
 }
+
+/* ---- tester reports: kind, shelf, and the actions on a card ---- */
+.bug-card .bug-top { margin: 0 0 0.35rem; display: flex; gap: 0.4rem; align-items: center; }
+.bug-card .bug-kind, .bug-card .bug-shelf, .bug-card .bug-sent {
+  font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase;
+  border-radius: 999px; padding: 0.08rem 0.5rem; border: 1px solid var(--line);
+  color: var(--muted);
+}
+.bug-idea .bug-kind { color: #2b6b3f; border-color: rgba(43, 107, 63, 0.4); }
+.bug-feedback .bug-kind { color: #4a4a8a; border-color: rgba(74, 74, 138, 0.4); }
+.bug-card .bug-sent { color: var(--logo-blue, #0000f6); border-color: rgba(0, 0, 246, 0.3); }
+/* settled rows sit back so the open ones read first */
+.bug-is-fixed, .bug-is-icebox { opacity: 0.72; }
+
+.bug-card .bug-cnote {
+  margin: 0.4rem 0 0; font-size: 0.8rem; line-height: 1.5;
+  border-left: 2px solid var(--logo-blue, #0000f6); padding-left: 0.6rem;
+  overflow-wrap: anywhere;
+}
+.bug-card .bug-acts {
+  margin-top: 0.55rem; display: flex; flex-wrap: wrap; gap: 0.8rem;
+  align-items: baseline; font-size: 0.8rem;
+}
+.bug-card .ba-msg { color: var(--muted); font-size: 0.76rem; }
+.bug-card .bug-claude { margin-top: 0.5rem; }
+.bug-card .bug-claude textarea {
+  width: 100%; font: inherit; font-size: 0.82rem; padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff);
+  color: inherit; resize: vertical;
+}
+.bug-card .bc-foot { display: flex; gap: 0.7rem; align-items: center; margin-top: 0.4rem; }
+
+/* the settled piles, shut by default */
+.bug-shelf-fold { margin-top: 0.9rem; }
+.bug-shelf-fold > summary {
+  cursor: pointer; color: var(--muted); font-size: 0.85rem; padding: 0.2rem 0;
+  list-style: none; width: fit-content;
+}
+.bug-shelf-fold > summary::-webkit-details-marker { display: none; }
+.bug-shelf-fold > summary::before { content: '\25b8'; display: inline-block; margin-right: 0.4rem; }
+.bug-shelf-fold[open] > summary::before { content: '\25be'; }
+.bug-shelf-fold > .bug-card { margin-top: 0.6rem; }
+
+/* ---- the reporter's kind chooser ---- */
+#beta-pop .bp-kinds { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; }
+#beta-pop .bp-kind {
+  flex: 1; font: inherit; font-size: 0.78rem; cursor: pointer;
+  padding: 0.22rem 0.4rem; border-radius: 999px;
+  border: 1px solid var(--line); background: none; color: var(--muted);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+#beta-pop .bp-kind:hover { color: var(--ink, #222); }
+#beta-pop .bp-kind.on {
+  color: var(--logo-blue, #0000f6); border-color: var(--logo-blue, #0000f6);
+  background: rgba(0, 0, 246, 0.05);
+}

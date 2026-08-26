@@ -49,17 +49,27 @@ export async function onRequestGet(context) {
     }));
   } catch { /* no reports is the normal case */ }
 
-  // Bug reports from beta testers, written by /api/bug. The diagnostics are the
-  // point: a report without them is a sentence, with them it is reproducible.
+  // Tester reports, written by /api/bug. The diagnostics are the point: a report
+  // without them is a sentence, with them it is reproducible.
+  //
+  // All statuses come back, not just open. Backstage needs to show the icebox
+  // and what has been fixed, and the whole table is a couple of hundred rows;
+  // filtering here would mean three queries to rebuild what one already has.
   let bugs = [];
   try {
     const { results: bs } = await context.env.DB.prepare(
-      `SELECT id, user_email, user_name, note, page, view, device, viewport,
-              screen, ua, app_version, meta, trail, created_at
-         FROM bug_reports WHERE status = 'open'
-        ORDER BY created_at DESC LIMIT 100`).all();
+      `SELECT id, user_email, user_name, note, kind, status, page, view, device,
+              viewport, screen, ua, app_version, meta, trail, created_at,
+              claude_at, claude_note, resolved_at
+         FROM bug_reports
+        ORDER BY created_at DESC LIMIT 200`).all();
     bugs = (bs || []).map((b) => ({
       id: b.id,
+      kind: b.kind || 'bug',
+      status: b.status || 'open',
+      claudeAt: b.claude_at || null,
+      claudeNote: b.claude_note || '',
+      resolvedAt: b.resolved_at || null,
       who: b.user_name || b.user_email || '(unknown)',
       email: b.user_email || '',
       note: b.note || '',
@@ -158,6 +168,50 @@ export async function onRequestPost(context) {
     }
     const summary = await releaseDuePayouts(context.env, db, {});
     return json({ ok: true, ...summary });
+  }
+
+  // A tester report moves shelf: open -> fixed, open -> icebox, or back.
+  //   { action: 'bugStatus', id, status }
+  // resolved_at is set on the way out of open and cleared on the way back, so
+  // "when did this stop being open" never disagrees with which shelf it is on.
+  if (body.action === 'bugStatus') {
+    const STATUSES = ['open', 'fixed', 'icebox'];
+    const id = String(body.id ?? '').slice(0, 60);
+    const status = String(body.status ?? '');
+    if (!id || !STATUSES.includes(status)) return json({ error: 'bad request' }, 400);
+    try {
+      await db.prepare('UPDATE bug_reports SET status = ?, resolved_at = ? WHERE id = ?')
+        .bind(status, status === 'open' ? null : Date.now(), id).run();
+    } catch (e) {
+      return json({ error: 'could not move that report' }, 500);
+    }
+    return json({ ok: true, id, status });
+  }
+
+  // Handing a report to Claude: stamps the queue and stores whatever the admin
+  // added on the way out.
+  //   { action: 'bugToClaude', id, note? }   send (or re-send, with a new note)
+  //   { action: 'bugToClaude', id, undo: true }
+  //
+  // NOT a status. Handing a bug over does not close it: it can be sent, worked
+  // on, and only then marked fixed, and the shelf it is on is a separate
+  // question from whether anyone has picked it up.
+  if (body.action === 'bugToClaude') {
+    const id = String(body.id ?? '').slice(0, 60);
+    if (!id) return json({ error: 'bad request' }, 400);
+    const note = String(body.note ?? '').slice(0, 2000).trim();
+    try {
+      if (body.undo) {
+        await db.prepare('UPDATE bug_reports SET claude_at = NULL WHERE id = ?').bind(id).run();
+        return json({ ok: true, id, claudeAt: null });
+      }
+      const at = Date.now();
+      await db.prepare('UPDATE bug_reports SET claude_at = ?, claude_note = ? WHERE id = ?')
+        .bind(at, note, id).run();
+      return json({ ok: true, id, claudeAt: at, claudeNote: note });
+    } catch (e) {
+      return json({ error: 'could not queue that report' }, 500);
+    }
   }
 
   // Closing a seller report: status flips, the resolving admin goes in actor —

@@ -250,3 +250,49 @@ export async function notifyCommentLike(env, db, { comment, liker, workId }) {
     href: `/app?tab=gallery&work=${encodeURIComponent(workId || comment.work_id || '')}`,
   });
 }
+
+/** A new tester report, to every admin's bell.
+ *
+ * Best-effort like everything else here: filing a report must succeed whether
+ * or not the bell rings, so this never throws into the caller. Admins are
+ * resolved from ADMIN_EMAILS at call time rather than a stored flag, because
+ * that env var is already the single definition of "admin" everywhere else
+ * (session.js isAdmin) and a second one would drift.
+ *
+ * The admin IS notified of their own report, which reads odd until you see
+ * what this bell is: not "someone did something to you" but a work queue. A
+ * report you filed yourself is still a report waiting to be triaged, and it
+ * belongs in the same list as everyone else's. It also matters practically:
+ * today every account that can sign in is Sasen's, so a self-skip would mean
+ * the feature never fires and looks broken to the only person who can test it.
+ */
+export async function notifyAdminsOfReport(env, db, report) {
+  try {
+    const emails = String(env?.ADMIN_EMAILS || '').split(',')
+      .map((e) => e.trim().toLowerCase()).filter(Boolean);
+    if (!emails.length) return;
+    const marks = emails.map(() => '?').join(',');
+    const { results } = await db.prepare(
+      `SELECT id FROM users WHERE lower(email) IN (${marks})`).bind(...emails).all();
+    const kind = report.kind === 'idea' ? 'an idea'
+      : report.kind === 'feedback' ? 'feedback' : 'a bug report';
+    for (const row of results || []) {
+      await push(db, {
+        userId: row.id,
+        kind: 'report',
+        subjectId: report.id,
+        title: `${report.who || 'A tester'} sent ${kind}`,
+        // 'report' is a new kind for the bell. Nothing there switches on kind
+        // (js/app.js renderNotifList paints title/body/href verbatim), so it
+        // needs no client change to render.
+
+        body: report.note || '',
+        href: '/app?tab=admin&admin=moderation',
+      });
+    }
+  } catch (e) {
+    // Never fatal to the report itself, but say so: a silent failure here looks
+    // exactly like "nobody has filed anything".
+    console.log('report notify failed', e?.message);
+  }
+}

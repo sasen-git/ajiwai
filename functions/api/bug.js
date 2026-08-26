@@ -1,10 +1,17 @@
 import { currentUser, json } from '../lib/session.js';
 import { tooMany, clientIp } from '../lib/invites.js';
 import { checkComment } from '../../js/contact-filter.js';
+import { background, notifyAdminsOfReport } from '../lib/notify.js';
 
-// Bug reports from beta testers.
+// Tester reports: bugs, ideas and plain feedback.
 //
-//   POST {note, page?, view?, device?, viewport?, screen?, appVersion?, meta?}
+//   POST {note, kind?, page?, view?, device?, viewport?, screen?, appVersion?, meta?}
+//
+// One endpoint for all three kinds rather than three. A tester who has just
+// found the words for "this bit confused me" will not go looking for a second
+// place to put it, and everything a bug report captures about the environment
+// is just as useful under an idea: which page they were on when they thought
+// of it is most of what makes it actionable.
 //
 // Signed in only, unlike /api/report. A seller report is open to the public
 // because the person best placed to spot a stolen portfolio may have no
@@ -31,6 +38,8 @@ export async function onRequestPost(context) {
   let body = {};
   try { body = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
 
+  const KINDS = ['bug', 'idea', 'feedback'];
+  const kind = KINDS.includes(body.kind) ? body.kind : 'bug';
   const note = clip(body.note, 2000);
   if (!note) return json({ error: 'tell us what went wrong' }, 400);
   const v = checkComment(note);
@@ -72,11 +81,11 @@ export async function onRequestPost(context) {
   const now = Date.now();
   try {
     await env.DB.prepare(
-      `INSERT INTO bug_reports (id, user_id, user_email, user_name, note, page, view,
+      `INSERT INTO bug_reports (id, user_id, user_email, user_name, note, kind, page, view,
                                 device, viewport, screen, ua, app_version, meta, trail,
                                 status, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?)`)
-      .bind(id, user.id, clip(user.email, 200), clip(user.name, 120), note,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?)`)
+      .bind(id, user.id, clip(user.email, 200), clip(user.name, 120), note, kind,
         clip(body.page, 300), clip(body.view, 60), clip(body.device, 20),
         clip(body.viewport, 24), clip(body.screen, 24),
         clip(request.headers.get('user-agent'), 400),
@@ -87,5 +96,10 @@ export async function onRequestPost(context) {
     // trains a tester to stop filing them, which costs more than the bug.
     return json({ error: 'could not save that report; please try again' }, 500);
   }
-  return json({ ok: true, id });
+  // The bell, after the response. A report that saved is filed whether or not
+  // anyone is told about it, so this must not be in the way of the 200.
+  background(context, notifyAdminsOfReport(env, env.DB, {
+    id, kind, userId: user.id, who: user.name || user.email, note,
+  }));
+  return json({ ok: true, id, kind });
 }

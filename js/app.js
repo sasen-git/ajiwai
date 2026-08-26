@@ -7649,15 +7649,17 @@ function modMissing(p) {
   return gaps;
 }
 
-// One bug report as backstage sees it. The tester's own words come first and
+// One tester report as backstage sees it. The tester's own words come first and
 // get the full width of the card, because they are the only part nobody else
 // could have written; everything below is the browser describing itself.
 //
-// Only four things are needed to know whether a report is worth opening: who,
-// when, where, and what they had just pressed. The other fourteen fields
-// matter once you are debugging it and are noise until then, so they fold away
-// into a <details> rather than making every card a screenful.
-function bugCard(b) {
+// Only four things decide whether a report is worth opening: who, when, where,
+// and what they had just pressed. The other fourteen fields matter once you are
+// debugging it and are noise until then, so they fold into a <details> rather
+// than making every card a screenful.
+const BUG_KIND_LABEL = { bug: 'bug', idea: 'idea', feedback: 'feedback' };
+
+function bugCard(b, onChange) {
   const when = new Date(b.at).toLocaleString('en-US',
     { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const who = `${b.who}${b.email && b.email !== b.who ? ` · ${b.email}` : ''}`;
@@ -7677,9 +7679,13 @@ function bugCard(b) {
     ...Object.entries(b.meta || {}),
   ].filter(([, v]) => v || v === 0);
 
+  const kind = BUG_KIND_LABEL[b.kind] ? b.kind : 'bug';
   const card = document.createElement('div');
-  card.className = 'mod-report bug-card';
+  card.className = `mod-report bug-card bug-${kind} bug-is-${b.status || 'open'}`;
   card.innerHTML = `
+    <p class="bug-top"><span class="bug-kind">${esc(BUG_KIND_LABEL[kind])}</span>
+      ${b.status && b.status !== 'open' ? `<span class="bug-shelf">${esc(b.status)}</span>` : ''}
+      ${b.claudeAt ? '<span class="bug-sent">sent to Claude</span>' : ''}</p>
     <p class="bug-note">${esc(b.note)}</p>
     <p class="bug-who"><b>${esc(who)}</b><span class="bug-when">${esc(when)}</span></p>
     <p class="bug-where">${esc(where)}</p>
@@ -7692,7 +7698,61 @@ function bugCard(b) {
       <dl class="bug-facts">${env.map(([k, v]) =>
     `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}
         <dt>agent</dt><dd class="bug-ua">${esc(b.ua || '')}</dd></dl>
-    </details>`;
+    </details>
+    ${b.claudeNote ? `<p class="bug-cnote"><b>for Claude:</b> ${esc(b.claudeNote)}</p>` : ''}
+    <div class="bug-acts">
+      <button type="button" class="ghost-btn ba-fixed">${b.status === 'fixed' ? '\u2713 fixed' : 'fixed'}</button>
+      <button type="button" class="ghost-btn ba-ice">${b.status === 'icebox' ? '\u2713 icebox' : 'icebox'}</button>
+      <button type="button" class="ghost-btn ba-claude">${b.claudeAt ? 'resend to Claude' : 'send to Claude'}</button>
+      <span class="ba-msg"></span>
+    </div>
+    <div class="bug-claude" hidden>
+      <textarea class="bc-note" rows="3" maxlength="2000"
+        placeholder="Anything to add? What you think is happening, where to look, how urgent."></textarea>
+      <div class="bc-foot">
+        <button type="button" class="btn small solid bc-send">send</button>
+        <button type="button" class="ghost-btn bc-cancel">cancel</button>
+      </div>
+    </div>`;
+
+  const msg = card.querySelector('.ba-msg');
+  const post = async (payload, saying) => {
+    msg.textContent = saying;
+    try {
+      const r = await fetch('/api/admin', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.textContent = d.error || 'that did not save'; return null; }
+      return d;
+    } catch {
+      msg.textContent = 'that did not save';
+      return null;
+    }
+  };
+
+  // A second press on the shelf it is already on puts it back in the queue,
+  // so a misfiled report is one click to undo rather than a trip to the database
+  const shelve = async (want) => {
+    const status = b.status === want ? 'open' : want;
+    const d = await post({ action: 'bugStatus', id: b.id, status }, 'saving…');
+    if (d) onChange?.();
+  };
+  card.querySelector('.ba-fixed').addEventListener('click', () => shelve('fixed'));
+  card.querySelector('.ba-ice').addEventListener('click', () => shelve('icebox'));
+
+  const panel = card.querySelector('.bug-claude');
+  const noteBox = card.querySelector('.bc-note');
+  card.querySelector('.ba-claude').addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) { noteBox.value = b.claudeNote || ''; noteBox.focus(); }
+  });
+  card.querySelector('.bc-cancel').addEventListener('click', () => { panel.hidden = true; });
+  card.querySelector('.bc-send').addEventListener('click', async () => {
+    const d = await post({ action: 'bugToClaude', id: b.id, note: noteBox.value }, 'queueing…');
+    if (d) { panel.hidden = true; onChange?.(); }
+  });
   return card;
 }
 
@@ -7749,12 +7809,37 @@ async function renderModeration() {
     $('mod-reports-count').textContent = String(modReports.length);
     $('mod-reports-list').replaceChildren(...modReports.map(modReportCard));
   }
-  // Bugs render on the same terms as reports, and for the same reason: an empty
-  // listing queue must not hide a waiting report.
+  // Reports render on the same terms as seller reports, and for the same
+  // reason: an empty listing queue must not hide a waiting report.
+  //
+  // Open first and always visible. The icebox and the fixed pile are history
+  // rather than work, so they fold away: the question backstage answers on
+  // opening is "what is waiting", and two hundred settled rows above it would
+  // bury the four that are.
   $('mod-bugs').hidden = !modBugs.length;
   if (modBugs.length) {
-    $('mod-bugs-count').textContent = String(modBugs.length);
-    $('mod-bugs-list').replaceChildren(...modBugs.map(bugCard));
+    const again = () => renderModeration();
+    const open = modBugs.filter((b) => (b.status || 'open') === 'open');
+    const iced = modBugs.filter((b) => b.status === 'icebox');
+    const done = modBugs.filter((b) => b.status === 'fixed');
+    const queued = open.filter((b) => b.claudeAt).length;
+    $('mod-bugs-count').textContent = open.length
+      ? `${open.length}${queued ? ` · ${queued} with Claude` : ''}` : 'none open';
+    const list = $('mod-bugs-list');
+    const shelf = (label, rows) => {
+      if (!rows.length) return null;
+      const d = document.createElement('details');
+      d.className = 'bug-shelf-fold';
+      d.innerHTML = `<summary>${esc(label)} <span class="bug-n">${rows.length}</span></summary>`;
+      rows.forEach((b) => d.appendChild(bugCard(b, again)));
+      return d;
+    };
+    list.replaceChildren(
+      ...open.map((b) => bugCard(b, again)),
+      ...(open.length ? [] : [Object.assign(document.createElement('p'),
+        { className: 'pf-empty', textContent: 'nothing open' })]),
+      ...[shelf('icebox', iced), shelf('fixed', done)].filter(Boolean),
+    );
   }
 
   // drop anything that has left the queue since the last selection

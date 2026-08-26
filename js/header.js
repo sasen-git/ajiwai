@@ -193,7 +193,19 @@
   // Lives here rather than in app.js because the header exists on five pages
   // and app.js runs on two of them. A tester hits a bug on /about as easily as
   // in the studio, and the report is worth more from wherever it happened.
-  const BUG_PLACEHOLDER = 'What went wrong? What were you doing just before?';
+  // Three kinds through one door. A tester who has just found the words for
+  // "this bit confused me" will not go looking for a second place to put it,
+  // and every diagnostic a bug report captures is just as useful under an idea:
+  // which page they were on when they thought of it is most of what makes it
+  // actionable later.
+  const KINDS = [
+    ['bug', 'Bug', 'Found something broken?',
+      'What went wrong? What were you doing just before?'],
+    ['idea', 'Idea', 'Thought of something?',
+      'What would you add or change? What would it let you do?'],
+    ['feedback', 'Feedback', 'How is it going?',
+      'What worked, what felt off, what you expected instead.'],
+  ];
 
   // Everything the reporter can see about the environment, gathered at send
   // time rather than asked for. The tester describes the problem; the browser
@@ -255,7 +267,7 @@
     chip.setAttribute('role', 'button');
     chip.setAttribute('aria-haspopup', 'dialog');
     chip.setAttribute('aria-expanded', 'false');
-    chip.title = 'Beta: report a bug';
+    chip.title = 'Beta: report a bug, or send an idea';
     chip.textContent = 'Beta';
     // INSIDE the wordmark, not after it. .site-header is a wrapping flexbox, so
     // a chip placed as the logo's sibling is a flex item in its own right: on a
@@ -280,14 +292,18 @@
     pop.id = 'beta-pop';
     pop.hidden = true;
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Report a bug');
+    pop.setAttribute('aria-label', 'Send a bug report, idea or feedback');
+    let kind = 'bug';
     pop.innerHTML = `
-      <div class="bp-head">Found something broken?</div>
+      <div class="bp-kinds" role="tablist">${KINDS.map(([k, label]) =>
+    `<button type="button" class="bp-kind${k === 'bug' ? ' on' : ''}" data-kind="${k}"
+        role="tab" aria-selected="${k === 'bug'}">${esc(label)}</button>`).join('')}</div>
+      <div class="bp-head" id="bp-head">${esc(KINDS[0][2])}</div>
       <p class="bp-sub">We capture the page, your device and the build for you.</p>
-      <textarea id="bp-note" maxlength="2000" rows="4" placeholder="${esc(BUG_PLACEHOLDER)}"></textarea>
+      <textarea id="bp-note" maxlength="2000" rows="4" placeholder="${esc(KINDS[0][3])}"></textarea>
       <div class="bp-foot">
         <span class="bp-msg" id="bp-msg"></span>
-        <button type="button" class="bp-send" id="bp-send">Send report</button>
+        <button type="button" class="bp-send" id="bp-send">Send</button>
       </div>`;
     document.body.appendChild(pop);
 
@@ -300,6 +316,23 @@
       const left = Math.min(Math.max(12, r.left + window.scrollX), window.innerWidth - w - 12);
       pop.style.left = `${Math.round(left)}px`;
     };
+    // Switching kind changes the words and nothing else: the note survives, so
+    // starting to type under the wrong heading costs nothing to correct.
+    pop.querySelectorAll('.bp-kind').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        kind = btn.dataset.kind;
+        const row = KINDS.find(([k]) => k === kind) || KINDS[0];
+        pop.querySelectorAll('.bp-kind').forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-selected', String(on));
+        });
+        pop.querySelector('#bp-head').textContent = row[2];
+        pop.querySelector('#bp-note').placeholder = row[3];
+        pop.querySelector('#bp-msg').textContent = '';
+      });
+    });
+
     const close = () => {
       pop.hidden = true;
       chip.setAttribute('aria-expanded', 'false');
@@ -330,7 +363,7 @@
       const note = pop.querySelector('#bp-note');
       const msg = pop.querySelector('#bp-msg');
       const btn = pop.querySelector('#bp-send');
-      if (!note.value.trim()) { msg.textContent = 'a line about what happened, first'; return; }
+      if (!note.value.trim()) { msg.textContent = 'a line about it, first'; return; }
       btn.disabled = true;
       msg.textContent = 'sending…';
       let r = null;
@@ -339,6 +372,7 @@
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             note: note.value,
+            kind,
             page: location.pathname + location.search,
             view: activeView(),
             device: window.innerWidth <= 820 ? 'mobile' : 'desktop',
