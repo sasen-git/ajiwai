@@ -64,6 +64,7 @@ html {
 }
 
 .site-header h1,
+.site-header .brand-wrap,
 .site-header .logo {
   font-family: 'Romla', Georgia, serif;
   font-size: 4.75rem;
@@ -250,6 +251,7 @@ html {
     padding: 0.7rem 1rem 0.4rem;
   }
   .site-header h1,
+  .site-header .brand-wrap,
   .site-header .logo { font-size: 2.6rem; line-height: 1; text-align: center; }
 
   /* The rows carry the spacing around the divider themselves, so it is even
@@ -312,3 +314,143 @@ html {
    hdr-ready is itself the fade. Specificity (0,3,1) beats the hover and
    mobile opacity rules regardless of source order. */
 html:not(.hdr-ready) .site-header .header-right { opacity: 0; }
+
+/* ---- the Beta chip, and the reporter behind it ---------------------------- */
+/* Sasen's brief: small, superscript, still blue, still Romla. It inherits the
+   wordmark's face rather than restating it, so a future change to the logo
+   font carries the chip along instead of leaving it behind. */
+#beta-chip {
+  font-family: 'Romla', Georgia, serif;
+  color: var(--logo-blue, #0000f6);
+  font-size: 0.9rem;
+  line-height: 1;
+  margin-left: 0.28rem;
+  vertical-align: super;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.15s;
+  user-select: none;
+}
+#beta-chip:hover,
+#beta-chip:focus-visible,
+#beta-chip[aria-expanded='true'] { opacity: 1; }
+#beta-chip:focus-visible { outline: 2px solid var(--logo-blue, #0000f6); outline-offset: 3px; border-radius: 3px; }
+/* the room turns the chrome white; the chip is part of the wordmark, so it goes too */
+body.room-full #beta-chip { color: var(--room-ink); }
+
+#beta-pop {
+  position: absolute;
+  z-index: 80;
+  width: min(340px, calc(100vw - 24px));
+  background: var(--card, #fff);
+  color: var(--ink, #1a1a1a);
+  border: 1px solid var(--line, #e1e1e1);
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+  padding: 0.95rem 1rem 0.85rem;
+  animation: bp-in 0.16s ease-out;
+}
+@keyframes bp-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #beta-pop { animation: none; } }
+
+#beta-pop .bp-head { font-size: 0.98rem; font-weight: 600; }
+#beta-pop .bp-sub { margin: 0.2rem 0 0.6rem; font-size: 0.78rem; color: var(--muted, #7f7f7f); line-height: 1.45; }
+#beta-pop textarea {
+  width: 100%; box-sizing: border-box; resize: vertical;
+  font-family: inherit; font-size: 0.88rem; line-height: 1.5;
+  padding: 0.55rem 0.7rem; border: 1px solid var(--line, #e1e1e1);
+  border-radius: 10px; background: var(--bg, #f9f9f9); color: inherit;
+}
+#beta-pop textarea:focus { outline: none; border-color: var(--accent-ink, #505050); }
+#beta-pop .bp-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.6rem; }
+#beta-pop .bp-msg { font-size: 0.76rem; color: var(--muted, #7f7f7f); font-style: italic; min-height: 1em; }
+#beta-pop .bp-send {
+  border: 1px solid var(--ink, #1a1a1a); background: var(--ink, #1a1a1a); color: var(--bg, #f9f9f9);
+  font: inherit; font-size: 0.82rem; padding: 0.34rem 0.85rem; border-radius: 999px; cursor: pointer;
+}
+#beta-pop .bp-send:disabled { opacity: 0.5; cursor: default; }
+
+/* On a phone the panel is the width of the screen and anchoring it to a chip
+   that sits under a centred wordmark reads as an accident, so it centres. */
+@media (max-width: 560px) {
+  #beta-pop { left: 12px !important; right: 12px; width: auto; }
+}
+
+
+/* ---- the demo nudge on a phone -------------------------------------------
+   The desktop nudge is a hand-drawn arrow at fixed coordinates aimed at the
+   header's sign-in link. A phone header wraps and centres, so those
+   coordinates point at nothing, and all three pages that carry the nudge hide
+   it below their own breakpoint. The mobile variant replaces the arrow with a
+   caret directly under the button, positioned at runtime by placeSigninHint()
+   in js/header.js — nothing here assumes a coordinate.
+
+   This lives in header.css rather than style.css because index.html does not
+   load style.css, and the rules must not be copied per page: three copies of
+   the desktop nudge's styling already exist inline and have drifted apart
+   (index.html hides it at 820px, app.html at 640px). One copy, next to the
+   only code that adds the class. */
+#signin-hint.sh-mobile {
+  position: fixed; right: auto;      /* placeSigninHint writes top/left */
+  align-items: center; gap: 0;
+  pointer-events: none;              /* the button underneath stays tappable */
+}
+#signin-hint.sh-mobile .sh-arrow { display: none; }
+#signin-hint.sh-mobile .sparkle { display: none; }
+#signin-hint.sh-mobile .sh-textwrap { margin-bottom: 0; display: flex; align-items: center; }
+#signin-hint.sh-mobile.sh-at-below { flex-direction: column; }
+#signin-hint.sh-mobile.sh-at-below .sh-textwrap { flex-direction: column; }
+
+#signin-hint.sh-mobile .sh-text {
+  display: inline-block; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.94); color: #3a3a3a;
+  border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 999px;
+  padding: 0.24rem 0.7rem; font-size: 0.8rem; font-style: italic;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+/* The caret is the pointing, and it always sits on the edge nearest the
+   button. Which edge that is depends on where placeSigninHint found room, so
+   there is one triangle per side rather than one rotated triangle: a rotated
+   border-triangle carries its own bounding box and the gap stops matching. */
+#signin-hint.sh-mobile .sh-textwrap::before {
+  content: ''; display: block; width: 0; height: 0; flex: none;
+  border: 6px solid transparent;
+}
+#signin-hint.sh-mobile.sh-at-below .sh-textwrap::before {
+  margin: 0 auto 4px; border-top-width: 0;
+  border-bottom: 7px solid rgba(0, 0, 0, 0.22);
+}
+/* pill on the LEFT of the button: the caret points right, at the button */
+#signin-hint.sh-mobile.sh-at-left .sh-textwrap { flex-direction: row-reverse; }
+#signin-hint.sh-mobile.sh-at-left .sh-textwrap::before {
+  margin-left: 4px; border-right-width: 0;
+  border-left: 7px solid rgba(0, 0, 0, 0.22);
+}
+/* pill on the RIGHT of the button: the caret points left */
+#signin-hint.sh-mobile.sh-at-right .sh-textwrap::before {
+  margin-right: 4px; border-left-width: 0;
+  border-right: 7px solid rgba(0, 0, 0, 0.22);
+}
+
+/* on a dressed room the chrome inverts; the nudge follows it */
+body.room-full #signin-hint.sh-mobile .sh-text {
+  background: rgba(0, 0, 0, 0.42); color: #fff; border-color: rgba(255, 255, 255, 0.25);
+}
+body.room-full #signin-hint.sh-mobile.sh-at-below .sh-textwrap::before {
+  border-bottom-color: rgba(255, 255, 255, 0.55);
+}
+body.room-full #signin-hint.sh-mobile.sh-at-left .sh-textwrap::before {
+  border-left-color: rgba(255, 255, 255, 0.55);
+}
+body.room-full #signin-hint.sh-mobile.sh-at-right .sh-textwrap::before {
+  border-right-color: rgba(255, 255, 255, 0.55);
+}
+
+/* about.html's logo is a bare anchor; js/header.js wraps it with the Beta chip
+   so the pair is one flex item and the chip can be a true inline superscript.
+   The wrapper is listed with the wordmark in the two rules above, and must stay
+   listed in both: `vertical-align: super` raises the chip by a fraction of its
+   PARENT's font size, so a wrapper left at body size drops the chip to the
+   baseline at that width while every other page keeps it aloft. */
+.brand-wrap { display: inline-block; white-space: nowrap; }

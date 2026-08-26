@@ -2196,9 +2196,15 @@ img[data-fade].loaded { opacity: 1; }
 
   /* header + nav: css/header.css, including its 820px rules. */
 
-  /* the decorative arrow pointing at the desktop header lands nowhere on a
-     phone — it was already hidden under 640px, extend that to the full range */
-  #signin-hint { display: none !important; }
+  /* The hand-drawn arrow is pinned to a desktop header position (fixed, top
+     60px, right 38px) and on a phone it points at empty space, which is why it
+     used to be hidden outright here. It is not hidden any more: header.js
+     anchors a MOBILE VARIANT to the sign-in button itself, wherever the wrapped
+     header has put it, and only the desktop variant stays hidden. */
+  #signin-hint:not(.sh-mobile) { display: none !important; }
+
+  /* The mobile variant itself lives in css/header.css, which every page loads;
+     this rule only says the DESKTOP arrow stays hidden on a phone. */
 
   /* ---- explore: two columns reads better than four squeezed ---- */
   #gallery-grid { columns: 2 150px; column-gap: .6rem; }
@@ -3754,3 +3760,13 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
   to   { background: transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .lc-review-ask { animation: none; } }
+
+/* backstage: a bug report's captured environment, laid out to be scanned */
+.bug-card .bug-facts {
+  display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.7rem;
+  margin: 0.5rem 0 0.35rem; font-size: 0.78rem;
+}
+.bug-card .bug-facts dt { color: var(--muted); }
+.bug-card .bug-facts dd { margin: 0; overflow-wrap: anywhere; }
+.bug-card .bug-ua { font-size: 0.7rem; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 560px) { .bug-card .bug-facts { grid-template-columns: 1fr; gap: 0; } }

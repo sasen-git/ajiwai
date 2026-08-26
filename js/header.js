@@ -49,12 +49,27 @@
   const clearCache = () => { try { localStorage.removeItem(CACHE); } catch { /* ok */ } };
   const ready = () => document.documentElement.classList.add('hdr-ready');
 
+  // Remember the last script error so a bug report can carry it. Registered
+  // here because this file loads on every page and loads early; by the time a
+  // tester opens the reporter the error is long gone from their attention and
+  // they will describe the symptom rather than the cause. Passive: it only
+  // records, never swallows, so nothing about existing error behaviour changes.
+  window.addEventListener('error', (e) => {
+    try {
+      window.__ajwLastError = `${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`;
+    } catch { /* never let the recorder throw */ }
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    try { window.__ajwLastError = `unhandled: ${String(e.reason).slice(0, 200)}`; } catch { /* ok */ }
+  });
+
   // One normalised shape for "what the header shows".
   const stateOf = (user, demo) => (user
     ? {
       mode: demo ? 'demo' : 'in',
       artist: (user.roles || []).includes('artist'),
       admin: !!user.isAdmin,
+      beta: !!user.beta,
       name: user.name || user.email || '',
     }
     : { mode: 'out' });
@@ -114,9 +129,239 @@
     });
   }
 
+  // ---- the Beta chip and its bug reporter ---------------------------------
+  // Lives here rather than in app.js because the header exists on five pages
+  // and app.js runs on two of them. A tester hits a bug on /about as easily as
+  // in the studio, and the report is worth more from wherever it happened.
+  const BUG_PLACEHOLDER = 'What went wrong? What were you doing just before?';
+
+  // Everything the reporter can see about the environment, gathered at send
+  // time rather than asked for. The tester describes the problem; the browser
+  // describes itself.
+  const diagnostics = () => {
+    const d = {};
+    // `false` and `0` are diagnostics too: "touch: false" on a report that says
+    // the drag handles do not work is most of the answer. Only null, undefined
+    // and '' are nothing worth carrying.
+    const put = (k, fn) => {
+      try { const v = fn(); if (v != null && v !== '') d[k] = String(v); } catch { /* skip */ }
+    };
+    put('lang', () => navigator.language);
+    put('tz', () => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    put('dpr', () => window.devicePixelRatio);
+    put('scheme', () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+    put('reducedMotion', () => matchMedia('(prefers-reduced-motion: reduce)').matches);
+    put('touch', () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0);
+    put('online', () => navigator.onLine);
+    put('conn', () => navigator.connection && navigator.connection.effectiveType);
+    put('referrer', () => document.referrer);
+    put('scrollY', () => Math.round(window.scrollY));
+    // the last script error this page saw, if any — frequently the whole answer
+    put('lastError', () => window.__ajwLastError || '');
+    return d;
+  };
+
+  // The running bundle's content hash. A returning browser can be several
+  // deploys behind, and that is often the bug rather than a detail of it.
+  const appVersion = () => {
+    const el = [...document.querySelectorAll('script[src*="?v="]')]
+      .find((n) => /app\.js|header\.js/.test(n.getAttribute('src') || ''));
+    const m = (el?.getAttribute('src') || '').match(/\?v=([a-z0-9]+)/i);
+    return m ? m[1] : '';
+  };
+
+  const activeView = () => (document.querySelector('main > section[id$="-view"]:not([hidden])')?.id
+    || document.querySelector('.tab.active')?.dataset?.tab || '');
+
+  function mountBeta(st) {
+    // Four pages wrap the wordmark in an h1 (index, app, faq, privacy); about
+    // uses a bare <a class="logo">. Take them in that order.
+    const logo = document.getElementById('site-logo')
+      || document.querySelector('.site-header h1')
+      || document.querySelector('.site-header .logo');
+    if (!logo) return;
+    const existing = document.getElementById('beta-chip');
+    // Demo tabs never get the chip even for a signed-in tester. The reporter
+    // captures the view it was opened from, and a report filed against the Van
+    // Gogh room describes fabricated state that nobody can go and look at.
+    if (!st.beta || st.mode !== 'in') {
+      existing?.remove(); document.getElementById('beta-pop')?.remove(); return;
+    }
+    if (existing) return;                       // already mounted, leave it alone
+
+    const chip = document.createElement('sup');
+    chip.id = 'beta-chip';
+    chip.tabIndex = 0;
+    chip.setAttribute('role', 'button');
+    chip.setAttribute('aria-haspopup', 'dialog');
+    chip.setAttribute('aria-expanded', 'false');
+    chip.title = 'Beta: report a bug';
+    chip.textContent = 'Beta';
+    // INSIDE the wordmark, not after it. .site-header is a wrapping flexbox, so
+    // a chip placed as the logo's sibling is a flex item in its own right: on a
+    // phone it wrapped onto the next line and sat under the logo, left-aligned,
+    // and `vertical-align: super` does nothing to a flex item even on desktop.
+    // As inline content of the wordmark it is a real superscript and it travels
+    // with the logo through every reflow.
+    if (logo.tagName === 'H1') {
+      logo.appendChild(chip);          // after the inner <a> on faq/privacy
+    } else {
+      // about.html's logo is the anchor itself. A clickable chip inside an
+      // anchor is invalid nesting, so give the pair an inline-block wrapper:
+      // the wrapper becomes the flex item and normal inline layout resumes
+      // inside it, which is what makes the superscript work.
+      const wrap = document.createElement('span');
+      wrap.className = 'brand-wrap';
+      logo.replaceWith(wrap);
+      wrap.append(logo, chip);
+    }
+
+    const pop = document.createElement('div');
+    pop.id = 'beta-pop';
+    pop.hidden = true;
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Report a bug');
+    pop.innerHTML = `
+      <div class="bp-head">Found something broken?</div>
+      <p class="bp-sub">We capture the page, your device and the build for you.</p>
+      <textarea id="bp-note" maxlength="2000" rows="4" placeholder="${esc(BUG_PLACEHOLDER)}"></textarea>
+      <div class="bp-foot">
+        <span class="bp-msg" id="bp-msg"></span>
+        <button type="button" class="bp-send" id="bp-send">Send report</button>
+      </div>`;
+    document.body.appendChild(pop);
+
+    const place = () => {
+      const r = chip.getBoundingClientRect();
+      pop.style.top = `${Math.round(r.bottom + window.scrollY + 10)}px`;
+      // clamp into the viewport so a chip near the right edge on a phone does
+      // not push the panel off-screen
+      const w = pop.offsetWidth || 320;
+      const left = Math.min(Math.max(12, r.left + window.scrollX), window.innerWidth - w - 12);
+      pop.style.left = `${Math.round(left)}px`;
+    };
+    const close = () => {
+      pop.hidden = true;
+      chip.setAttribute('aria-expanded', 'false');
+    };
+    const open = () => {
+      pop.hidden = false;
+      chip.setAttribute('aria-expanded', 'true');
+      place();
+      document.getElementById('bp-note').focus();
+    };
+    chip.addEventListener('click', (e) => {
+      // the chip lives inside the wordmark, and the wordmark is a link home
+      e.stopPropagation();
+      e.preventDefault();
+      pop.hidden ? open() : close();
+    });
+    chip.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pop.hidden ? open() : close(); }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) close(); });
+    document.addEventListener('click', (e) => {
+      if (pop.hidden || pop.contains(e.target) || e.target === chip) return;
+      close();
+    });
+    window.addEventListener('resize', () => { if (!pop.hidden) place(); });
+
+    pop.querySelector('#bp-send').addEventListener('click', async () => {
+      const note = pop.querySelector('#bp-note');
+      const msg = pop.querySelector('#bp-msg');
+      const btn = pop.querySelector('#bp-send');
+      if (!note.value.trim()) { msg.textContent = 'a line about what happened, first'; return; }
+      btn.disabled = true;
+      msg.textContent = 'sending…';
+      let r = null;
+      try {
+        r = await fetch('/api/bug', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            note: note.value,
+            page: location.pathname + location.search,
+            view: activeView(),
+            device: window.innerWidth <= 820 ? 'mobile' : 'desktop',
+            viewport: `${window.innerWidth}x${window.innerHeight}`,
+            screen: `${screen.width}x${screen.height}`,
+            appVersion: appVersion(),
+            meta: diagnostics(),
+          }),
+        });
+      } catch { /* offline: handled below */ }
+      const d = r ? await r.json().catch(() => ({})) : {};
+      if (!r || !r.ok) {
+        btn.disabled = false;
+        msg.textContent = d.error || 'that didn’t send; try again';
+        return;
+      }
+      note.value = '';
+      btn.disabled = false;
+      msg.textContent = 'thank you, that is logged.';
+      setTimeout(close, 1400);
+    });
+  }
+
+  // ---- the demo nudge, on a phone --------------------------------------------
+  // The desktop hint is a hand-drawn arrow at fixed coordinates aimed at the
+  // header's sign-in link. On a phone the header wraps and centres, so those
+  // coordinates point at nothing, which is why the hint used to be hidden below
+  // 820px outright. Rather than a second hardcoded position that breaks the
+  // next time the header reflows, the mobile variant is ANCHORED to the button
+  // at runtime: measure it, sit underneath it, point up at it.
+  const placeSigninHint = () => {
+    const hint = document.getElementById('signin-hint');
+    const btn = document.getElementById('signin-btn');
+    if (!hint) return;
+    const mobile = window.innerWidth <= 820;
+    if (!mobile || !btn || btn.hidden || !btn.offsetParent) {
+      // hand it back: app.js's positionSigninHint re-anchors the desktop arrow
+      // on the same resize event that brought us here
+      hint.classList.remove('sh-mobile', 'sh-at-left', 'sh-at-right', 'sh-at-below');
+      hint.style.top = hint.style.left = hint.style.right = '';
+      return;
+    }
+    const t = hint.querySelector('.sh-text');
+    if (t) t.textContent = 'try the demo view';
+    hint.classList.add('sh-mobile');
+
+    // Beside the button, not under it. The sign-in link sits alone on a centred
+    // row, so the space to either side of it is empty while the space below is
+    // the first line of the page's own copy — a pill dropped there lands on the
+    // headline. Measure first, then choose the side that fits; fall back to
+    // below only when neither does, which is where the caret flips to point up.
+    const r = btn.getBoundingClientRect();
+    hint.classList.remove('sh-at-left', 'sh-at-right', 'sh-at-below');
+    hint.style.right = 'auto';   // app.js may have set it before the resize
+    const GAP = 9;
+    const EDGE = 8;
+    const w = hint.offsetWidth || 150;
+    const h = hint.offsetHeight || 30;
+    let side = 'below';
+    if (r.left - GAP - w >= EDGE) side = 'left';
+    else if (r.right + GAP + w <= window.innerWidth - EDGE) side = 'right';
+    hint.classList.add(`sh-at-${side}`);
+
+    if (side === 'below') {
+      const left = Math.min(Math.max(EDGE, r.left + r.width / 2 - w / 2),
+        window.innerWidth - w - EDGE);
+      hint.style.top = `${Math.round(r.bottom + 6)}px`;   // fixed: viewport coords
+      hint.style.left = `${Math.round(left)}px`;
+      return;
+    }
+    // vertically centred on the button so the caret lines up with the words
+    hint.style.top = `${Math.round(r.top + r.height / 2 - h / 2)}px`;
+    hint.style.left = `${Math.round(side === 'left' ? r.left - GAP - w : r.right + GAP)}px`;
+  };
+  window.addEventListener('resize', placeSigninHint);
+  window.addEventListener('orientationchange', () => setTimeout(placeSigninHint, 120));
+
   const paint = (st) => {
     if (document.getElementById('acct-links')) paintLinks(st);
     else paintButtons(st);
+    mountBeta(st);
+    // after the row is painted, so the button has its final position
+    requestAnimationFrame(placeSigninHint);
   };
 
   // Pages that manage their own account row (/, /app) call this once their
@@ -127,12 +372,14 @@
     // the gear to artists (whose settings moved into the Studio) and a Saved
     // button retired everywhere else; it now asks here instead.
     //
-    // /app is the exception and this file is NOT the authority there. app.js
-    // renderAccount (js/app.js ~2050-2057) writes the same buttons directly,
-    // and being a module it runs after this classic script, so it paints last
-    // and wins. The two rule sets are the same predicates written two ways and
-    // agree today, but nothing enforces that: changing a rule HERE alone will
-    // appear to do nothing on /app. Change both, or neither.
+    // /app is the exception FOR THE BUTTONS and this file is not the authority
+    // there. app.js renderAccount (js/app.js ~2050-2057) writes the same
+    // buttons directly, and being a module it runs after this classic script,
+    // so it paints last and wins. The two rule sets are the same predicates
+    // written two ways and agree today, but nothing enforces that: changing a
+    // rule HERE alone will appear to do nothing on /app. Change both, or
+    // neither. The Beta chip and the demo nudge are NOT split that way — they
+    // are mounted from here on every page, by paint or by sync.
     paint(user, demo) { paint(stateOf(user, !!demo)); },
     sync(user, demo) {
       const st = stateOf(user, !!demo);
@@ -142,6 +389,14 @@
       // it is a per-tab session flag, and the preview derives it live from
       // sessionStorage, so caching it would leak the demo row into new tabs.
       writeCache(st.mode === 'in' ? st : { mode: 'out' });
+      // The chip and the demo nudge are this file's job on EVERY page,
+      // including the two that paint their own account row: /app calls sync and
+      // never paint, so without these two lines the chip appeared on /about and
+      // /faq and nowhere a tester actually works. sync is the right hook — it
+      // is the moment the caller's real state is known, so a chip mounted here
+      // is never mounted on a guess.
+      mountBeta(st);
+      requestAnimationFrame(placeSigninHint);
       ready();
     },
     clear: clearCache,

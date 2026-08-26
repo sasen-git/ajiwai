@@ -57,7 +57,9 @@
     #signin-hint .s3 { bottom: -11px; left: 38%; font-size: .56rem; animation-delay: 1.6s; }
     @keyframes sh-twinkle { 0%, 100% { opacity: 0; transform: scale(.5); }
       50% { opacity: .9; transform: scale(1); } }
-    @media (max-width: 640px) { #signin-hint { display: none; } }
+    /* the desktop arrow only; the mobile variant that replaces it is in
+       css/header.css and must survive this rule */
+    @media (max-width: 640px) { #signin-hint:not(.sh-mobile) { display: none; } }
 
     /* --- admin analytics --- */
     .admin-subnav { display: flex; gap: 1.4rem; border-bottom: 1px solid var(--line); margin-bottom: 1.2rem; }
@@ -796,6 +798,10 @@
 
       <div id="admin-moderation" hidden>
         <h2 class="view-title">Moderation</h2>
+        <div id="mod-bugs" hidden>
+          <h3 class="mod-sub">Bug reports <span id="mod-bugs-count"></span></h3>
+          <div id="mod-bugs-list"></div>
+        </div>
         <div id="mod-reports" hidden>
           <h3 class="mod-sub">Seller reports <span id="mod-reports-count"></span></h3>
           <div id="mod-reports-list"></div>
@@ -882,7 +888,13 @@
       </div>
     </section>
     <!-- shown in place of a desktop-only view on narrow screens -->
-    <div id="mobile-gate" aria-hidden="true">
+    <!-- DEAD GATE, kept only because deleting markup is a separate change.
+     Nothing adds `mobile-gated` any more (see js/app.js analytics.init: the
+     class carried body{overflow:hidden} and stopped phones scrolling at all).
+     Phones reach every page now. Do not read this block as evidence that
+     mobile is blocked — it is the opposite, and the demo nudge below is
+     anchored for phones precisely because they get here. -->
+<div id="mobile-gate" aria-hidden="true">
     <div class="mg-logo">ajiwai</div>
     <p class="mg-text" id="mg-text">Not mobile-friendly just yet, but <b>coming soon</b>.<br>
     For now, ajiwai is best experienced on desktop.</p>

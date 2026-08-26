@@ -204,8 +204,10 @@
   /* ---------------------------------------------------------- mobile ---- */
   @media (max-width: 820px) {
     /* the arrow points at a desktop header position; on a phone it lands on top
-       of the nav. It was only hidden under 640px, which missed most phones. */
-    #signin-hint { display: none !important; }
+       of the nav. It was only hidden under 640px, which missed most phones.
+       :not(.sh-mobile) so this hides the ARROW and not the mobile variant that
+       replaces it (css/header.css, positioned by js/header.js). */
+    #signin-hint:not(.sh-mobile) { display: none !important; }
     /* one full-width column: the desktop layout is a two-up split with a 34ch
        measure, which on a phone reads as a narrow strip pinned to the left */
     /* The note sits below the carousel and eats into the strip the popup can
@@ -237,6 +239,12 @@
 </style>
 </head>
 <body>
+<!-- DEAD GATE, kept only because deleting markup is a separate change.
+     Nothing adds `mobile-gated` any more (see js/app.js analytics.init: the
+     class carried body{overflow:hidden} and stopped phones scrolling at all).
+     Phones reach every page now. Do not read this block as evidence that
+     mobile is blocked — it is the opposite, and the demo nudge below is
+     anchored for phones precisely because they get here. -->
 <div id="mobile-gate" aria-hidden="true">
   <div class="mg-logo">ajiwai</div>
   <p class="mg-text">Not mobile-friendly just yet, but <b>coming soon</b>.<br>

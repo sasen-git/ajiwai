@@ -7514,6 +7514,32 @@ function modMissing(p) {
   return gaps;
 }
 
+// One bug report as backstage sees it: what they said, then everything the
+// browser said for them. The diagnostics are laid out as a plain grid because
+// the point is scanning several reports for the thing they have in common —
+// same build, same viewport, same view — rather than reading one closely.
+function bugCard(b) {
+  const when = new Date(b.at).toLocaleString('en-US',
+    { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const facts = [
+    ['who', `${b.who}${b.email && b.email !== b.who ? ` · ${b.email}` : ''}`],
+    ['when', when],
+    ['page', `${b.page || '(unknown)'}${b.view ? ` · view: ${b.view}` : ''}`],
+    ['device', [b.device, b.viewport && `viewport ${b.viewport}`, b.screen && `screen ${b.screen}`]
+      .filter(Boolean).join(' · ')],
+    ['build', b.appVersion || '(unknown)'],
+    ...Object.entries(b.meta || {}).map(([k, v]) => [k, v]),
+  ].filter(([, v]) => v);
+  const card = document.createElement('div');
+  card.className = 'mod-report bug-card';
+  card.innerHTML = `
+    <p class="mr-note">${esc(b.note)}</p>
+    <dl class="bug-facts">${facts.map(([k, v]) =>
+    `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <p class="mr-meta bug-ua">${esc(b.ua || '')}</p>`;
+  return card;
+}
+
 // One seller report: who was reported, why, by whom, and a way to close it.
 // The note is the three-line format /api/report writes; parsed for display,
 // shown verbatim if a line is missing.
@@ -7549,6 +7575,7 @@ function modReportCard(r) {
 
 async function renderModeration() {
   let modReports = [];
+  let modBugs = [];
   try {
     const r = await fetch('/api/admin');
     if (!r.ok) { switchTab('match'); return; }
@@ -7556,6 +7583,7 @@ async function renderModeration() {
     modPending = d.pending ?? [];
     modFeedbackItems = d.feedbackItems ?? {};
     modReports = d.reports ?? [];
+    modBugs = d.bugs ?? [];
   } catch { return; }
 
   // Reports render before the early return below: an empty listing queue must
@@ -7564,6 +7592,13 @@ async function renderModeration() {
   if (modReports.length) {
     $('mod-reports-count').textContent = String(modReports.length);
     $('mod-reports-list').replaceChildren(...modReports.map(modReportCard));
+  }
+  // Bugs render on the same terms as reports, and for the same reason: an empty
+  // listing queue must not hide a waiting report.
+  $('mod-bugs').hidden = !modBugs.length;
+  if (modBugs.length) {
+    $('mod-bugs-count').textContent = String(modBugs.length);
+    $('mod-bugs-list').replaceChildren(...modBugs.map(bugCard));
   }
 
   // drop anything that has left the queue since the last selection
@@ -11043,6 +11078,11 @@ function positionSigninHint() {
   const hint = $('signin-hint');
   const btn = $('signin-btn');
   if (!hint || !btn || btn.hidden) return;
+  // On a phone the nudge is the .sh-mobile variant and js/header.js
+  // (placeSigninHint) owns its position. Writing `right` here as well would
+  // pin both edges of a fixed box and stretch the pill across the screen.
+  // Two writers, one at a time: whoever the class says.
+  if (hint.classList.contains('sh-mobile')) return;
   const r = btn.getBoundingClientRect();
   hint.style.visibility = (r.bottom < 4 || r.top > window.innerHeight) ? 'hidden' : '';
   const rightPx = window.innerWidth - (r.left + r.width / 2) - 8;

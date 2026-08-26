@@ -49,9 +49,36 @@ export async function onRequestGet(context) {
     }));
   } catch { /* no reports is the normal case */ }
 
+  // Bug reports from beta testers, written by /api/bug. The diagnostics are the
+  // point: a report without them is a sentence, with them it is reproducible.
+  let bugs = [];
+  try {
+    const { results: bs } = await context.env.DB.prepare(
+      `SELECT id, user_email, user_name, note, page, view, device, viewport,
+              screen, ua, app_version, meta, created_at
+         FROM bug_reports WHERE status = 'open'
+        ORDER BY created_at DESC LIMIT 100`).all();
+    bugs = (bs || []).map((b) => ({
+      id: b.id,
+      who: b.user_name || b.user_email || '(unknown)',
+      email: b.user_email || '',
+      note: b.note || '',
+      page: b.page || '',
+      view: b.view || '',
+      device: b.device || '',
+      viewport: b.viewport || '',
+      screen: b.screen || '',
+      ua: b.ua || '',
+      appVersion: b.app_version || '',
+      meta: (() => { try { return JSON.parse(b.meta || '{}'); } catch { return {}; } })(),
+      at: b.created_at,
+    }));
+  } catch { /* table not applied yet: no bugs rather than a broken backstage */ }
+
   return json({
     feedbackItems: FEEDBACK_ITEMS,
     reports,
+    bugs,
     pending: results.map((a) => {
       let media = [];
       try { media = JSON.parse(a.media || '[]'); } catch { /* none */ }
