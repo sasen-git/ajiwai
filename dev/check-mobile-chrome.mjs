@@ -1,7 +1,9 @@
 // Phone-width checks for the chrome around the app: the demo nudge, the Studio
 // header, and the sign-in card. Needs a local `wrangler pages dev dist`:
 //
-//   node dev/check-mobile-chrome.mjs <screenshot-dir>
+//   node dev/check-mobile-chrome.mjs <screenshot-dir> [base-url]
+//
+// Defaults to http://localhost:8788; pass https://ajiw.ai to check a deploy.
 //
 // Every assertion is about POSITION or LINE COUNT, because that is what was
 // wrong in each case: a nudge sitting on top of the card it points at, a tab
@@ -19,13 +21,14 @@ const fail = [];
 const ok = (c, m) => { console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) fail.push(m); };
 const b = await chromium.launch();
 const D = process.argv[2];
+const BASE = process.argv[3] || 'http://localhost:8788';
 
 // ---------- 1 & 2: the nudge ----------
 console.log('\n-- demo nudge --');
 {
   const ctx = await quietContext(b, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
-  await page.goto('http://localhost:8788/', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(2200);
   const sp = await page.evaluate(() => {
     const h = document.getElementById('signin-hint');
@@ -48,7 +51,7 @@ console.log('\n-- demo nudge --');
   // nudge overlapped is on /app. Two ways in, both checked.
   const ctx = await quietContext(b, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
-  await page.goto('http://localhost:8788/app?signin=1', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/app?signin=1', { waitUntil: 'networkidle' });
   await page.waitForTimeout(2600);      // past the 1100ms nudge timer
   const auto = await page.evaluate(() => {
     const h = document.getElementById('signin-hint');
@@ -68,7 +71,7 @@ console.log('\n-- demo nudge --');
   // and tapping sign in from inside /app dismisses a nudge already on screen
   const ctx = await quietContext(b, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
-  await page.goto('http://localhost:8788/app', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/app', { waitUntil: 'networkidle' });
   await page.waitForTimeout(2200);
   ok(await page.evaluate(() => document.getElementById('signin-hint').classList.contains('show')),
     'nudge is on screen on /app before the tap');
@@ -89,7 +92,7 @@ console.log('\n-- studio on a phone --');
   const ctx = await quietContext(b, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => { try { sessionStorage.setItem('ajw_demo', '1'); } catch {} });
   const page = await ctx.newPage();
-  await page.goto('http://localhost:8788/app', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/app', { waitUntil: 'networkidle' });
   await page.waitForTimeout(1800);
   await page.locator('#studio-btn').click();
   await page.waitForTimeout(2000);
@@ -154,7 +157,7 @@ console.log('\n-- sign-in card --');
     while (held) await new Promise((r) => setTimeout(r, 50));
     await route.continue();
   });
-  await page.goto('http://localhost:8788/app', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/app', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
   await page.locator('#signin-btn').click();
   await page.waitForTimeout(700);
