@@ -55,18 +55,32 @@ export async function onRequestPost(context) {
     meta = JSON.stringify(trimmed).slice(0, 4000);
   } catch { meta = '{}'; }
 
+  // The click trail. Shape-checked and clipped rather than trusted: this is
+  // the one field the client composes freely, so it is the one field a crafted
+  // payload could use as storage. Twelve entries, and each one small.
+  let trailJson = '[]';
+  try {
+    const raw = Array.isArray(body.trail) ? body.trail.slice(-12) : [];
+    trailJson = JSON.stringify(raw.map((x) => ({
+      t: Math.max(0, Math.min(86400, Math.round(Number(x?.t)) || 0)),
+      at: clip(x?.at, 80),
+      p: clip(x?.p, 120),
+    })).filter((x) => x.at)).slice(0, 2400);
+  } catch { trailJson = '[]'; }
+
   const id = crypto.randomUUID();
   const now = Date.now();
   try {
     await env.DB.prepare(
       `INSERT INTO bug_reports (id, user_id, user_email, user_name, note, page, view,
-                                device, viewport, screen, ua, app_version, meta, status, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?)`)
+                                device, viewport, screen, ua, app_version, meta, trail,
+                                status, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?)`)
       .bind(id, user.id, clip(user.email, 200), clip(user.name, 120), note,
         clip(body.page, 300), clip(body.view, 60), clip(body.device, 20),
         clip(body.viewport, 24), clip(body.screen, 24),
         clip(request.headers.get('user-agent'), 400),
-        clip(body.appVersion, 40), meta, now)
+        clip(body.appVersion, 40), meta, trailJson, now)
       .run();
   } catch (err) {
     // A failed write must say so. An "it worked" toast over a dropped report

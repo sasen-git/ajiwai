@@ -1,0 +1,28 @@
+-- v27: a bug report carries the clicks that led to it.
+--
+-- A tester describes the symptom; the path there is what the reader needs and
+-- the one thing the tester will not think to write down. js/header.js keeps a
+-- rolling twelve of them and sends them with the report.
+--
+-- One JSON column rather than a table. These rows are read as part of one
+-- report and never queried across reports: there is no "find every report that
+-- touched #av-customize" question, and if there ever is, it is a scan of a
+-- hundred rows. A child table would buy an index nobody uses and cost a join
+-- on the only read there is.
+--
+-- What lands here is the IDENTITY of a control and never its contents: an id,
+-- a data attribute, or a class, plus the visible label of a button or link.
+-- Inputs contribute their identity alone, so nothing typed can ride along. The
+-- server clips and re-validates every field regardless, since the client is
+-- the one place this can be shaped and therefore the one place it can be lied
+-- about.
+--
+-- ALTER TABLE ADD COLUMN is additive: rows written before this read '[]' and
+-- the deployed writer, which does not know the column, keeps working. Safe to
+-- apply ahead of the deploy that uses it, per db/migrations/README.md.
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v27.sql --local
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v27.sql
+-- Verify:
+--   SELECT COUNT(*) FROM pragma_table_info('bug_reports') WHERE name='trail';
+
+ALTER TABLE bug_reports ADD COLUMN trail TEXT DEFAULT '[]';

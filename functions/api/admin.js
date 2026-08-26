@@ -55,7 +55,7 @@ export async function onRequestGet(context) {
   try {
     const { results: bs } = await context.env.DB.prepare(
       `SELECT id, user_email, user_name, note, page, view, device, viewport,
-              screen, ua, app_version, meta, created_at
+              screen, ua, app_version, meta, trail, created_at
          FROM bug_reports WHERE status = 'open'
         ORDER BY created_at DESC LIMIT 100`).all();
     bugs = (bs || []).map((b) => ({
@@ -71,6 +71,10 @@ export async function onRequestGet(context) {
       ua: b.ua || '',
       appVersion: b.app_version || '',
       meta: (() => { try { return JSON.parse(b.meta || '{}'); } catch { return {}; } })(),
+      trail: (() => {
+        try { const t = JSON.parse(b.trail || '[]'); return Array.isArray(t) ? t : []; }
+        catch { return []; }
+      })(),
       at: b.created_at,
     }));
   } catch { /* table not applied yet: no bugs rather than a broken backstage */ }

@@ -3772,12 +3772,71 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
 }
 @media (prefers-reduced-motion: reduce) { .lc-review-ask { animation: none; } }
 
-/* backstage: a bug report's captured environment, laid out to be scanned */
+/* backstage: one bug report.
+   display:block overrides .mod-report's flex row, which laid the note, the
+   facts and the user agent out as three side-by-side columns and squeezed a
+   one-word note into a strip four characters wide. */
+.bug-card { display: block; }
+
+/* the tester's own words, at the width of the card */
+.bug-card .bug-note {
+  margin: 0 0 0.5rem; font-size: 1rem; line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.bug-card .bug-who {
+  margin: 0; font-size: 0.85rem; display: flex; flex-wrap: wrap;
+  align-items: baseline; gap: 0 0.6rem;
+}
+.bug-card .bug-when { color: var(--muted); font-size: 0.8rem; }
+.bug-card .bug-where {
+  margin: 0.1rem 0 0.5rem; font-size: 0.8rem; color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.bug-card .bug-notrail { margin: 0; font-size: 0.76rem; color: var(--muted); font-style: italic; }
+
+/* the folds: shut by default, so a card is four lines until it is being read */
+.bug-card .bug-fold { margin-top: 0.15rem; font-size: 0.8rem; }
+.bug-card .bug-fold > summary {
+  cursor: pointer; color: var(--muted); list-style: none;
+  padding: 0.15rem 0; user-select: none; width: fit-content;
+}
+.bug-card .bug-fold > summary::-webkit-details-marker { display: none; }
+.bug-card .bug-fold > summary::before {
+  content: '\25b8'; display: inline-block; margin-right: 0.4rem;
+  transition: transform 0.15s;
+}
+.bug-card .bug-fold[open] > summary::before { transform: rotate(90deg); }
+.bug-card .bug-fold > summary:hover { color: var(--ink, #222); }
+.bug-card .bug-n {
+  font-size: 0.72rem; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 0 0.4rem;
+}
+
+/* what they had just pressed, oldest first: read down, walk forward */
+.bug-card .bug-trail {
+  margin: 0.3rem 0 0.5rem; padding: 0 0 0 0.2rem; list-style: none;
+  font-size: 0.76rem;
+}
+.bug-card .bug-trail li {
+  display: flex; gap: 0.5rem; align-items: baseline;
+  padding: 0.1rem 0; border-bottom: 1px solid var(--line);
+}
+.bug-card .bug-trail li:last-child { border-bottom: 0; }
+.bug-card .bug-trail .bt-ago {
+  flex: none; width: 3em; text-align: right; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bug-card .bug-trail code { overflow-wrap: anywhere; }
+.bug-card .bug-trail .bt-page { color: var(--muted); font-style: italic; }
+
 .bug-card .bug-facts {
   display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.7rem;
-  margin: 0.5rem 0 0.35rem; font-size: 0.78rem;
+  margin: 0.3rem 0 0.35rem; font-size: 0.78rem;
 }
 .bug-card .bug-facts dt { color: var(--muted); }
 .bug-card .bug-facts dd { margin: 0; overflow-wrap: anywhere; }
-.bug-card .bug-ua { font-size: 0.7rem; color: var(--muted); overflow-wrap: anywhere; }
-@media (max-width: 560px) { .bug-card .bug-facts { grid-template-columns: 1fr; gap: 0; } }
+.bug-card .bug-ua { font-size: 0.72rem; color: var(--muted); }
+@media (max-width: 560px) {
+  .bug-card .bug-facts { grid-template-columns: 1fr; gap: 0; }
+  .bug-card .bug-facts dt { margin-top: 0.3rem; }
+}

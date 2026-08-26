@@ -129,6 +129,54 @@
     });
   }
 
+  // ---- what they were doing just before ------------------------------------
+  // "It broke" plus "they had just pressed these three things" is a different
+  // report from "it broke". Testers reliably describe the symptom and not the
+  // path to it, so the path is recorded for them.
+  //
+  // What is kept is the IDENTITY of the control, never anything typed into it:
+  // an id, a data attribute, or a class, plus the visible label of a button or
+  // link. Input and textarea contribute their identity and nothing else, so a
+  // half-written message or an email address cannot ride along in a bug report.
+  const TRAIL_MAX = 12;
+  const trail = [];
+
+  const labelFor = (el) => {
+    const tag = el.tagName.toLowerCase();
+    const typed = tag === 'input' || tag === 'textarea' || tag === 'select';
+    let base = '';
+    if (el.id) base = `${tag}#${el.id}`;
+    else {
+      const key = Object.keys(el.dataset || {})[0];
+      if (key) base = `${tag}[data-${key}=${String(el.dataset[key]).slice(0, 24)}]`;
+      else {
+        const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/)[0] : '';
+        base = cls ? `${tag}.${cls}` : tag;
+      }
+    }
+    // the words on the control, which is what a tester will actually name when
+    // asked what they pressed. Never for a field, whose text is what they typed.
+    if (!typed) {
+      const txt = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (txt && !base.includes(txt)) return `${base} "${txt}"`;
+    }
+    return base;
+  };
+
+  document.addEventListener('click', (e) => {
+    try {
+      if (!(e.target instanceof Element)) return;
+      const el = e.target.closest('button, a, [role="button"], input, select, textarea, label, .tab, .stab, figure');
+      if (!el) return;
+      // Filing the report is not part of the bug. Without this every trail ends
+      // with "they opened the reporter and pressed send", on every report.
+      if (el.closest('#beta-pop') || el.id === 'beta-chip') return;
+      trail.push({ t: Date.now(), at: labelFor(el).slice(0, 80),
+        p: (location.pathname + location.search).slice(0, 120) });
+      if (trail.length > TRAIL_MAX) trail.shift();
+    } catch { /* a recorder must never break the click it is recording */ }
+  }, true);   // capture, so a handler that stops propagation is still recorded
+
   // ---- the Beta chip and its bug reporter ---------------------------------
   // Lives here rather than in app.js because the header exists on five pages
   // and app.js runs on two of them. A tester hits a bug on /about as easily as
@@ -286,6 +334,11 @@
             screen: `${screen.width}x${screen.height}`,
             appVersion: appVersion(),
             meta: diagnostics(),
+            // seconds BEFORE the report, so the reader does not have to
+            // subtract clock times to see how long a step took
+            trail: trail.map((x) => ({
+              t: Math.max(0, Math.round((Date.now() - x.t) / 1000)), at: x.at, p: x.p,
+            })),
           }),
         });
       } catch { /* offline: handled below */ }

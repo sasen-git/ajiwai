@@ -7649,29 +7649,50 @@ function modMissing(p) {
   return gaps;
 }
 
-// One bug report as backstage sees it: what they said, then everything the
-// browser said for them. The diagnostics are laid out as a plain grid because
-// the point is scanning several reports for the thing they have in common —
-// same build, same viewport, same view — rather than reading one closely.
+// One bug report as backstage sees it. The tester's own words come first and
+// get the full width of the card, because they are the only part nobody else
+// could have written; everything below is the browser describing itself.
+//
+// Only four things are needed to know whether a report is worth opening: who,
+// when, where, and what they had just pressed. The other fourteen fields
+// matter once you are debugging it and are noise until then, so they fold away
+// into a <details> rather than making every card a screenful.
 function bugCard(b) {
   const when = new Date(b.at).toLocaleString('en-US',
     { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const facts = [
-    ['who', `${b.who}${b.email && b.email !== b.who ? ` · ${b.email}` : ''}`],
-    ['when', when],
-    ['page', `${b.page || '(unknown)'}${b.view ? ` · view: ${b.view}` : ''}`],
-    ['device', [b.device, b.viewport && `viewport ${b.viewport}`, b.screen && `screen ${b.screen}`]
-      .filter(Boolean).join(' · ')],
-    ['build', b.appVersion || '(unknown)'],
-    ...Object.entries(b.meta || {}).map(([k, v]) => [k, v]),
-  ].filter(([, v]) => v);
+  const who = `${b.who}${b.email && b.email !== b.who ? ` · ${b.email}` : ''}`;
+  const where = [b.page || '(unknown page)', b.view, b.device,
+    b.viewport && b.viewport.replace('x', '\u00d7')].filter(Boolean).join(' · ');
+
+  // seconds before the report, newest last: read top to bottom and you are
+  // walking forward through what they did
+  const trail = Array.isArray(b.trail) ? b.trail : [];
+  const ago = (t) => (t >= 60 ? `${Math.round(t / 60)}m` : `${t}s`);
+  const trailRows = trail.map((x) => `<li><span class="bt-ago">${esc(ago(x.t))}</span>
+    <code>${esc(x.at)}</code>${x.p && x.p !== b.page ? ` <i class="bt-page">on ${esc(x.p)}</i>` : ''}</li>`).join('');
+
+  const env = [
+    ['build', b.appVersion],
+    ['screen', b.screen && b.screen.replace('x', '\u00d7')],
+    ...Object.entries(b.meta || {}),
+  ].filter(([, v]) => v || v === 0);
+
   const card = document.createElement('div');
   card.className = 'mod-report bug-card';
   card.innerHTML = `
-    <p class="mr-note">${esc(b.note)}</p>
-    <dl class="bug-facts">${facts.map(([k, v]) =>
-    `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-    <p class="mr-meta bug-ua">${esc(b.ua || '')}</p>`;
+    <p class="bug-note">${esc(b.note)}</p>
+    <p class="bug-who"><b>${esc(who)}</b><span class="bug-when">${esc(when)}</span></p>
+    <p class="bug-where">${esc(where)}</p>
+    ${trail.length ? `<details class="bug-fold">
+      <summary>before this <span class="bug-n">${trail.length}</span></summary>
+      <ol class="bug-trail">${trailRows}</ol>
+    </details>` : '<p class="bug-notrail">no clicks recorded before this one</p>'}
+    <details class="bug-fold">
+      <summary>environment <span class="bug-n">${env.length + 1}</span></summary>
+      <dl class="bug-facts">${env.map(([k, v]) =>
+    `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}
+        <dt>agent</dt><dd class="bug-ua">${esc(b.ua || '')}</dd></dl>
+    </details>`;
   return card;
 }
 
