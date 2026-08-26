@@ -4441,7 +4441,8 @@ function collapseTagRow(row) {
   collapse();
 }
 
-async function openArtistView(artistId, { asVisitor = false, arrive = true } = {}) {
+async function openArtistView(artistId, { asVisitor = false, arrive = true,
+  dressed: forceDressed = false } = {}) {
   // Vincent's room is the demo: same renderer, different sources. Works come
   // from the static dataset, the dressing from demoStudio(), and pieces open
   // through openDemoWork so no buy button ever appears on a museum classic.
@@ -4517,7 +4518,12 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
   // own page opens plain, and "view as visitor" is what puts the room back.
   // That is also the honest split, since view-as-visitor is exactly the
   // question "what does someone else see".
-  const dressed = !own || asVisitor;
+  // forceDressed is the room editor: it previews onto the live room BEHIND it,
+  // so the one place that needs your own page dressed is the one place you are
+  // there to change how it looks. It is a separate flag from asVisitor because
+  // the artist should keep their own controls while dressing; borrowing the
+  // visitor view would take the customize button away mid-task.
+  const dressed = !own || asVisitor || forceDressed;
   const wall = dressed && ROOM_WALLS.some(([k]) => k === studio.wall) ? studio.wall : 'gesso';
   const hang = ROOM_HANGS.some(([k]) => k === studio.hang) ? studio.hang : 'gallery';
   // Up to three pieces hang large, in the artist's order, each optionally in
@@ -5214,6 +5220,19 @@ async function openRoomEditor(opts = {}) {
   // demo mode by design, so those are different people by construction.
   const isDemo = opts?.demo === true || !!account?.demo;
   const realAdmin = !!account?.isAdmin;
+  // Dress the room before the editor opens over it. Your own storefront renders
+  // plain (see `dressed` in openArtistView), which is right for walking past
+  // your own page and wrong for this: the crop editor's live preview reads
+  // .av-banner, and without it a drag moves the small preview while the room
+  // behind it sits still. That failure is silent, through a null check that
+  // reads as defensive, which is why it is closed here rather than there.
+  const dress = account?.studio ?? {};
+  if (!isDemo && account && !$('artist-view').hidden
+    && new URL(location.href).searchParams.get('artist') === account.id
+    && (dress.banner || (dress.wall && dress.wall !== 'gesso'))
+    && !document.querySelector('.av-banner')) {
+    await openArtistView(account.id, { dressed: true, arrive: false });
+  }
   let baseStudio;
   if (isDemo) baseStudio = await demoStudio();
   else if (!requireReal()) return;

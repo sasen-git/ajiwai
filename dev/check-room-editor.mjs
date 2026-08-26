@@ -1,0 +1,92 @@
+// The room editor previews onto the LIVE room behind it, and that preview is
+// reached through a null check that swallows its own absence:
+//
+//   const live = liveBanner();     // querySelector('.av-banner')
+//   if (live) { applyCrop(live, c); tintChrome(...); }
+//
+// So when the owner's storefront stopped rendering a banner, the preview went
+// quietly inert in exactly the case it exists for, and nothing threw. This
+// asserts the whole chain end to end instead: open the editor from your own
+// storefront, change the framing, and watch the room behind it move.
+//
+//   MYID=<local user id> node dev/check-room-editor.mjs <cookie-jar> <shots-dir>
+//
+// Needs that user to have a dressed room; see dev/check-nudges.mjs for the
+// one-line POST that sets one up. Zoom before panning: the pan handler returns
+// early at z <= 1, correctly, since a banner at full frame has nothing to pan.
+//
+// Lives in dev/ and is not in scripts/stage.mjs, so it never deploys.
+import { chromium } from 'playwright';
+import { quietContext } from '/Users/sasenefrem/Ajiwai/dev/quiet-page.mjs';
+import fs from 'fs';
+const cookies = [];
+for (const line of fs.readFileSync(process.argv[2], 'utf8').split('\n')) {
+  if (!line || (line.startsWith('#') && !line.startsWith('#HttpOnly_'))) continue;
+  const p = line.replace(/^#HttpOnly_/, '').split('\t');
+  if (p.length >= 7) cookies.push({ name: p[5], value: p[6], domain: 'localhost', path: '/' });
+}
+const fail = [];
+const ok = (c, m) => { console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) fail.push(m); };
+const b = await chromium.launch();
+const ctx = await quietContext(b, { viewport: { width: 1400, height: 950 } });
+await ctx.addCookies(cookies);
+const page = await ctx.newPage();
+page.on('pageerror', (e) => console.log('  [pageerror]', String(e).slice(0, 160)));
+const media = [];
+page.on('request', (r) => { if (r.url().includes('/api/media/')) media.push(1); });
+await page.goto(`http://localhost:8788/app?tab=artist&artist=${process.env.MYID}`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(2500);
+
+ok(!(await page.evaluate(() => !!document.querySelector('.av-banner'))), 'own page still opens plain');
+ok(media.length === 0, `and still fetches no banner (${media.length})`);
+
+// now open the editor from the storefront
+await page.locator('#av-customize').click();
+await page.waitForTimeout(2800);
+const st = await page.evaluate(() => {
+  const live = document.querySelector('.av-banner');
+  return { editorOpen: !document.getElementById('room-pop')?.hidden,
+    liveBanner: !!live,
+    wall: document.getElementById('artist-view')?.dataset.wall,
+    ownerControls: !!document.getElementById('av-customize'),
+    visitorMode: !!document.getElementById('av-exit-visitor'),
+    transform: live ? getComputedStyle(live).transform : null };
+});
+console.log('    ' + JSON.stringify(st));
+ok(st.editorOpen, 'the editor opens');
+ok(st.liveBanner, 'the live room behind it now has its banner (the dead preview)');
+ok(st.wall !== 'gesso', `and its wall (${st.wall})`);
+ok(st.ownerControls && !st.visitorMode, 'the artist keeps their own controls, not the visitor view');
+
+// the actual thing: changing the framing must move the room behind.
+// Zoom first: the pan handler returns early at z <= 1, correctly, because a
+// banner at full frame has nothing to pan.
+const before = st.transform;
+await page.locator('#rw-crop-zoom').evaluate((el) => {
+  el.value = '190';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+});
+await page.waitForTimeout(400);
+const zoomed = await page.evaluate(() => {
+  const live = document.querySelector('.av-banner');
+  return live ? getComputedStyle(live).transform : null;
+});
+ok(zoomed && zoomed !== before, `zooming moves the live room (${before} -> ${zoomed})`);
+const box = await page.locator('#rw-crop').boundingBox();
+if (box) {
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2 - 40, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+}
+const after = await page.evaluate(() => {
+  const live = document.querySelector('.av-banner');
+  return live ? getComputedStyle(live).transform : null;
+});
+console.log('    before:', before, '\n    after: ', after);
+ok(zoomed && after && zoomed !== after, `and dragging pans it (${zoomed} -> ${after})`);
+await page.screenshot({ path: process.argv[3] + '/editor-live.png' });
+await b.close();
+console.log(fail.length ? `\n${fail.length} FAILED` : '\nall passed');
+process.exit(fail.length ? 1 : 0);
