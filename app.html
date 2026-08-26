@@ -12,15 +12,25 @@
   <link rel="stylesheet" href="css/header.css?v=2">
   <style>
     /* Shared quiet sub-tab bar (Artist Studio, Tastemaker) */
+    /* padding-top is headroom for the raised count on a tab like "Sales 2".
+       Without it the digit is clipped by the row above rather than sitting
+       over the label. */
     .studio-tabs, .sub-tabs { display: flex; gap: 1.6rem; border-bottom: 1px solid var(--line);
-      margin: 1.6rem 0 1.2rem; }
+      margin: 1.2rem 0 1.2rem; padding-top: 0.4rem; }
     .sub-tabs { justify-content: center; gap: 2.4rem; } /* Tastemaker tabs centered */
+    /* nowrap is load-bearing: the count is part of the button's text, and on a
+       phone "Sales 2" broke across two lines, which made that one tab taller
+       than its neighbours and pushed its label out of the row. */
     .stab { background: none; border: 0; padding: .55rem 0; margin-bottom: -1px;
       font: inherit; font-size: .95rem; color: var(--muted); cursor: pointer;
+      white-space: nowrap;
       border-bottom: 2px solid transparent; transition: color .15s; }
     .stab:hover { color: var(--ink, #222); }
     .stab.active { color: var(--logo-blue, #0000f6); border-bottom-color: var(--logo-blue, #0000f6); }
-    .stab .stab-count { color: var(--logo-blue, #0000f6); font-size: .8em; margin-left: .3rem; }
+    /* a raised count rather than a second word: it reads as a badge on the tab
+       and costs almost no width, which is what keeps the row on one line */
+    .stab .stab-count { color: var(--logo-blue, #0000f6); font-size: .62em;
+      vertical-align: super; margin-left: .12rem; line-height: 1; }
     .studio-subhead { display: flex; justify-content: space-between; align-items: center;
       gap: 1rem; margin-bottom: 1rem; }
 
@@ -221,6 +231,11 @@
     #frame-alt-width input { width: 180px; }
     #frame-width-val { min-width: 1.6rem; text-align: left; }
   </style>
+  <!-- warm the connection before anyone taps sign in: DNS, TLS and the TCP
+       handshake to Google are most of the wait on a phone, and they can all
+       happen while the page is still being read -->
+  <link rel="preconnect" href="https://accounts.google.com" crossorigin>
+  <link rel="dns-prefetch" href="https://accounts.google.com">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>

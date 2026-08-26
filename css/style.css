@@ -160,6 +160,19 @@ main {
 #gsi-button > * { animation: gsi-in .22s ease both; }
 @keyframes gsi-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #gsi-button > * { animation: none; } }
+/* While Google's script is still in flight the reserved space is empty, and an
+   empty 44px gap under "Returning Users" reads as a hole that then pops. A
+   resting pill in its place says "a button belongs here" and vanishes on its
+   own the instant Google injects a child, since :empty stops matching. */
+#gsi-button:empty::before {
+  content: ''; display: block; width: 218px; height: 40px; border-radius: 999px;
+  border: 1px solid var(--line); opacity: 0.55;
+  animation: gsi-wait 1.6s ease-in-out infinite;
+}
+@keyframes gsi-wait { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.62; } }
+@media (prefers-reduced-motion: reduce) {
+  #gsi-button:empty::before { animation: none; opacity: 0.45; }
+}
 .auth-note { font-size: 0.8rem; color: var(--muted); font-style: italic; margin: 0; }
 
 #auth-close {
@@ -342,6 +355,17 @@ main {
   padding: 0.12rem 0.55rem;
   color: var(--muted);
 }
+/* The count lives inside the tag row as its last flex item, so it sits at the
+   end of the visible chips instead of costing a line of its own.
+   collapseTagRow in js/app.js hides the chips that wrapped; there is no clip
+   here to keep in step with the chip height. */
+.pf-tags-more {
+  background: none; border: 0; padding: 0.12rem 0.2rem; margin: 0;
+  font: inherit; font-size: 0.72rem; color: var(--logo-blue, #0000f6);
+  cursor: pointer; white-space: nowrap; align-self: center;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+
 #pf-bio { max-width: 56ch; margin: 0 0 0.7rem; font-size: 0.92rem; }
 #pf-edits { display: flex; flex-wrap: wrap; gap: 1rem; }
 #pf-privacy { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.7rem; }

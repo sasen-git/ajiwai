@@ -2077,6 +2077,11 @@ let authCloseTimer = null;
 // basics" did. Every caller goes through here so none can half-reveal it.
 function showAuthPop() {
   clearTimeout(authCloseTimer);          // reopening mid-fade must not re-hide
+  // The demo nudge points AT the sign-in button, so once the card it opens is
+  // on screen the nudge has done its job and is only in the way: on a phone it
+  // sat on top of the card. It does not come back when the card closes; a
+  // second showing would be nagging, and the timer below only ever fires once.
+  $('signin-hint')?.classList.remove('show');
   $('auth-pop').hidden = false;
   // next frame, so the browser has a painted "closed" state to animate from
   requestAnimationFrame(() => $('auth-pop').classList.add('open'));
@@ -2184,16 +2189,39 @@ function applyInviteGate() {
 // Whatever the user has typed, even if they never pressed "apply".
 const currentInvite = () => inviteCode || ($('invite-input')?.value || '').trim();
 
+// Google's identity script is `async defer`, so whether its button can be drawn
+// the instant the card opens is a race with the network. initialize() is the
+// half that does not need the card, so it is done as soon as the script lands
+// and the open path is left with renderButton alone, which is synchronous.
+// That is the difference between a card that opens complete and one that opens
+// with a gap and fills it a moment later.
+let gsiReady = false;
+function initGoogle() {
+  if (gsiReady) return true;
+  const g = window.google?.accounts?.id;
+  if (!g) return false;
+  g.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential });
+  gsiReady = true;
+  return true;
+}
+
+// Poll for the script from page load rather than from the tap. Backs off, and
+// gives up after ~20s: past that the script is not coming, and the email path
+// below is a complete way in on its own.
+function warmGoogle(waited = 0) {
+  if (initGoogle() || waited > 20000) return;
+  const step = waited < 2000 ? 60 : 400;
+  setTimeout(() => warmGoogle(waited + step), step);
+}
+
 function mountGoogleButton() {
   if ($('auth-pop').hidden) return; // stop retrying once the modal closes
   applyInviteGate();
   if (mountGoogleButton._mounted) return;
-  const g = window.google?.accounts?.id;
-  if (!g) { setTimeout(mountGoogleButton, 60); return; } // gsi script still loading
-  g.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential });
+  if (!initGoogle()) { setTimeout(mountGoogleButton, 60); return; } // still loading
   // The CSS fades in whatever this injects, so a late script still arrives
   // gently and the button is never dependent on JS to become visible.
-  g.renderButton($('gsi-button'),
+  window.google.accounts.id.renderButton($('gsi-button'),
     { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with' });
   mountGoogleButton._mounted = true;
 }
@@ -2477,6 +2505,7 @@ function initAuthUi() {
   // that somehow loads without header.js, where it is still the gating.
   if (!window.ajwHdr) renderAccount();
   $('account-name').addEventListener('click', () => switchTab('profile'));
+  warmGoogle();   // so the sign-in card opens complete rather than filling in
   initAccount();
 }
 
@@ -4337,6 +4366,76 @@ function bandLuminance(img, crop) {
   }
 }
 
+// A practising artist can carry a dozen tags, and on a phone a tag row became a
+// column: eight chips, eight lines, and the work itself pushed below the fold.
+// Collapsed to a single row, with the count sharing that row so the whole thing
+// costs one line rather than two.
+//
+// Takes the row rather than looking it up, because the same chips are rendered
+// twice under different names: the Studio's storefront header uses .ac-tags and
+// the public storefront uses #pf-tags. One behaviour, both callers. The toggle
+// is created here, so neither template carries markup for it.
+//
+// Chips are HIDDEN rather than the row being clipped. A max-height clip has to
+// guess where a row ends, and these pills are rem-sized, so the guess is wrong
+// at some font sizes; hiding the chips that wrapped asks the layout where the
+// row ended instead of telling it.
+function collapseTagRow(row) {
+  if (!row || row.dataset.clipWired) return;
+  row.dataset.clipWired = '1';
+  const chips = [...row.children];
+  if (chips.length < 2) return;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pf-tags-more';
+  btn.hidden = true;
+  row.appendChild(btn);          // inside the row, so the count shares the line
+
+  const showAll = () => chips.forEach((c) => c.style.removeProperty('display'));
+
+  const collapse = () => {
+    showAll();
+    if (window.innerWidth > 820) { btn.hidden = true; return; }   // desktop wraps freely
+    const top = chips[0].offsetTop;
+    let keep = chips.filter((c) => c.offsetTop === top).length;
+    if (keep === chips.length) { btn.hidden = true; return; }     // already one row
+    btn.hidden = false;
+    // The count is itself a flex item, so adding it can push the last chip onto
+    // a second row. Give back chips until everything, count included, fits on
+    // one line. At least one chip always survives: a bare "+8 more" would say
+    // nothing about what the tags are.
+    // "on the first row" is a BAND, not an exact offsetTop: the count is
+    // centred against chips that are taller than it, so an equality test says
+    // it wrapped when it is sitting right there.
+    const onFirstRow = () => btn.offsetTop < chips[0].offsetTop + chips[0].offsetHeight;
+    for (;;) {
+      chips.forEach((c, i) => { c.style.display = i < keep ? '' : 'none'; });
+      btn.textContent = `+${chips.length - keep} more`;
+      if (keep <= 1 || onFirstRow()) break;
+      keep -= 1;
+    }
+    btn.setAttribute('aria-expanded', 'false');
+  };
+
+  const expand = () => {
+    showAll();
+    btn.hidden = false;
+    btn.textContent = 'fewer';
+    btn.setAttribute('aria-expanded', 'true');
+  };
+
+  btn.addEventListener('click', () => {
+    if (btn.getAttribute('aria-expanded') === 'true') collapse();
+    else expand();
+  });
+  // a rotation changes how many chips fit, so the row has to be recomputed
+  window.addEventListener('resize', () => {
+    if (btn.getAttribute('aria-expanded') !== 'true') collapse();
+  });
+  collapse();
+}
+
 async function openArtistView(artistId, { asVisitor = false, arrive = true } = {}) {
   // Vincent's room is the demo: same renderer, different sources. Works come
   // from the static dataset, the dressing from demoStudio(), and pieces open
@@ -4599,6 +4698,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true } = {
     </div>` : ''}
     ${isDemo || own ? '' : '<p class="av-report"><button type="button" id="av-report">report this seller</button></p>'}
     ${own && asVisitor ? '<button type="button" id="av-exit-visitor">← exit visitor view</button>' : ''}`;
+  collapseTagRow(av.querySelector('#pf-tags'));
   $('av-customize')?.addEventListener('click', () => openRoomEditor());
   $('av-manage')?.addEventListener('click', () => switchTab('studio'));
   $('av-asvisitor')?.addEventListener('click', () =>
@@ -5721,6 +5821,7 @@ async function renderStudio() {
     $('sf-actions').prepend(rb);
   }
   wireAvatarClick($('storefront').querySelector('img, .sf-blank'));
+  collapseTagRow($('storefront').querySelector('.ac-tags'));
   loadFollowCounts();
   studioTab(studioLandTab || 'listings'); studioLandTab = null;
   if (account.demo) {
@@ -11058,6 +11159,8 @@ function init() {
   setTimeout(() => {
     const h = $('signin-hint');
     if (!h || account || $('signin-btn').hidden) return;
+    // they got there first: the card is already open, or was opened and closed
+    if (!$('auth-pop').hidden) return;
     positionSigninHint();
     h.classList.add('show');
     window.addEventListener('resize', positionSigninHint);

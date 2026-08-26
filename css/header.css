@@ -396,7 +396,29 @@ body.room-full #beta-chip { color: var(--room-ink); }
   pointer-events: none;              /* the button underneath stays tappable */
 }
 #signin-hint.sh-mobile .sh-arrow { display: none; }
-#signin-hint.sh-mobile .sparkle { display: none; }
+
+/* The sparkles survive the arrow. They are absolutely positioned against
+   .sh-textwrap, so they stay out of the flex flow that lays out the caret and
+   the pill, and they are re-placed here because the per-page coordinates are
+   written for a wide desktop label. Softer than the desktop set: a phone holds
+   the pill close to the reader's eye and the desktop peak of .9 reads as
+   blinking rather than glinting at that distance. */
+#signin-hint.sh-mobile .sparkle {
+  display: block; color: var(--logo-blue, #0000f6);
+  animation: sh-twinkle-soft 2.6s ease-in-out infinite;
+}
+#signin-hint.sh-mobile .s1 { top: -7px; left: 9px; right: auto; bottom: auto; font-size: 0.52rem; animation-delay: 0.2s; }
+#signin-hint.sh-mobile .s2 { top: -5px; right: 8px; left: auto; bottom: auto; font-size: 0.62rem; animation-delay: 1.1s; }
+#signin-hint.sh-mobile .s3 { bottom: -7px; left: 46%; top: auto; right: auto; font-size: 0.46rem; animation-delay: 1.8s; }
+@keyframes sh-twinkle-soft {
+  0%, 100% { opacity: 0; transform: scale(0.5); }
+  50% { opacity: 0.5; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #signin-hint.sh-mobile .sparkle { animation: none; opacity: 0.32; }
+}
+/* the caret and the sparkles sit outside the pill, so the wrap must not clip */
+#signin-hint.sh-mobile .sh-textwrap { overflow: visible; }
 #signin-hint.sh-mobile .sh-textwrap { margin-bottom: 0; display: flex; align-items: center; }
 #signin-hint.sh-mobile.sh-at-below { flex-direction: column; }
 #signin-hint.sh-mobile.sh-at-below .sh-textwrap { flex-direction: column; }
@@ -446,6 +468,7 @@ body.room-full #signin-hint.sh-mobile.sh-at-left .sh-textwrap::before {
 body.room-full #signin-hint.sh-mobile.sh-at-right .sh-textwrap::before {
   border-right-color: rgba(255, 255, 255, 0.55);
 }
+body.room-full #signin-hint.sh-mobile .sparkle { color: var(--room-ink); }
 
 /* about.html's logo is a bare anchor; js/header.js wraps it with the Beta chip
    so the pair is one flex item and the chip can be a true inline superscript.
