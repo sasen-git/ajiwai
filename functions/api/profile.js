@@ -161,11 +161,11 @@ export async function onRequestPost(context) {
     // trusted from the form: a client that skipped the page must not be able to
     // record an agreement nobody made. consent_promo is genuinely optional, so
     // it is taken as sent, defaulting to no.
-    if (!(body.rules && body.original && body.training)) {
+    if (!(body.rules && body.original && body.matching)) {
       return json({ error: 'all three are needed to continue' }, 400);
     }
     await db.prepare(
-      `UPDATE users SET terms_at = ?, terms_version = ?, consent_train = 1, consent_promo = ?
+      `UPDATE users SET terms_at = ?, terms_version = ?, consent_match = 1, consent_promo = ?
         WHERE id = ?`)
       .bind(Date.now(), String(body.version || '').slice(0, 20), body.promo ? 1 : 0, user.id)
       .run();

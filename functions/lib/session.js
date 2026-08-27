@@ -87,7 +87,7 @@ export function publicUser(u, env) {
     pubSections: parse(u.pub_sections, {}),
     termsAt: u.terms_at || null,
     termsVersion: u.terms_version || '',
-    consentTrain: !!u.consent_train,
+    consentMatch: !!u.consent_match,
     consentPromo: !!u.consent_promo,
     studio: parse(u.studio, {}),
     // both default on, including on a database still on v14 where the columns

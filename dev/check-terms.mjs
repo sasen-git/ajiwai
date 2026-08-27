@@ -4,7 +4,7 @@
 //
 // Reset the fixture between runs (the whole point is that it is asked ONCE):
 //   wrangler d1 execute ajiwai --local --command \
-//     "UPDATE users SET terms_at=NULL, consent_train=0, consent_promo=0"
+//     "UPDATE users SET terms_at=NULL, consent_match=0, consent_promo=0"
 //
 // Lives in dev/ and is not in scripts/stage.mjs, so it never deploys.
 import { chromium } from 'playwright';
@@ -35,7 +35,7 @@ const already = await page.evaluate(async () =>
 if (already) {
   console.error('  this account has already agreed. Reset the fixture first:\n'
     + '    wrangler d1 execute ajiwai --local --command '
-    + '"UPDATE users SET terms_at=NULL, consent_train=0, consent_promo=0"');
+    + '"UPDATE users SET terms_at=NULL, consent_match=0, consent_promo=0"');
   await b.close();
   process.exit(2);
 }
@@ -48,7 +48,7 @@ const seen = await page.evaluate(() => ({
 }));
 console.log('  ' + JSON.stringify(seen));
 ok(seen.open && /before you start/i.test(seen.title || ''), 'an account that never agreed is asked on arrival');
-ok(seen.boxes.join(',') === 'tm-rules,tm-original,tm-train,tm-promo', `four statements (${seen.boxes.length})`);
+ok(seen.boxes.join(',') === 'tm-rules,tm-original,tm-match,tm-promo', `four statements (${seen.boxes.length})`);
 ok(seen.nextDisabled, 'and cannot continue until they are ticked');
 const gate = await page.evaluate(() => ({
   x: document.getElementById('auth-close')?.hidden,
@@ -62,7 +62,7 @@ await page.locator('#tm-promo').check();
 await page.waitForTimeout(200);
 ok(await page.evaluate(() => document.getElementById('wz-next').disabled),
   'the optional one does not unlock it');
-for (const id of ['tm-rules', 'tm-original', 'tm-train']) {
+for (const id of ['tm-rules', 'tm-original', 'tm-match']) {
   await page.locator(`#${id}`).check();
   await page.waitForTimeout(150);
 }
@@ -74,10 +74,10 @@ await page.locator('#wz-next').click();
 await page.waitForTimeout(1800);
 const saved = await page.evaluate(async () => {
   const u = (await fetch('/api/me').then((r) => r.json())).user;
-  return { at: !!u.termsAt, version: u.termsVersion, train: u.consentTrain, promo: u.consentPromo };
+  return { at: !!u.termsAt, version: u.termsVersion, match: u.consentMatch, promo: u.consentPromo };
 });
 console.log('  ' + JSON.stringify(saved));
-ok(saved.at && saved.train, 'agreeing is recorded');
+ok(saved.at && saved.match, 'agreeing is recorded');
 ok(!!saved.version, `with the wording's version (${saved.version})`);
 ok(saved.promo === true, 'and the optional answer is kept as given');
 
@@ -97,7 +97,7 @@ ok(!inSettings.some((t) => /rule|terms|before you start/.test(t)), 'it never app
 // the server refuses a forged partial agreement
 const forged = await page.evaluate(async () => {
   const r = await fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ section: 'terms', version: 'x', rules: true, original: false, training: true }) });
+    body: JSON.stringify({ section: 'terms', version: 'x', rules: true, original: false, matching: true }) });
   return r.status;
 });
 ok(forged === 400, `a client that skips one is refused server-side (${forged})`);

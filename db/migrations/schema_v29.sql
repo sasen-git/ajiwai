@@ -13,9 +13,14 @@
 --                   and "they accepted the terms" is worth nothing without
 --                   saying which terms. Bump TERMS_VERSION in js/app.js when
 --                   the wording changes materially and everyone is asked again.
---   consent_train   their work may be used to train the matching model. A
---                   condition of listing, and stored as its own answer so it
---                   can be shown back to them and, if it ever becomes optional,
+--   consent_match   their work may be ANALYSED to match it to rooms. Named for
+--                   what it permits rather than "training", because those are
+--                   different promises: this one covers reading an image for
+--                   colour, scale and mood so the matcher can place it, and
+--                   explicitly not generating art from it. A column called
+--                   consent_train would have been read, correctly, as the
+--                   broader thing. A condition of listing, and stored as its
+--                   own answer so that if it ever becomes optional it can be
 --                   honoured per artist without a migration.
 --   consent_promo   OPTIONAL. Their work may be shared with credit on Ajiwai's
 --                   own channels. Defaults to 0, so silence is a no: an opt-in
@@ -26,9 +31,9 @@
 --   node scripts/apply-schema-remote.mjs db/migrations/schema_v29.sql
 -- Verify:
 --   SELECT COUNT(*) FROM pragma_table_info('users')
---    WHERE name IN ('terms_at','terms_version','consent_train','consent_promo');  -- 4
+--    WHERE name IN ('terms_at','terms_version','consent_match','consent_promo');  -- 4
 
 ALTER TABLE users ADD COLUMN terms_at      INTEGER;
 ALTER TABLE users ADD COLUMN terms_version TEXT DEFAULT '';
-ALTER TABLE users ADD COLUMN consent_train INTEGER DEFAULT 0;
+ALTER TABLE users ADD COLUMN consent_match INTEGER DEFAULT 0;
 ALTER TABLE users ADD COLUMN consent_promo INTEGER DEFAULT 0;
