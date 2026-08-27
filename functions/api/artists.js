@@ -33,6 +33,12 @@ export async function onRequestGet(context) {
     let pub = {};
     try { pub = JSON.parse(u.pub_sections || '{}'); } catch { /* none */ }
     const detail = { artist: artistCard(u, u.fc), sections: {} };
+    // Applied HERE rather than in the template, so a hidden link never leaves
+    // the database. Default is SHOWN: someone who typed their instagram in
+    // meant it to be found, and a default of hidden is how the old version
+    // managed to collect them and display them nowhere.
+    if (pub.links === false) detail.artist.links = '';
+    if (pub.languages === false) detail.artist.languages = '';
     // Counts are public even where the lists are private — the storefront head
     // shows both numbers to everyone, signed in or not.
     detail.artist.followers = Number(u.fc || 0);

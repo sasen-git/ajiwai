@@ -2568,6 +2568,21 @@ const VIS_SELECT = (id, val) => `
     <option value="private"${val === 'private' || !val ? ' selected' : ''}>keep completely private</option>
   </select>`;
 
+// The storefront's version of the same links: real anchors, labelled by host.
+// They were collected at signup, stored, and sent to the client on the artist
+// card, and then never rendered by anything, which is why nobody could tell
+// where they went. They went nowhere.
+//
+// rel carries noopener (the new tab must not get a handle on ours), noreferrer
+// and nofollow (an artist's storefront is not a place to sell SEO from).
+function storefrontLinks(raw) {
+  const rows = splitList(raw).map(normaliseLink).filter((r) => r.url).slice(0, LINK_MAX);
+  if (!rows.length) return '';
+  return `<p class="av-links">${rows.map((r) =>
+    `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(r.host)}</a>`)
+    .join('')}</p>`;
+}
+
 // Links, one per box, with a new empty box appearing as you fill the last one.
 //
 // They used to be one comma-separated field, which had two problems. Nobody
@@ -4679,7 +4694,7 @@ function collapseTagRow(row) {
 }
 
 async function openArtistView(artistId, { asVisitor = false, arrive = true,
-  dressed: forceDressed = false } = {}) {
+  dressed: forceDressed = false, studioOverride = null } = {}) {
   // Vincent's room is the demo: same renderer, different sources. Works come
   // from the static dataset, the dressing from demoStudio(), and pieces open
   // through openDemoWork so no buy button ever appears on a museum classic.
@@ -4761,6 +4776,9 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
   // the artist should keep their own controls while dressing; borrowing the
   // visitor view would take the customize button away mid-task.
   const dressed = !own || asVisitor || forceDressed;
+  // The room editor previews unsaved settings through this: what is on screen
+  // has to be what is in the editor, not what was last written to the database.
+  if (studioOverride) studio = { ...studio, ...studioOverride };
   const wall = dressed && ROOM_WALLS.some(([k]) => k === studio.wall) ? studio.wall : 'gesso';
   const hang = ROOM_HANGS.some(([k]) => k === studio.hang) ? studio.hang : 'gallery';
   // Up to three pieces hang large, in the artist's order, each optionally in
@@ -4898,6 +4916,8 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
     p.commissions ? 'commissions open' : '',
     (p.types ?? []).slice(0, 3).join(', '),
   ].filter(Boolean).map(esc).join(' · ')}</p>
+        ${card.languages ? `<p class="av-langs">speaks ${esc(splitList(card.languages).join(' · '))}</p>` : ''}
+        ${storefrontLinks(card.links)}
         ${studio.listening || playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
     ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening || 'in the studio')}</a>`
     : esc(studio.listening || 'in the studio')}${playerSrc
@@ -5445,7 +5465,34 @@ async function demoStudio() {
   return { ...demoCanon, ...(session ?? {}) };
 }
 
+// The way back from a preview. Fixed, above the room, and it is the only thing
+// on screen that belongs to the editor while previewing, so it says so.
+function showRoomPreviewBar() {
+  let bar = document.getElementById('rw-preview-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'rw-preview-bar';
+    bar.innerHTML = `<span>previewing your room</span>
+      <button type="button" class="btn small solid" id="rw-preview-back">\u2190 back to customize</button>`;
+    document.body.appendChild(bar);
+    bar.querySelector('#rw-preview-back').addEventListener('click', hideRoomPreviewBar);
+  }
+  bar.hidden = false;
+}
+
+function hideRoomPreviewBar() {
+  const bar = document.getElementById('rw-preview-bar');
+  if (bar) bar.hidden = true;
+  // the editor was only hidden, never torn down, so every unsaved choice is
+  // still sitting in it
+  if (document.getElementById('room-pop')) {
+    $('room-pop').hidden = false;
+    document.body.classList.add('modal-open');
+  }
+}
+
 function closeRoomEditor() {
+  hideRoomPreviewBar();
   $('room-pop').hidden = true;
   document.body.classList.remove('modal-open');
 }
@@ -5546,9 +5593,13 @@ async function openRoomEditor(opts = {}) {
       <input id="rw-note" maxlength="200" value="${esc(sel.note)}"
         placeholder="wall text under it, a line in your own voice"></div>
     ${(!isDemo || realAdmin) ? `<div class="rw-field"><span>A studio photograph <i class="opt">a wide image across the top (optional)</i></span>
-      <div class="rw-banner">
+      <div class="rw-banner${sel.banner ? ' has-img' : ''}" id="rw-banner-box">
         ${sel.banner ? `<img id="rw-banner-img" src="/api/media/${esc(sel.banner)}" alt="">` : ''}
-        <label class="ghost-btn" for="rw-banner-file" id="rw-banner-add">${sel.banner ? 'replace it' : 'add one'}</label>
+        <label class="rw-drop" for="rw-banner-file" id="rw-banner-add">
+          <span class="rw-drop-ico" aria-hidden="true">\u2b06</span>
+          <span class="rw-drop-main">${sel.banner ? 'replace this photograph' : 'upload a photograph'}</span>
+          <span class="rw-drop-sub">or drop one here \u00b7 JPG, PNG or WebP</span>
+        </label>
         <button type="button" class="ghost-btn" id="rw-banner-clear"${sel.banner ? '' : ' hidden'}>remove</button>
         <input type="file" id="rw-banner-file" accept="image/jpeg,image/png,image/webp" hidden>
         <em class="rw-banner-note" id="rw-banner-note"></em>
@@ -5781,6 +5832,28 @@ async function openRoomEditor(opts = {}) {
   }));
   paintFeatured();
   // the studio photograph rides the same pipeline as artwork photos
+  // Dropping a photo on the target does what choosing one does. The label is
+  // already the file input's trigger, so this only has to route the dropped
+  // file into the same handler rather than duplicate the upload.
+  {
+    const box = $('rw-banner-box');
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+    box?.addEventListener('dragover', (e) => { stop(e); box.classList.add('rw-dragging'); });
+    box?.addEventListener('dragleave', (e) => { stop(e); box.classList.remove('rw-dragging'); });
+    box?.addEventListener('drop', (e) => {
+      stop(e);
+      box.classList.remove('rw-dragging');
+      const file = e.dataTransfer?.files?.[0];
+      if (!file || !/^image\//.test(file.type)) return;
+      // hand it to the input, so there is one upload path and not two
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      const input = $('rw-banner-file');
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+    });
+  }
+
   $('rw-banner-file')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -6040,11 +6113,16 @@ async function openRoomEditor(opts = {}) {
     account.studio = d.studio;
     closeRoomEditor();
   });
+  // A PREVIEW, not a trip. It shows the settings as they stand in the editor,
+  // including the ones you have not saved, and leaving it puts you back in the
+  // editor exactly as you left it. Closing the editor here would mean losing
+  // every unsaved choice to look at them, which is the wrong way round.
   $('rw-view').addEventListener('click', () => {
-    closeRoomEditor();
-    // asVisitor because that is the whole point of the button: your own page
-    // opens undressed now, and "view it" is a request to see the dressing
-    openArtistView(isDemo ? 'demo-vangogh' : account.id, { asVisitor: true });
+    $('room-pop').hidden = true;                  // out of the way, still mounted
+    document.body.classList.remove('modal-open');
+    openArtistView(isDemo ? 'demo-vangogh' : account.id,
+      { asVisitor: true, arrive: false, studioOverride: { ...sel } });
+    showRoomPreviewBar();
   });
   $('room-close').onclick = closeRoomEditor;
   $('room-pop').hidden = false;
@@ -6482,6 +6560,8 @@ function renderSettingsBody() {
     <label class="mini-toggle"><input type="checkbox" id="pv-follows"${priv.follows ? ' checked' : ''}> show who I follow</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-followers"${priv.followers ? ' checked' : ''}> show who follows me</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-purch"${priv.purchases ? ' checked' : ''}> show my purchases</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-links"${priv.links !== false ? ' checked' : ''}> show my website &amp; social links</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-langs"${priv.languages !== false ? ' checked' : ''}> show the languages I speak</label>
     <label class="mini-toggle" title="on this device"><input type="checkbox" id="pv-music"${musicPlayersOff() ? '' : ' checked'}> play music players on artists' pages</label>`;
   $('pv-music').addEventListener('change', () => {
     try {
@@ -6489,7 +6569,8 @@ function renderSettingsBody() {
       else localStorage.setItem('aj_nomusic', '1');
     } catch { /* private mode: the default stands */ }
   });
-  for (const pid of ['pv-public', 'pv-likes', 'pv-follows', 'pv-followers', 'pv-purch']) {
+  for (const pid of ['pv-public', 'pv-likes', 'pv-follows', 'pv-followers', 'pv-purch',
+    'pv-links', 'pv-langs']) {
     $(pid).addEventListener('change', async () => {
       if (account.demo) { $(pid).checked = !$(pid).checked; openAuthPop(); return; } // demo: sign in to change
       const r = await fetch('/api/profile', {
@@ -6497,7 +6578,8 @@ function renderSettingsBody() {
         body: JSON.stringify({ section: 'privacy',
           publicProfile: $('pv-public').checked, likes: $('pv-likes').checked,
           follows: $('pv-follows').checked, followers: $('pv-followers').checked,
-          purchases: $('pv-purch').checked }),
+          purchases: $('pv-purch').checked,
+          links: $('pv-links').checked, languages: $('pv-langs').checked }),
       });
       if (r.ok) setAccount((await r.json()).user);
     });

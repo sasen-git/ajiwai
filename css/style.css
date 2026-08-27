@@ -3941,3 +3941,55 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
   font-size: 1.05rem; line-height: 1; padding: 0 0.25rem;
 }
 .link-fields .lf-x:hover { color: var(--ink, #222); }
+
+/* ---- the studio photograph: an upload target you can see ---- */
+.rw-banner { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
+.rw-banner .rw-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.15rem; width: 100%; padding: 1.1rem 1rem; cursor: pointer;
+  border: 1.5px dashed var(--line); border-radius: 14px;
+  background: color-mix(in srgb, var(--card, #fff) 70%, transparent);
+  color: var(--muted); text-align: center;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.rw-banner .rw-drop:hover,
+.rw-banner .rw-drop:focus-within,
+.rw-banner.rw-dragging .rw-drop {
+  border-color: var(--logo-blue, #0000f6);
+  color: var(--logo-blue, #0000f6);
+  background: rgba(0, 0, 246, 0.04);
+}
+.rw-banner .rw-drop-ico { font-size: 1.05rem; line-height: 1; }
+.rw-banner .rw-drop-main { font-size: 0.9rem; color: inherit; }
+.rw-banner .rw-drop-sub { font-size: 0.72rem; opacity: 0.75; }
+/* once there is one, the picture leads and the target shrinks under it */
+.rw-banner.has-img .rw-drop { padding: 0.6rem 1rem; }
+.rw-banner.has-img .rw-drop-sub { display: none; }
+.rw-banner #rw-banner-img {
+  width: 100%; max-height: 130px; object-fit: cover;
+  border-radius: 12px; border: 1px solid var(--line);
+}
+
+/* ---- previewing the room from inside the editor ---- */
+#rw-preview-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 22px; z-index: 90;
+  display: flex; align-items: center; gap: 0.9rem;
+  padding: 0.5rem 0.6rem 0.5rem 1.1rem; border-radius: 999px;
+  background: rgba(20, 20, 20, 0.9); color: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  font-size: 0.85rem; backdrop-filter: blur(6px);
+}
+#rw-preview-bar[hidden] { display: none; }
+#rw-preview-bar .btn { white-space: nowrap; }
+
+/* ---- storefront: the links and languages that were collected and never shown ---- */
+.av-langs { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--muted); }
+.av-links { margin: 0.35rem 0 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.av-links a {
+  font-size: 0.78rem; color: var(--ink, #222); text-decoration: none;
+  border: 1px solid var(--line); border-radius: 999px; padding: 0.12rem 0.6rem;
+  transition: color 0.15s, border-color 0.15s;
+}
+.av-links a:hover { color: var(--logo-blue, #0000f6); border-color: var(--logo-blue, #0000f6); }
+body.room-full .av-langs { color: var(--room-muted); }
+body.room-full .av-links a { color: var(--room-ink); border-color: var(--room-line); }

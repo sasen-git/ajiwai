@@ -155,9 +155,15 @@ export async function onRequestPost(context) {
     // `follows` is who they follow; `followers` is who follows them. Two
     // switches because they leak different things — one is taste, the other
     // is audience size and identity.
+    //
+    // links and languages default to SHOWN, which is why they read `!== false`
+    // rather than `!!`. The others default to hidden because they expose other
+    // people (who follows you) or what you bought; a link you typed into a
+    // field called "website & social links" was already meant to be found.
     const pub = {
       likes: !!body.likes, follows: !!body.follows,
       followers: !!body.followers, purchases: !!body.purchases,
+      links: body.links !== false, languages: body.languages !== false,
     };
     await db.prepare('UPDATE users SET public_profile = ?, pub_sections = ? WHERE id = ?')
       .bind(body.publicProfile === false ? 0 : 1, JSON.stringify(pub), user.id).run();
