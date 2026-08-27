@@ -1,4 +1,5 @@
 import { analyzeImage, makeColor, colorName } from './color.js?v=8';
+import { pubShows } from './pub-sections.js?v=1';
 import {
   scoreArtwork, frameSpec, resolveVibe, deriveStyles,
   WOOD_TYPES, WOOD_TONES, woodGenre,
@@ -2603,16 +2604,12 @@ function wireStorefrontVisibility(av, card) {
       e.stopPropagation();
       const now = !block.classList.contains('vis-off');   // hiding it
       btn.disabled = true;
-      const next = { ...(account.pubSections ?? {}), [key]: !now };
+      // ONE key. The server lays it over what is stored, so this cannot decide
+      // anything about the eight it is not touching, which is exactly the
+      // mistake the settings list made in the other direction.
       const r = await fetch('/api/profile', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ section: 'privacy',
-          publicProfile: account.publicProfile !== false,
-          likes: !!next.likes, follows: !!next.follows, followers: !!next.followers,
-          purchases: !!next.purchases,
-          links: next.links !== false, languages: next.languages !== false,
-          bio: next.bio !== false, tags: next.tags !== false,
-          practice: next.practice !== false }),
+        body: JSON.stringify({ section: 'privacy', [key]: !now }),
       }).catch(() => null);
       btn.disabled = false;
       if (!r || !r.ok) { showFlash('could not save that, try again'); return; }
@@ -6639,12 +6636,12 @@ function renderSettingsBody() {
   const priv = account.pubSections ?? {};
   $('settings-privacy').innerHTML = `
     <label class="mini-toggle"><input type="checkbox" id="pv-public"${account.publicProfile ? ' checked' : ''}> public profile</label>
-    <label class="mini-toggle"><input type="checkbox" id="pv-likes"${priv.likes ? ' checked' : ''}> show my liked pieces</label>
-    <label class="mini-toggle"><input type="checkbox" id="pv-follows"${priv.follows ? ' checked' : ''}> show who I follow</label>
-    <label class="mini-toggle"><input type="checkbox" id="pv-followers"${priv.followers ? ' checked' : ''}> show who follows me</label>
-    <label class="mini-toggle"><input type="checkbox" id="pv-purch"${priv.purchases ? ' checked' : ''}> show my purchases</label>
-    <label class="mini-toggle"><input type="checkbox" id="pv-links"${priv.links !== false ? ' checked' : ''}> show my website &amp; social links</label>
-    <label class="mini-toggle"><input type="checkbox" id="pv-langs"${priv.languages !== false ? ' checked' : ''}> show the languages I speak</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-likes"${pubShows(priv, 'likes') ? ' checked' : ''}> show my liked pieces</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-follows"${pubShows(priv, 'follows') ? ' checked' : ''}> show who I follow</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-followers"${pubShows(priv, 'followers') ? ' checked' : ''}> show who follows me</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-purch"${pubShows(priv, 'purchases') ? ' checked' : ''}> show my purchases</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-links"${pubShows(priv, 'links') ? ' checked' : ''}> show my website &amp; social links</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-langs"${pubShows(priv, 'languages') ? ' checked' : ''}> show the languages I speak</label>
     <label class="mini-toggle" title="on this device"><input type="checkbox" id="pv-music"${musicPlayersOff() ? '' : ' checked'}> play music players on artists' pages</label>`;
   $('pv-music').addEventListener('change', () => {
     try {
@@ -6656,13 +6653,21 @@ function renderSettingsBody() {
     'pv-links', 'pv-langs']) {
     $(pid).addEventListener('change', async () => {
       if (account.demo) { $(pid).checked = !$(pid).checked; openAuthPop(); return; } // demo: sign in to change
+      // Only the switch that moved. This list does not know about the
+      // storefront's blocks and must not be able to answer for them: sending
+      // its seven fields wholesale is what un-hid a hidden bio, because the
+      // server filled the three it never heard about with their defaults, and
+      // those default to shown.
+      const KEY_OF = {
+        'pv-likes': 'likes', 'pv-follows': 'follows', 'pv-followers': 'followers',
+        'pv-purch': 'purchases', 'pv-links': 'links', 'pv-langs': 'languages',
+      };
+      const patch = pid === 'pv-public'
+        ? { publicProfile: $('pv-public').checked }
+        : { [KEY_OF[pid]]: $(pid).checked };
       const r = await fetch('/api/profile', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ section: 'privacy',
-          publicProfile: $('pv-public').checked, likes: $('pv-likes').checked,
-          follows: $('pv-follows').checked, followers: $('pv-followers').checked,
-          purchases: $('pv-purch').checked,
-          links: $('pv-links').checked, languages: $('pv-langs').checked }),
+        body: JSON.stringify({ section: 'privacy', ...patch }),
       });
       if (r.ok) setAccount((await r.json()).user);
     });

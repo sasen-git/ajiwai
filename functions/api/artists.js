@@ -1,4 +1,5 @@
 import { artistCard, json } from '../lib/session.js';
+import { PUB_BLOCKS, pubShows } from '../../js/pub-sections.js';
 
 // Explore rail + single-artist detail (?id=). Public sections (likes,
 // following) appear only when that artist opted in via privacy settings.
@@ -41,8 +42,7 @@ export async function onRequestGet(context) {
     // `hidden` travels with the card so the owner's own page can show the
     // switches in the right positions without a second request, and so a
     // visitor's copy carries the same list with nothing in it to reveal.
-    const HIDEABLE = ['links', 'languages', 'bio', 'tags', 'practice'];
-    const hidden = HIDEABLE.filter((k) => pub[k] === false);
+    const hidden = PUB_BLOCKS.filter((k) => !pubShows(pub, k));
     for (const k of hidden) {
       if (k === 'tags') detail.artist.tags = [];
       else if (k === 'practice') detail.artist.practice = {};

@@ -1,3 +1,8 @@
+// IF THIS SUITE FAILS WITH 429, it is the reporter's own rate limit, not a
+// regression: /api/bug allows 20 per hour per IP, and running these suites a
+// few times in an afternoon reaches that. Clear the LOCAL bucket and re-run:
+//   wrangler d1 execute ajiwai --local --command \
+//     "DELETE FROM rate_limits WHERE bucket LIKE 'bug:%'"
 // The whole tester-report loop: file one of each kind, check the admin's bell
 // rings, then triage in backstage (icebox, fixed, send to Claude with a note).
 //

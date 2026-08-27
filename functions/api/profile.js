@@ -1,4 +1,5 @@
 import { currentUser, publicUser, json } from '../lib/session.js';
+import { mergePubSections } from '../../js/pub-sections.js';
 import { checkComment } from '../../js/contact-filter.js';
 
 const clip = (v, n) => String(v ?? '').slice(0, n).trim();
@@ -152,23 +153,22 @@ export async function onRequestPost(context) {
       .bind(JSON.stringify(prefs), user.id).run();
 
   } else if (section === 'privacy') {
-    // `follows` is who they follow; `followers` is who follows them. Two
-    // switches because they leak different things — one is taste, the other
-    // is audience size and identity.
-    //
-    // links and languages default to SHOWN, which is why they read `!== false`
-    // rather than `!!`. The others default to hidden because they expose other
-    // people (who follows you) or what you bought; a link you typed into a
-    // field called "website & social links" was already meant to be found.
-    const pub = {
-      likes: !!body.likes, follows: !!body.follows,
-      followers: !!body.followers, purchases: !!body.purchases,
-      links: body.links !== false, languages: body.languages !== false,
-      bio: body.bio !== false, tags: body.tags !== false,
-      practice: body.practice !== false,
-    };
+    // A PATCH, not a replacement. Two clients write this setting and neither
+    // knows every key: the storefront switches send one, the settings list
+    // sends its seven. Replacing wholesale meant whichever keys the caller had
+    // never heard of took their default, and five of the nine default to SHOWN,
+    // so touching any settings switch un-hid a bio somebody had hidden. Keys
+    // absent from the body keep whatever is stored. See js/pub-sections.js.
+    let stored = {};
+    try { stored = JSON.parse(user.pub_sections || '{}'); } catch { /* defaults */ }
+    const pub = mergePubSections(stored, body);
+    // public_profile is the same trap in a different column: a caller that does
+    // not mention it must not be taken to mean "make it public".
+    const nowPublic = body.publicProfile === undefined
+      ? (user.public_profile !== 0)
+      : body.publicProfile !== false;
     await db.prepare('UPDATE users SET public_profile = ?, pub_sections = ? WHERE id = ?')
-      .bind(body.publicProfile === false ? 0 : 1, JSON.stringify(pub), user.id).run();
+      .bind(nowPublic ? 1 : 0, JSON.stringify(pub), user.id).run();
 
   } else if (section === 'studio') {
     // The room their storefront hangs in. The vocabulary is deliberately the

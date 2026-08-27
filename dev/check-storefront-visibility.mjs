@@ -111,6 +111,45 @@ const afterNav = await page.evaluate(() => ({
 console.log('  ' + JSON.stringify(afterNav));
 ok(!afterNav.bar, 'walking to another tab takes the bar with it');
 ok(!afterNav.editor, 'and does NOT pop the editor open over that tab');
+console.log('\n-- the two doors agree --');
+// The bug this replaces: the settings list posted seven fields, the server
+// built nine, and `undefined !== false` made the three it never heard about
+// resolve to SHOWN. Hiding a bio and then touching any settings switch put it
+// back in public. The failure ran in the un-hiding direction, silently.
+{
+  const post = (body) => page.evaluate((b) => fetch('/api/profile', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ section: 'privacy', ...b }),
+  }).then((r) => r.ok), body);
+  const bioPublic = () => page.evaluate(async (id) => {
+    const d = await fetch(`/api/artists?id=${id}`).then((r) => r.json());
+    return !!(d.artist && d.artist.bio);
+  }, ME);
+
+  await post({ bio: false });
+  ok(!(await bioPublic()), 'hiding the bio hides it');
+  await post({ likes: true });
+  ok(!(await bioPublic()), 'and an unrelated switch does not bring it back');
+
+  // the payload the OLD settings form sent, verbatim. A browser running cached
+  // JS must not be able to trigger this either, which is why the fix is a
+  // server-side merge and not just a smaller client payload.
+  await post({ publicProfile: true, likes: true, follows: false, followers: false,
+    purchases: false, links: true, languages: true });
+  ok(!(await bioPublic()), 'nor does the old seven-field payload from a stale client');
+
+  // the same trap in the public_profile column
+  await post({ publicProfile: false });
+  ok(await page.evaluate(async (id) => (await fetch(`/api/artists?id=${id}`)
+    .then((r) => r.json())).error === 'not found', ME), 'a private profile is private');
+  await post({ likes: false });
+  ok(await page.evaluate(async (id) => (await fetch(`/api/artists?id=${id}`)
+    .then((r) => r.json())).error === 'not found', ME),
+  'and a patch that never mentions publicProfile does not publish it');
+  await post({ publicProfile: true, bio: true });
+  ok(await bioPublic(), 'and it all comes back');
+}
+
 await b.close();
 console.log(fail.length ? `\n${fail.length} FAILED` : '\nall passed');
 process.exit(fail.length ? 1 : 0);
