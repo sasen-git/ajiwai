@@ -2404,6 +2404,17 @@ async function initAccount() {
   }
   markAccountReady();   // signed in or genuinely signed out: either is an answer
   if (!account) { renderAccount(); return; }
+  // Everyone who joined before the rules existed has still not agreed to them,
+  // and they will never walk through onboarding again to be asked. So they are
+  // asked once, here, on the next visit. Not the demo account: it is a tour,
+  // not a person, and it cannot agree to anything.
+  //
+  // A wizard opened from init cannot be dismissed into a half-signed state,
+  // because the step refuses to advance until the three are ticked and there is
+  // nothing behind it to do instead.
+  if (!account.demo && !account.termsAt) {
+    startWizard('terms');
+  }
   if (account.prefs?.pins) {
     adoptPins(account.prefs.pins);
     try { localStorage.setItem('ajw_pins', JSON.stringify(account.prefs.pins)); } catch { /* fine */ }
@@ -2531,6 +2542,11 @@ const OPTS = {
     'Expressionist', 'Surrealist', 'Conceptual', 'Documentary', 'Geometric',
     'Folk or traditional', 'Pop art', 'Landscape', 'Portraiture', 'Still life', 'Other'],
   training: ['', 'Professionally trained', 'Self-taught', 'Both'],
+  // Separate from training on purpose: "self-taught" answers how someone
+  // learned, not how far along they are, and a self-taught artist can be
+  // twenty years in while a trained one is still in school.
+  stage: ['', 'Student', 'Recent graduate', 'Emerging', 'Mid-career',
+    'Established', 'Returning to practice'],
   // No `offering`. Ajiwai lists original work only for now, so "Originals /
   // Prints / Both" was a question with one true answer, asked of every artist
   // and every buyer. Removed rather than reduced to a single option: a select
@@ -2552,7 +2568,7 @@ const OPTS = {
     'Immigrant', 'First-generation', 'Refugee or diaspora', 'Veteran', 'Caregiver'],
   tagIdeas: ['Self-taught', 'Contemporary painter', 'Abstract artist', 'Film photographer',
     'Diaspora art', 'Nature-inspired', 'Sustainable materials', 'Emerging artist',
-    'Original works', 'Commissions open', 'LGBTQ+ artist', 'Black-owned studio'],
+    'Original works', 'LGBTQ+ artist', 'Black-owned studio'],
 };
 
 // Stored as a comma-separated string for both languages and links, which is
@@ -2620,6 +2636,55 @@ function wireStorefrontVisibility(av, card) {
         : `hide ${VIS_LABEL[key] || key} from your storefront`;
     });
   }
+}
+
+// The facts about an artist, folded into one panel.
+//
+// They used to sit as five loose lines under the bio: practice, languages, a
+// row of link pills, counts, age. Each one is worth having and none of them is
+// worth a line of its own above the work, which is what the page is for. So the
+// line under the name keeps the three things that place someone at a glance,
+// and the rest goes in a panel that opens.
+//
+// Open by DEFAULT on a wide screen and shut on a narrow one: a laptop has room
+// to show it without pushing the art down, a phone does not.
+function detailsPanel(card, p) {
+  const langs = splitList(card.languages);
+  const links = splitList(card.links).map(normaliseLink).filter((r) => r.url).slice(0, LINK_MAX);
+  const community = (card.identity ?? []).slice(0, 4);
+  const counts = [
+    `${Number(card.followers ?? 0)} follower${Number(card.followers ?? 0) === 1 ? '' : 's'}`,
+    `${Number(card.following ?? 0)} following`,
+  ].join(' · ');
+
+  const col = (label, body, vis) => (body
+    ? `<div class="ad-col"${vis ? ` data-vis="${vis}"` : ''}>
+         <h4>${esc(label)}</h4>${body}</div>`
+    : '');
+
+  const cols = [
+    col('Practice', [
+      (p.types ?? []).length ? `<p>${esc((p.types ?? []).join(' · '))}</p>` : '',
+      [p.stage, p.materials].filter(Boolean).length
+        ? `<p class="ad-sub">${esc([p.stage, p.materials].filter(Boolean).join(' · '))}</p>` : '',
+    ].filter(Boolean).join('') || (p.themes ? `<p class="ad-sub">${esc(p.themes)}</p>` : ''), 'practice'),
+    col('Languages', langs.length ? `<p>${esc(langs.join(' · '))}</p>` : '', 'languages'),
+    col('Community', [
+      community.length ? `<p>${esc(community.join(' · '))}</p>` : '',
+      `<p class="ad-sub">${esc(counts)}</p>`,
+      card.age ? `<p class="ad-sub">${esc(card.age)}</p>` : '',
+    ].filter(Boolean).join('')),
+    col('Elsewhere', links.length
+      ? links.map((r) => `<p><a href="${esc(r.url)}" target="_blank"
+          rel="noopener noreferrer nofollow">${esc(r.host)} \u2197</a></p>`).join('')
+      : '', 'links'),
+  ].filter(Boolean).join('');
+
+  if (!cols) return '';
+  return `<details class="artist-details"${window.innerWidth > 820 ? ' open' : ''}>
+      <summary>Artist details</summary>
+      <div class="ad-grid">${cols}</div>
+    </details>`;
 }
 
 // The storefront's version of the same links: real anchors, labelled by host.
@@ -2820,15 +2885,100 @@ const selectRow = (id, options, val) => `
 
 const wiz = { steps: [], idx: 0, role: null, edit: false };
 
+// The wording everyone agrees to. Bump this when the rules change materially:
+// terms_version records which text a person accepted, and "they accepted the
+// terms" means nothing without saying which ones.
+const TERMS_VERSION = '2026-08-1';
+
+// The house rules, agreed once, before anything else.
+//
+// It is the first step of onboarding and it is NOT in editButtons, so it never
+// reappears as a settings panel. Three of the four are conditions of being
+// here; the fourth is a real choice and defaults to no, because an opt-in that
+// starts ticked is not one.
+//
+// Keeping "my work is my own" here rather than only on each upload means it is
+// said once, deliberately, at the moment someone decides to join, instead of
+// becoming a checkbox they clear from muscle memory on every listing. The
+// listing wizard still asks per piece; this is the promise the account is
+// built on.
+function termsStep() {
+  return {
+    key: 'terms',
+    title: 'Before you start',
+    sub: 'The short version of how this place works. All three are needed to continue.',
+    html: `
+      <div class="wz-terms">
+        <label class="mini-toggle tm-row"><input type="checkbox" id="tm-rules">
+          <span><b>I will keep buying and selling on Ajiwai.</b>
+          Finding a piece or an artist here and then arranging the sale elsewhere
+          takes the protection away from both sides: there is no receipt, no
+          delivery guarantee and no recourse if it goes wrong. Accounts that do
+          it are removed. And I will treat artists and their work with respect,
+          in notes, in reviews, and in what I choose to share.</span></label>
+
+        <label class="mini-toggle tm-row"><input type="checkbox" id="tm-original">
+          <span><b>The work I upload is my own.</b>
+          Made by me, not copied, and not primarily generated by AI. If I did not
+          make it, it does not go up here.</span></label>
+
+        <label class="mini-toggle tm-row"><input type="checkbox" id="tm-train">
+          <span><b>My work may help Ajiwai learn to match art to rooms.</b>
+          Images I upload can be used to improve the matching model that puts
+          pieces in front of the people whose rooms they suit. It is how the
+          matching gets better, and it stays inside Ajiwai.</span></label>
+
+        <label class="mini-toggle tm-row tm-optional"><input type="checkbox" id="tm-promo">
+          <span><b>Optional: Ajiwai may share my work, with credit.</b>
+          On Ajiwai's own channels, always naming me and linking back. Leave it
+          unticked and we will not. You can change this later.</span></label>
+        <p class="tm-out">Not for you? <button type="button" id="tm-signout">sign out</button></p>
+      </div>`,
+    mount() {
+      const need = ['tm-rules', 'tm-original', 'tm-train'];
+      const sync = () => {
+        const ok = need.every((id) => $(id).checked);
+        const btn = $('wz-next');
+        if (btn) btn.disabled = !ok;
+      };
+      need.forEach((id) => $(id).addEventListener('change', sync));
+      $('tm-signout')?.addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+        location.href = '/';
+      });
+      sync();
+    },
+    validate() {
+      if (!['tm-rules', 'tm-original', 'tm-train'].every((id) => $(id).checked)) {
+        return 'all three are needed to continue';
+      }
+      return null;
+    },
+    collect: () => ({
+      section: 'terms', version: TERMS_VERSION,
+      rules: $('tm-rules').checked, original: $('tm-original').checked,
+      training: $('tm-train').checked, promo: $('tm-promo').checked,
+    }),
+    skippable: false,
+  };
+}
+
 function wizardSteps(role) {
   const a = account ?? {};
+  // asked once, ever
   const isArtist = role !== 'buyer';
+  // Someone who chose BOTH is a buyer too, and used to get no preferences step
+  // at all: role was 'both', isArtist was true, and the step was gated on the
+  // artist branch's else. The "preferences" button then opened a wizard with
+  // zero steps and closed itself, which is what made it look like a fake button.
+  const isBuyer = role !== 'artist';
   const steps = [];
+  if (!a.termsAt) steps.push(termsStep());
 
   steps.push({
     key: 'basics',
     title: 'Basics',
-    sub: 'Just enough to say hello. Name and photo are the only must-haves.',
+    sub: 'Just enough to say hello. Anything marked * is needed to finish.',
     html: `
       <div class="wz-photo">
         <canvas id="wz-avatar-cv" width="120" height="120"></canvas>
@@ -2851,16 +3001,16 @@ function wizardSteps(role) {
           value="${esc(OPTS.pronouns.includes(a.pronouns) ? '' : a.pronouns)}"
           ${OPTS.pronouns.includes(a.pronouns) || !a.pronouns ? 'hidden' : ''}></div>
       ${isArtist ? `
-      <div class="fld"><label>date of birth <span class="opt">for age verification, never shown as a date</span></label>
+      <div class="fld"><label>date of birth * <span class="opt">for age verification, never shown as a date</span></label>
         <div class="fld-row"><input type="date" id="wz-dob" value="${esc(a.dob)}">
         <select id="wz-showage">
           <option value="private"${a.showAge === 'private' || !a.showAge ? ' selected' : ''}>keep private</option>
-          <option value="range"${a.showAge === 'range' ? ' selected' : ''}>show age range</option>
-          <option value="year"${a.showAge === 'year' ? ' selected' : ''}>show birth year</option>
-        </select></div></div>` : ''}
-      <div class="fld"><label>location ${isArtist ? '' : '<span class="opt">country *</span>'}</label>
-        ${locationHtml({ id: 'wz-loc', value: [a.city, a.country].filter(Boolean).join(', ') })}
-        <label class="mini-toggle"><input type="checkbox" id="wz-showcity"${a.showCity !== false ? ' checked' : ''}> show city (uncheck for country only)</label></div>
+          <option value="range"${a.showAge === 'range' || a.showAge === 'decade' ? ' selected' : ''}>show the decade</option>
+          <option value="year"${a.showAge === 'year' ? ' selected' : ''}>show the year</option>
+        </select></div>
+        <p class="wz-hint" id="wz-age-eg"></p></div>` : ''}
+      <div class="fld"><label>location * <span class="opt">city and country</span></label>
+        ${locationHtml({ id: 'wz-loc', value: [a.city, a.country].filter(Boolean).join(', ') })}</div>
       <div class="fld"><label>short bio <span class="opt">up to 500 characters</span></label>
         <textarea id="wz-bio" rows="3" maxlength="500">${esc(a.bio)}</textarea></div>
       <div class="fld"><label>website &amp; social links <span class="opt">one per box</span></label>
@@ -2940,6 +3090,21 @@ function wizardSteps(role) {
         paint();
       });
       cv.addEventListener('pointerup', () => { dragging = null; bake(); });
+      // Say what the choice will actually read as. "show age range" gave no clue
+      // whether that meant 30-40, "thirties", or something else.
+      const ageEg = () => {
+        const el = $('wz-age-eg');
+        if (!el) return;
+        const y = Number(String($('wz-dob').value).slice(0, 4));
+        const mode = $('wz-showage').value;
+        if (!y || mode === 'private') { el.textContent = mode === 'private' ? 'nothing about your age appears' : ''; return; }
+        el.textContent = mode === 'year'
+          ? `your page will say "Born in ${y}"`
+          : `your page will say "Born in the ${Math.floor(y / 10) * 10}s"`;
+      };
+      $('wz-dob')?.addEventListener('input', ageEg);
+      $('wz-showage')?.addEventListener('change', ageEg);
+      ageEg();
       $('wz-pronouns').addEventListener('change', () => {
         $('wz-pronouns-custom').hidden = $('wz-pronouns').value !== 'Custom';
         if (!$('wz-pronouns-custom').hidden) $('wz-pronouns-custom').focus();
@@ -2973,7 +3138,7 @@ function wizardSteps(role) {
         dob: isArtist ? $('wz-dob').value : '',
         showAge: isArtist ? $('wz-showage').value : 'private',
         city: readLocationParts('wz-loc').city,
-        showCity: $('wz-showcity').checked,
+        showCity: true,
         country: readLocationParts('wz-loc').country,
         bio: $('wz-bio').value,
         links: readLinkFields('wz-links').join(', '),
@@ -2989,30 +3154,42 @@ function wizardSteps(role) {
     steps.push({
       key: 'practice',
       title: 'About your practice',
-      sub: 'Helps buyers find you. Skip anything; you can fill it in later.',
+      sub: 'This is what a visitor reads before they look at anything. Anything marked * is needed to finish.',
       html: `
         <div class="fld"><label>how long have you been making art?</label>
           ${selectRow('wz-years', OPTS.years, p.years)}</div>
-        <div class="fld"><label>which types of art do you create?</label>
+        <div class="fld"><label>which types of art do you create? *</label>
           ${chipRow('wz-types', OPTS.types, p.types ?? [])}</div>
-        <div class="fld"><label>materials or techniques</label>
+        <div class="fld"><label>materials or techniques *</label>
           <input id="wz-materials" maxlength="240"
             placeholder="oil, film photography, linocut…" value="${esc(p.materials)}"></div>
-        <div class="fld"><label>how would you describe your work?</label>
+        <div class="fld"><label>how would you describe your work? *</label>
           ${chipRow('wz-styles', OPTS.styles, p.styles ?? [])}</div>
-        <div class="fld"><label>themes you explore</label>
+        <div class="fld"><label>themes you explore *</label>
           <input id="wz-themes" maxlength="240" value="${esc(p.themes)}"></div>
         <div class="fld"><label>where do you find inspiration?</label>
           <input id="wz-inspo" maxlength="240" value="${esc(p.inspiration)}"></div>
         <div class="fld-row">
-          <div class="fld"><label>training</label>${selectRow('wz-training', OPTS.training, p.training)}</div>
+          <div class="fld"><label>training *</label>${selectRow('wz-training', OPTS.training, p.training)}</div>
+          <div class="fld"><label>where you are * <span class="opt">in your practice</span></label>${selectRow('wz-stage', OPTS.stage, p.stage)}</div>
           <div class="fld"><label>typical price range</label>${selectRow('wz-price', OPTS.price, p.priceRange)}</div>
         </div>
-        <label class="mini-toggle"><input type="checkbox" id="wz-comm"${p.commissions ? ' checked' : ''}> I accept commissions</label>
         <label class="mini-toggle ai-confirm"><input type="checkbox" id="wz-ai"${p.aiConfirm ? ' checked' : ''}>
           I confirm the artwork I upload is my original work and is not primarily generated using generative AI.</label>`,
       mount() { wireChips('wz-types'); wireChips('wz-styles'); },
-      validate: () => null,
+      validate() {
+        // The storefront's whole first impression is built from these, and an
+        // empty one reads as an abandoned page rather than a quiet one. The
+        // freeform boxes ask for a real answer rather than a character: two
+        // words is a themes field filled in, "x" is a themes field escaped.
+        if (!readChips('wz-types').values.length) return 'pick at least one type of art';
+        if ($('wz-materials').value.trim().length < 3) return 'what do you work in? a word or two is plenty';
+        if (!readChips('wz-styles').values.length) return 'pick at least one way to describe your work';
+        if ($('wz-themes').value.trim().length < 3) return 'what do you keep coming back to?';
+        if (!$('wz-training').value) return 'how did you learn?';
+        if (!$('wz-stage').value) return 'where are you in your practice?';
+        return null;
+      },
       collect() {
         return {
           section: 'practice',
@@ -3023,12 +3200,12 @@ function wizardSteps(role) {
           themes: $('wz-themes').value,
           inspiration: $('wz-inspo').value,
           training: $('wz-training').value,
+          stage: $('wz-stage').value,
           priceRange: $('wz-price').value,
-          commissions: $('wz-comm').checked,
           aiConfirm: $('wz-ai').checked,
         };
       },
-      skippable: true,
+      skippable: false,
     });
 
     const idn = a.identity ?? {};
@@ -3091,7 +3268,9 @@ function wizardSteps(role) {
       collect: () => ({ section: 'tags', tags: wiz.collectTags() }),
       skippable: true,
     });
-  } else {
+  }
+
+  if (isBuyer) {
     const pf = a.prefs ?? {};
     steps.push({
       key: 'prefs',
@@ -3188,7 +3367,11 @@ function startWizard(mode) {
   if (mode === 'onboard') {
     renderRoleStep();
   } else {
-    wiz.role = account.roles.includes('artist') ? 'artist' : 'buyer';
+    // 'both' matters here: collapsing it to 'artist' hides the buyer steps from
+    // exactly the people who chose to be both.
+    wiz.role = account.roles.includes('artist')
+      ? (account.roles.includes('buyer') ? 'both' : 'artist')
+      : 'buyer';
     wiz.steps = wizardSteps(wiz.role).filter((s) => s.key === mode);
     wiz.idx = 0;
     renderWizardStep();
@@ -3251,6 +3434,12 @@ function renderWizardStep() {
       <button type="button" class="btn small solid go" id="wz-next">
         ${wiz.edit || wiz.idx === wiz.steps.length - 1 ? 'done ✓' : 'continue'}</button>
     </div>`;
+  // The rules are a gate, so the X comes off: dismissing it would mean using
+  // the site without agreeing, which is the one thing this step exists to
+  // prevent. Nobody is trapped, though. Signing out is offered right there,
+  // and that is the honest pair of options: agree, or leave.
+  const closeX = $('auth-close');
+  if (closeX) closeX.hidden = step.key === 'terms';
   step.mount?.();
   $('wz-next').addEventListener('click', async () => {
     const err = step.validate();
@@ -3274,11 +3463,30 @@ function renderWizardStep() {
     wiz.idx += 1;
     renderWizardStep();
   });
-  // Back re-renders the previous step from `account`, which every completed
-  // step has already been saved into. So going back shows what you actually
-  // entered rather than an empty form, and nothing is lost by wandering: the
-  // step you leave has been saved since you pressed continue on it.
-  $('wz-back')?.addEventListener('click', () => {
+  // Back SAVES FIRST, then goes back.
+  //
+  // Completed steps were already saved when you pressed continue, so those came
+  // back filled in. The step you are standing on was not, so anything typed on
+  // it since arriving was thrown away by the trip backwards, which is the one
+  // moment a person is most likely to have typed something they care about.
+  //
+  // It saves without validating on purpose: back is not "finish this", so a
+  // half-answered step must still be allowed to keep its half. The server takes
+  // partial sections happily (every field is clipped and defaulted), and
+  // validation still runs on the way forward. If the save fails we go back
+  // anyway rather than trapping someone behind a network error.
+  $('wz-back')?.addEventListener('click', async () => {
+    const back = $('wz-back');
+    back.disabled = true;
+    try {
+      const r = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(step.collect()),
+      });
+      if (r.ok) { setAccount((await r.json()).user); renderAccount(); }
+    } catch { /* offline: the trip back still has to work */ }
+    back.disabled = false;
     wiz.idx = Math.max(0, wiz.idx - 1);
     wiz.steps = wizardSteps(wiz.role);      // rebuild against the saved account
     renderWizardStep();
@@ -4967,8 +5175,6 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
         <h2>${esc(card.name)}</h2>
         ${card.fullName ? `<p class="ac-full">${esc(card.fullName)}</p>` : ''}
         <p id="pf-line">${esc(line)}</p>
-        ${!isDemo ? `<p class="av-counts"><b>${Number(card.followers ?? 0)}</b> followers
-          · <b>${Number(card.following ?? 0)}</b> following</p>` : ''}
         ${soldAll.length || collected?.length ? `<p class="av-stars"><button type="button" id="av-sales-link"
           title="the pieces that found homes, and the ones they took in">${asSeller.count
     ? `<span class="stars" aria-hidden="true">${starRow(Math.round(asSeller.average))}</span> ${asSeller.average.toFixed(1)} · `
@@ -4979,12 +5185,9 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
         <p id="pf-tags" data-vis="tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
         ${card.bio ? `<p id="pf-bio" data-vis="bio">${esc(card.bio)}</p>` : ''}
         <p class="artist-meta" data-vis="practice">${[
-    p.years, p.training,
-    p.commissions ? 'commissions open' : '',
-    (p.types ?? []).slice(0, 3).join(', '),
+    (p.types ?? []).slice(0, 2).join(' and '), p.training, p.years,
   ].filter(Boolean).map(esc).join(' · ')}</p>
-        ${card.languages ? `<p class="av-langs" data-vis="languages">speaks ${esc(splitList(card.languages).join(' · '))}</p>` : ''}
-        ${storefrontLinks(card.links)}
+        ${detailsPanel(card, p)}
         ${studio.listening || playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
     ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening || 'in the studio')}</a>`
     : esc(studio.listening || 'in the studio')}${playerSrc

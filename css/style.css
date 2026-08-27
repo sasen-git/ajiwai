@@ -4025,3 +4025,67 @@ body.room-full .vis-block .vis-toggle {
   .vis-block .vis-toggle { position: static; transform: none; opacity: 1;
     pointer-events: auto; margin-left: 0.4rem; display: inline-block; }
 }
+
+/* ---- the house rules, agreed once ---- */
+.wz-terms { display: flex; flex-direction: column; gap: 0.9rem; }
+.wz-terms .tm-row {
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  font-size: 0.86rem; line-height: 1.5; text-align: left;
+}
+.wz-terms .tm-row input { margin-top: 0.28rem; flex: none; }
+.wz-terms .tm-row b { font-weight: 600; }
+.wz-terms .tm-row span { color: var(--muted); }
+.wz-terms .tm-row b { color: var(--ink, #222); }
+/* the optional one is set apart, so it does not read as a fourth condition */
+.wz-terms .tm-optional {
+  border-top: 1px solid var(--line); padding-top: 0.9rem; margin-top: 0.1rem;
+}
+.wz-nav .go:disabled { opacity: 0.45; cursor: not-allowed; }
+.wz-terms .tm-out { margin: 0.2rem 0 0; font-size: 0.76rem; color: var(--muted); text-align: right; }
+.wz-terms .tm-out button {
+  background: none; border: 0; padding: 0; font: inherit; font-size: 0.76rem;
+  color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+}
+.wz-terms .tm-out button:hover { color: var(--ink, #222); }
+
+/* ---- the artist details panel ----
+   Practice, languages, community and links used to be five loose lines above
+   the work. One panel, four columns, open on a laptop and shut on a phone,
+   because a laptop has the room and a phone would spend the whole first screen
+   on facts instead of pictures. */
+.artist-details {
+  margin: 0.9rem 0 0.2rem; border: 1px solid var(--line); border-radius: 14px;
+  background: color-mix(in srgb, var(--card, #fff) 55%, transparent);
+  max-width: 62ch;
+}
+.artist-details > summary {
+  cursor: pointer; list-style: none; padding: 0.6rem 0.9rem;
+  font-size: 0.82rem; color: var(--ink, #222);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.artist-details > summary::-webkit-details-marker { display: none; }
+.artist-details > summary::after {
+  content: '\2303'; color: var(--muted); transform: rotate(180deg);
+  transition: transform 0.15s; font-size: 0.9rem;
+}
+.artist-details[open] > summary::after { transform: rotate(0deg); }
+.artist-details .ad-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.9rem 1.4rem; padding: 0 0.9rem 0.9rem;
+  border-top: 1px solid var(--line); margin-top: -1px; padding-top: 0.85rem;
+}
+.artist-details h4 {
+  margin: 0 0 0.3rem; font-size: 0.64rem; font-weight: 400;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+}
+.artist-details .ad-col p { margin: 0 0 0.15rem; font-size: 0.86rem; }
+.artist-details .ad-col .ad-sub { font-size: 0.76rem; color: var(--muted); }
+.artist-details .ad-col a { color: inherit; text-decoration: none; }
+.artist-details .ad-col a:hover { color: var(--logo-blue, #0000f6); }
+body.room-full .artist-details {
+  border-color: var(--room-line); background: rgba(0, 0, 0, 0.16);
+}
+body.room-full .artist-details > summary { color: var(--room-ink); }
+body.room-full .artist-details h4,
+body.room-full .artist-details .ad-sub { color: var(--room-muted); }
+body.room-full .artist-details .ad-col p { color: var(--room-ink); }

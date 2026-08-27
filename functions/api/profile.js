@@ -55,7 +55,9 @@ export async function onRequestPost(context) {
         body.showFullName ? 1 : 0,
         clip(body.pronouns, 40),
         clip(body.dob, 10),
-        VIS.includes(body.showAge) || ['range', 'year'].includes(body.showAge)
+        // 'decade' is the name the form uses now; 'range' is the same choice
+        // under its old name and stays accepted so stored rows keep working.
+        ['private', 'range', 'decade', 'year'].includes(body.showAge)
           ? body.showAge : 'private',
         clip(body.city, 80),
         body.showCity === false ? 0 : 1,
@@ -78,6 +80,7 @@ export async function onRequestPost(context) {
       training: clip(body.training, 30),
       commissions: !!body.commissions,
       offering: clip(body.offering, 30),
+      stage: clip(body.stage, 40),
       collabs: !!body.collabs,
       priceRange: clip(body.priceRange, 40),
       aiConfirm: !!body.aiConfirm,
@@ -115,6 +118,7 @@ export async function onRequestPost(context) {
       colors: clip(body.colors, 160),
       priceRange: clip(body.priceRange, 40),
       offering: clip(body.offering, 30),
+      stage: clip(body.stage, 40),
       commissions: !!body.commissions,
       support: clip(body.support, 240),
     };
@@ -151,6 +155,20 @@ export async function onRequestPost(context) {
     };
     await db.prepare('UPDATE users SET prefs = ? WHERE id = ?')
       .bind(JSON.stringify(prefs), user.id).run();
+
+  } else if (section === 'terms') {
+    // The three that are conditions of joining are checked here and not merely
+    // trusted from the form: a client that skipped the page must not be able to
+    // record an agreement nobody made. consent_promo is genuinely optional, so
+    // it is taken as sent, defaulting to no.
+    if (!(body.rules && body.original && body.training)) {
+      return json({ error: 'all three are needed to continue' }, 400);
+    }
+    await db.prepare(
+      `UPDATE users SET terms_at = ?, terms_version = ?, consent_train = 1, consent_promo = ?
+        WHERE id = ?`)
+      .bind(Date.now(), String(body.version || '').slice(0, 20), body.promo ? 1 : 0, user.id)
+      .run();
 
   } else if (section === 'privacy') {
     // A PATCH, not a replacement. Two clients write this setting and neither

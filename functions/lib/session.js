@@ -85,6 +85,10 @@ export function publicUser(u, env) {
     prefs: parse(u.prefs, {}),
     publicProfile: u.public_profile !== 0,
     pubSections: parse(u.pub_sections, {}),
+    termsAt: u.terms_at || null,
+    termsVersion: u.terms_version || '',
+    consentTrain: !!u.consent_train,
+    consentPromo: !!u.consent_promo,
     studio: parse(u.studio, {}),
     // both default on, including on a database still on v14 where the columns
     // read as undefined
@@ -92,12 +96,16 @@ export function publicUser(u, env) {
   };
 }
 
+// "in their 30s" said something about the person; "Born in the 1990s" says
+// something about when, which is what was actually being shared and reads as a
+// fact rather than a bracket. 'decade' is the name; 'range' is the old stored
+// value and still means the same thing.
 const AGE_LABEL = (dob, mode) => {
   const year = Number(String(dob).slice(0, 4));
-  if (!year || mode === 'private') return '';
-  if (mode === 'year') return `b. ${year}`;
-  const age = new Date().getFullYear() - year;
-  return age >= 10 ? `in their ${Math.floor(age / 10) * 10}s` : '';
+  if (!year || !mode || mode === 'private') return '';
+  if (mode === 'year') return `Born in ${year}`;
+  if (mode === 'range' || mode === 'decade') return `Born in the ${Math.floor(year / 10) * 10}s`;
+  return '';
 };
 
 // What everyone else sees: honours every visibility choice.
