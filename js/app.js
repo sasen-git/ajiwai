@@ -2585,59 +2585,6 @@ const VIS_SELECT = (id, val) => `
     <option value="private"${val === 'private' || !val ? ' selected' : ''}>keep completely private</option>
   </select>`;
 
-// Deciding what the storefront shows, ON the storefront.
-//
-// A settings form is the wrong place to answer "should this appear": it asks
-// you to picture the page and remember what is on it. Standing on your own
-// page and pointing at the thing is the whole question. So each hideable block
-// carries data-vis, and on your own page each one gets a small control that
-// appears when you reach for it. Hidden blocks stay visible TO YOU, faded and
-// labelled, because a section you cannot see is a section you cannot bring
-// back.
-//
-// The switch writes the same pub_sections the settings form does; they are two
-// doors into one setting, not two settings.
-const VIS_LABEL = {
-  bio: 'your bio', links: 'your links', languages: 'the languages you speak',
-  tags: 'your tags', practice: 'your practice line',
-};
-
-function wireStorefrontVisibility(av, card) {
-  const hidden = new Set(card.hidden ?? []);
-  for (const block of av.querySelectorAll('[data-vis]')) {
-    const key = block.dataset.vis;
-    const off = hidden.has(key);
-    block.classList.add('vis-block');
-    block.classList.toggle('vis-off', off);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'vis-toggle';
-    btn.title = off ? `show ${VIS_LABEL[key] || key} on your storefront`
-      : `hide ${VIS_LABEL[key] || key} from your storefront`;
-    btn.textContent = off ? 'hidden \u00b7 show it' : 'hide';
-    block.appendChild(btn);
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const now = !block.classList.contains('vis-off');   // hiding it
-      btn.disabled = true;
-      // ONE key. The server lays it over what is stored, so this cannot decide
-      // anything about the eight it is not touching, which is exactly the
-      // mistake the settings list made in the other direction.
-      const r = await fetch('/api/profile', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ section: 'privacy', [key]: !now }),
-      }).catch(() => null);
-      btn.disabled = false;
-      if (!r || !r.ok) { showFlash('could not save that, try again'); return; }
-      setAccount((await r.json()).user);
-      block.classList.toggle('vis-off', now);
-      btn.textContent = now ? 'hidden \u00b7 show it' : 'hide';
-      btn.title = now ? `show ${VIS_LABEL[key] || key} on your storefront`
-        : `hide ${VIS_LABEL[key] || key} from your storefront`;
-    });
-  }
-}
-
 // The facts about an artist, folded into one panel.
 //
 // They used to sit as five loose lines under the bio: practice, languages, a
@@ -2685,6 +2632,96 @@ function detailsPanel(card, p) {
       <summary>Artist details</summary>
       <div class="ad-grid">${cols}</div>
     </details>`;
+}
+
+// Deciding what the storefront shows, from one control on it.
+//
+// The first version put a small switch on each block, revealed on hover. It
+// looked tidy and was close to unusable: the switch sat a few pixels outside
+// its block, so reaching for it crossed a gap where neither the block nor the
+// button was under the cursor, the hover dropped, and the thing you were
+// aiming at faded as you arrived. A control you have to outrun is not a
+// control.
+//
+// So there is one, in the panel the fields live in, and it stays put. It lists
+// every block with a checkbox, which also answers a question the hover version
+// could not: what CAN be hidden. You had to find each one by sweeping the page.
+const VIS_LABEL = {
+  bio: 'Bio', links: 'Links', languages: 'Languages',
+  tags: 'Tags', practice: 'Practice line',
+};
+
+function wireStorefrontVisibility(av, card) {
+  const panel = av.querySelector('.artist-details');
+  const hidden = new Set(card.hidden ?? []);
+  const keys = ['bio', 'tags', 'practice', 'languages', 'links'];
+
+  // fade what is hidden, so the owner can see what a visitor cannot
+  const paintBlocks = () => {
+    for (const block of av.querySelectorAll('[data-vis]')) {
+      block.classList.add('vis-block');
+      block.classList.toggle('vis-off', hidden.has(block.dataset.vis));
+    }
+  };
+  paintBlocks();
+  if (!panel) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'vis-menu';
+  wrap.innerHTML = `
+    <button type="button" class="vis-open" aria-expanded="false">
+      shown on your page <span class="vis-caret" aria-hidden="true">\u2304</span></button>
+    <div class="vis-pop" hidden>
+      <p class="vis-head">Visitors see what is ticked.</p>
+      ${keys.map((k) => `<label class="vis-item"><input type="checkbox" data-k="${k}"
+        ${hidden.has(k) ? '' : 'checked'}> ${esc(VIS_LABEL[k])}</label>`).join('')}
+      <p class="vis-foot" hidden>saved</p>
+    </div>`;
+  panel.appendChild(wrap);
+
+  const pop = wrap.querySelector('.vis-pop');
+  const open = wrap.querySelector('.vis-open');
+  const foot = wrap.querySelector('.vis-foot');
+  const setOpen = (on) => {
+    pop.hidden = !on;
+    open.setAttribute('aria-expanded', String(on));
+  };
+  open.addEventListener('click', (e) => { e.preventDefault(); setOpen(pop.hidden); });
+  // clicking away closes it; clicking inside must not
+  document.addEventListener('click', (e) => {
+    if (!pop.hidden && !wrap.contains(e.target)) setOpen(false);
+  });
+  // and Escape, like every other panel. The global sweep cannot see this one:
+  // it matches ids ending in -pop and this is a class on a div.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !pop.hidden) { setOpen(false); open.focus(); }
+  });
+
+  pop.addEventListener('change', async (e) => {
+    const box = e.target.closest('input[data-k]');
+    if (!box) return;
+    const key = box.dataset.k;
+    const show = box.checked;
+    box.disabled = true;
+    // ONE key. The server lays it over what is stored (js/pub-sections.js), so
+    // this cannot decide anything about the others.
+    const r = await fetch('/api/profile', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ section: 'privacy', [key]: show }),
+    }).catch(() => null);
+    box.disabled = false;
+    if (!r || !r.ok) {
+      box.checked = !show;
+      showFlash('could not save that, try again');
+      return;
+    }
+    setAccount((await r.json()).user);
+    if (show) hidden.delete(key); else hidden.add(key);
+    paintBlocks();
+    foot.hidden = false;
+    clearTimeout(wrap._t);
+    wrap._t = setTimeout(() => { foot.hidden = true; }, 2400);
+  });
 }
 
 // The storefront's version of the same links: real anchors, labelled by host.

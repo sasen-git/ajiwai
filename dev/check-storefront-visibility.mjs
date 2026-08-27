@@ -41,29 +41,47 @@ await page.evaluate(async () => {
 console.log('\n-- the control --');
 await page.goto(`http://localhost:8788/app?tab=artist&artist=${ME}`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(2600);
-const blocks = await page.evaluate(() => [...document.querySelectorAll('#artist-view [data-vis]')]
-  .map((b) => ({ key: b.dataset.vis, off: b.classList.contains('vis-off'), btn: !!b.querySelector('.vis-toggle') })));
-console.log('  ' + JSON.stringify(blocks));
-ok(blocks.length >= 3, `hideable blocks are marked (${blocks.length})`);
-ok(blocks.every((x) => x.btn), 'each one carries its own switch');
-const hoverHidden = await page.evaluate(() => {
-  const t = document.querySelector('#artist-view [data-vis] .vis-toggle');
-  return getComputedStyle(t).opacity;
+const menu = await page.evaluate(() => {
+  const open = document.querySelector('.vis-menu .vis-open');
+  const items = [...document.querySelectorAll('.vis-menu .vis-item input')].map((i) => i.dataset.k);
+  return { present: !!open, label: open?.textContent.trim(), items,
+    popHidden: document.querySelector('.vis-menu .vis-pop')?.hidden,
+    blocks: document.querySelectorAll('#artist-view [data-vis]').length };
 });
-ok(Number(hoverHidden) === 0, `the switch is out of the way until reached for (opacity ${hoverHidden})`);
+console.log('  ' + JSON.stringify(menu));
+ok(menu.present, 'there is one control, not a switch per block');
+ok(menu.items.length === 5, `it lists everything hideable (${menu.items.join(', ')})`);
+ok(menu.popHidden, 'and it starts closed');
 
-// hide the bio
-const bio = page.locator('#artist-view [data-vis="bio"]');
-await bio.hover();
+// it opens by clicking, and stays open while you reach into it
+await page.locator('.vis-menu .vis-open').click();
 await page.waitForTimeout(250);
-await bio.locator('.vis-toggle').click();
-await page.waitForTimeout(1500);
-const afterHide = await page.evaluate(() => {
-  const el = document.querySelector('#artist-view [data-vis="bio"]');
-  return { off: el.classList.contains('vis-off'), label: el.querySelector('.vis-toggle').textContent };
-});
-ok(afterHide.off, 'hiding fades the block on your own page');
-ok(/show it/.test(afterHide.label), `and the switch offers it back ("${afterHide.label}")`);
+ok(!(await page.evaluate(() => document.querySelector('.vis-menu .vis-pop').hidden)), 'clicking opens it');
+// the bug this replaces: moving the cursor onto the control must not close it
+await page.locator('.vis-menu .vis-item').first().hover();
+await page.waitForTimeout(300);
+ok(!(await page.evaluate(() => document.querySelector('.vis-menu .vis-pop').hidden)),
+  'and it does not vanish as you reach for it');
+
+// hide the bio from the menu
+await page.locator('.vis-menu input[data-k="bio"]').uncheck();
+// under the confirmation's own lifetime, or this asserts that a note which has
+// already faded is showing
+await page.waitForTimeout(900);
+const afterHide = await page.evaluate(() => ({
+  off: document.querySelector('#artist-view [data-vis="bio"]')?.classList.contains('vis-off'),
+  saved: !document.querySelector('.vis-menu .vis-foot')?.hidden,
+}));
+ok(afterHide.off, 'unticking fades the block on your own page');
+ok(afterHide.saved, 'and says it saved');
+await page.screenshot({ path: process.argv[3] + '/vis-menu.png' });
+
+// it really is hidden from a visitor// close the menu before reaching past it: an open dropdown covers what is under
+// it, which is what a dropdown does
+await page.keyboard.press('Escape');
+await page.waitForTimeout(250);
+ok(await page.evaluate(() => document.querySelector('.vis-menu .vis-pop').hidden),
+  'Escape closes the menu');
 
 // it really is hidden from a visitor
 await page.locator('#av-asvisitor').click();
@@ -89,11 +107,16 @@ await page.locator('#av-exit-visitor').click();
 await page.waitForTimeout(2400);
 const backOwn = await page.evaluate(() => !!document.querySelector('#artist-view [data-vis="bio"]'));
 ok(backOwn, 'the owner can still see it, so it can be brought back');
-await page.locator('#artist-view [data-vis="bio"] .vis-toggle').click();
-await page.waitForTimeout(1400);
+await page.locator('.vis-menu .vis-open').click();
+await page.waitForTimeout(250);
+await page.locator('.vis-menu input[data-k="bio"]').check();
+await page.waitForTimeout(1500);
 ok(!(await page.evaluate(() => document.querySelector('#artist-view [data-vis="bio"]').classList.contains('vis-off'))),
   'and bringing it back works');
 await page.screenshot({ path: process.argv[3] + '/storefront-vis.png' });
+// the menu is still open over the owner buttons; shut it before reaching past
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
 
 console.log('\n-- the preview bar lets go --');
 await page.locator('#av-customize').click();
