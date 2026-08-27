@@ -3439,8 +3439,16 @@ function renderWizardStep() {
   // the site without agreeing, which is the one thing this step exists to
   // prevent. Nobody is trapped, though. Signing out is offered right there,
   // and that is the honest pair of options: agree, or leave.
+  // ONE expression governs both doors. Hiding the X alone left Escape working,
+  // so the step that exists to be unskippable was skippable by one keypress —
+  // and b7981e6's own note said a modal that must not close on Escape "has to
+  // say so". This is it saying so, declaratively, next to the other half:
+  // separate statements in separate places is how the two drift apart, which is
+  // the shape we have now found five times in a day. (ajiwai-ea's catch.)
+  const locked = step.key === 'terms';
   const closeX = $('auth-close');
-  if (closeX) closeX.hidden = step.key === 'terms';
+  if (closeX) closeX.hidden = locked;
+  $('auth-pop')?.toggleAttribute('data-nodismiss', locked);
   step.mount?.();
   $('wz-next').addEventListener('click', async () => {
     const err = step.validate();
@@ -9442,6 +9450,10 @@ function initMarketplaceUi() {
     const bar = document.getElementById('rw-preview-bar');
     if (bar && !bar.hidden) { returnToRoomEditor(); return; }
     const open = [...document.querySelectorAll('[id$="-pop"], #photo-view')]
+      // data-nodismiss opts a modal out of the sweep. The escape hatch must not
+      // open a gate: a step that refuses to be skipped says so on the element,
+      // and this handler asks rather than knowing anything about which ones.
+      .filter((el) => !el.hasAttribute('data-nodismiss'))
       .filter((el) => !el.hidden && getComputedStyle(el).display !== 'none'
         && el.getBoundingClientRect().width > 2);
     if (!open.length) return;

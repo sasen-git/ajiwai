@@ -57,6 +57,22 @@ const gate = await page.evaluate(() => ({
 ok(gate.x, 'the X is gone, so it cannot be dismissed unread');
 ok(gate.out, 'but signing out is offered, so nobody is trapped');
 
+// Escape must not open the gate. This is the exact hole the first version had:
+// the X was hidden but the global Escape sweep still matched #auth-pop, so one
+// keypress dismissed a step whose whole purpose is being unskippable.
+//
+// This runs HERE, before agreeing, or it tests nothing: further down the page
+// the gate is satisfied and pressing Escape proves only that a closed modal
+// stays closed.
+ok(await page.evaluate(() => document.getElementById('auth-pop').hasAttribute('data-nodismiss')),
+  'the pop says it cannot be dismissed, rather than the handler knowing which one it is');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+ok(await page.evaluate(() => !document.getElementById('auth-pop').hidden),
+  'and Escape does not dismiss the rules');
+ok(!(await page.evaluate(async () => !!(await fetch('/api/me').then((r) => r.json())).user?.termsAt)),
+  'nothing was recorded as agreed by pressing it');
+
 // the optional one alone is not enough
 await page.locator('#tm-promo').check();
 await page.waitForTimeout(200);
@@ -93,6 +109,18 @@ const inSettings = await page.evaluate(() => {
 });
 console.log('  edit buttons: ' + JSON.stringify(inSettings));
 ok(!inSettings.some((t) => /rule|terms|before you start/.test(t)), 'it never appears as an edit panel');
+
+// A GATE, not a curtain: the server refuses the act the rules are about, so a
+// browser that skipped the page cannot list work anyway.
+{
+  const status = await page.evaluate(async () => {
+    const r = await fetch('/api/listings', { method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'save', title: 'x', widthCm: 10, heightCm: 10, priceCents: 100 }) });
+    return r.status;
+  });
+  ok(status === 200, `an agreed artist can list (${status})`);
+}
 
 // the server refuses a forged partial agreement
 const forged = await page.evaluate(async () => {

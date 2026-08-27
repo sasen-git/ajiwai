@@ -93,6 +93,16 @@ export async function onRequestPost(context) {
   const user = await currentUser(context);
   if (!user) return json({ error: 'sign in first' }, 401);
   if (!(user.roles || '').includes('artist')) return json({ error: 'artists only' }, 403);
+  // The house rules are a GATE, and a gate enforced only in a browser is a
+  // curtain: every check in js/app.js runs on a machine the visitor controls.
+  // Listing is the act the rules are actually about, since it is where "this is
+  // my own work" and "it may be analysed to match it to rooms" become claims
+  // about a specific picture. So it is refused here, where it cannot be
+  // skipped, rather than only being asked for at the door. (ajiwai-ea's point.)
+  if (!user.terms_at) {
+    return json({ error: 'terms_required',
+      message: 'agree to the house rules before listing work' }, 403);
+  }
   let body = {};
   try { body = await context.request.json(); } catch { /* 400 below */ }
   const db = context.env.DB;
