@@ -1,0 +1,116 @@
+// Deciding what the storefront shows, from the storefront.
+//   MYID=<local user id> node dev/check-storefront-visibility.mjs <jar> <shots>
+// Also covers the preview bar's teardown on navigation, which is the bug this
+// pairs with: a fixed bar that nothing removed when you walked away from the room.
+// Lives in dev/ and is not in scripts/stage.mjs, so it never deploys.
+import { chromium } from 'playwright';
+import { quietContext } from '/Users/sasenefrem/Ajiwai/dev/quiet-page.mjs';
+import fs from 'fs';
+const cookies = [];
+for (const line of fs.readFileSync(process.argv[2], 'utf8').split('\n')) {
+  if (!line || (line.startsWith('#') && !line.startsWith('#HttpOnly_'))) continue;
+  const p = line.replace(/^#HttpOnly_/, '').split('\t');
+  if (p.length >= 7) cookies.push({ name: p[5], value: p[6], domain: 'localhost', path: '/' });
+}
+const fail = [];
+const ok = (c, m) => { console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) fail.push(m); };
+const b = await chromium.launch();
+const ctx = await quietContext(b, { viewport: { width: 1400, height: 980 } });
+await ctx.addCookies(cookies);
+const page = await ctx.newPage();
+page.on('pageerror', (e) => console.log('  [pageerror]', String(e).slice(0, 180)));
+const ME = process.env.MYID;
+// Fail loudly rather than navigating to artist=undefined, getting a 404 and an
+// empty page, and reporting it as "no hideable blocks". A missing fixture must
+// not look like a broken feature.
+if (!ME) { console.error('set MYID: curl -s -b <jar> <base>/api/me'); process.exit(2); }
+
+// make sure there is a bio and links to hide
+await page.goto('http://localhost:8788/app', { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+await page.evaluate(async () => {
+  await fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' },
+    // the basics section refuses to save without a photo, so the fixture brings
+    // a 1x1 one rather than discovering that as a mystery 400
+    body: JSON.stringify({ section: 'basics', displayName: 'sasen',
+      avatar: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==',
+      bio: 'Painter of quiet rooms.', links: 'https://instagram.com/someone',
+      languages: 'English, French', city: 'Montreal', country: 'Canada', showCity: true }) });
+});
+
+console.log('\n-- the control --');
+await page.goto(`http://localhost:8788/app?tab=artist&artist=${ME}`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(2600);
+const blocks = await page.evaluate(() => [...document.querySelectorAll('#artist-view [data-vis]')]
+  .map((b) => ({ key: b.dataset.vis, off: b.classList.contains('vis-off'), btn: !!b.querySelector('.vis-toggle') })));
+console.log('  ' + JSON.stringify(blocks));
+ok(blocks.length >= 3, `hideable blocks are marked (${blocks.length})`);
+ok(blocks.every((x) => x.btn), 'each one carries its own switch');
+const hoverHidden = await page.evaluate(() => {
+  const t = document.querySelector('#artist-view [data-vis] .vis-toggle');
+  return getComputedStyle(t).opacity;
+});
+ok(Number(hoverHidden) === 0, `the switch is out of the way until reached for (opacity ${hoverHidden})`);
+
+// hide the bio
+const bio = page.locator('#artist-view [data-vis="bio"]');
+await bio.hover();
+await page.waitForTimeout(250);
+await bio.locator('.vis-toggle').click();
+await page.waitForTimeout(1500);
+const afterHide = await page.evaluate(() => {
+  const el = document.querySelector('#artist-view [data-vis="bio"]');
+  return { off: el.classList.contains('vis-off'), label: el.querySelector('.vis-toggle').textContent };
+});
+ok(afterHide.off, 'hiding fades the block on your own page');
+ok(/show it/.test(afterHide.label), `and the switch offers it back ("${afterHide.label}")`);
+
+// it really is hidden from a visitor
+await page.locator('#av-asvisitor').click();
+await page.waitForTimeout(2600);
+const asVisitor = await page.evaluate(() => ({
+  bio: !!document.querySelector('#artist-view #pf-bio'),
+  toggles: document.querySelectorAll('#artist-view .vis-toggle').length,
+}));
+ok(!asVisitor.bio, 'a visitor does not see the hidden bio');
+ok(asVisitor.toggles === 0, 'and sees no switches');
+
+// and the server really dropped it
+const api = await page.evaluate(async (id) => {
+  const d = await fetch(`/api/artists?id=${id}`).then((r) => r.json());
+  return { bio: d.artist.bio, hidden: d.artist.hidden };
+}, ME);
+console.log('  ' + JSON.stringify(api));
+ok(api.bio === '', 'the API blanks it rather than trusting the page to hide it');
+ok((api.hidden || []).includes('bio'), 'and says which sections are hidden');
+
+// put it back
+await page.locator('#av-exit-visitor').click();
+await page.waitForTimeout(2400);
+const backOwn = await page.evaluate(() => !!document.querySelector('#artist-view [data-vis="bio"]'));
+ok(backOwn, 'the owner can still see it, so it can be brought back');
+await page.locator('#artist-view [data-vis="bio"] .vis-toggle').click();
+await page.waitForTimeout(1400);
+ok(!(await page.evaluate(() => document.querySelector('#artist-view [data-vis="bio"]').classList.contains('vis-off'))),
+  'and bringing it back works');
+await page.screenshot({ path: process.argv[3] + '/storefront-vis.png' });
+
+console.log('\n-- the preview bar lets go --');
+await page.locator('#av-customize').click();
+await page.waitForTimeout(2600);
+await page.locator('#rw-view').click();
+await page.waitForTimeout(2400);
+ok(await page.evaluate(() => !document.getElementById('rw-preview-bar').hidden), 'previewing');
+await page.locator('.tab[data-tab="gallery"]').first().click();
+await page.waitForTimeout(1600);
+const afterNav = await page.evaluate(() => ({
+  bar: !document.getElementById('rw-preview-bar')?.hidden,
+  editor: !document.getElementById('room-pop').hidden,
+  tab: document.querySelector('.tab.active')?.dataset.tab,
+}));
+console.log('  ' + JSON.stringify(afterNav));
+ok(!afterNav.bar, 'walking to another tab takes the bar with it');
+ok(!afterNav.editor, 'and does NOT pop the editor open over that tab');
+await b.close();
+console.log(fail.length ? `\n${fail.length} FAILED` : '\nall passed');
+process.exit(fail.length ? 1 : 0);

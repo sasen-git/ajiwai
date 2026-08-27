@@ -3993,3 +3993,35 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
 .av-links a:hover { color: var(--logo-blue, #0000f6); border-color: var(--logo-blue, #0000f6); }
 body.room-full .av-langs { color: var(--room-muted); }
 body.room-full .av-links a { color: var(--room-ink); border-color: var(--room-line); }
+
+/* ---- deciding what your storefront shows, on your storefront ----
+   The control appears when you reach for the block, so the page reads as a
+   page rather than as a form with checkboxes down the side. A hidden section
+   stays visible to its owner, faded and labelled: a section you cannot see is
+   one you cannot bring back. */
+.vis-block { position: relative; }
+.vis-block .vis-toggle {
+  position: absolute; top: 50%; right: -0.2rem; transform: translate(100%, -50%);
+  opacity: 0; pointer-events: none;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card, #fff); color: var(--muted);
+  font: inherit; font-size: 0.68rem; padding: 0.05rem 0.5rem;
+  cursor: pointer; white-space: nowrap;
+  transition: opacity 0.15s, color 0.15s, border-color 0.15s;
+}
+.vis-block:hover .vis-toggle,
+.vis-block:focus-within .vis-toggle,
+.vis-block.vis-off .vis-toggle { opacity: 1; pointer-events: auto; }
+.vis-block .vis-toggle:hover {
+  color: var(--logo-blue, #0000f6); border-color: var(--logo-blue, #0000f6);
+}
+.vis-block.vis-off { opacity: 0.42; }
+.vis-block.vis-off .vis-toggle { opacity: 0.9; }
+body.room-full .vis-block .vis-toggle {
+  background: rgba(0, 0, 0, 0.5); color: var(--room-ink); border-color: var(--room-line);
+}
+/* the toggle hangs to the right; on a phone there is no room for that */
+@media (max-width: 820px) {
+  .vis-block .vis-toggle { position: static; transform: none; opacity: 1;
+    pointer-events: auto; margin-left: 0.4rem; display: inline-block; }
+}

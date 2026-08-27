@@ -164,6 +164,8 @@ export async function onRequestPost(context) {
       likes: !!body.likes, follows: !!body.follows,
       followers: !!body.followers, purchases: !!body.purchases,
       links: body.links !== false, languages: body.languages !== false,
+      bio: body.bio !== false, tags: body.tags !== false,
+      practice: body.practice !== false,
     };
     await db.prepare('UPDATE users SET public_profile = ?, pub_sections = ? WHERE id = ?')
       .bind(body.publicProfile === false ? 0 : 1, JSON.stringify(pub), user.id).run();

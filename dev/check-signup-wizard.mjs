@@ -19,6 +19,20 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('  [pageerror]', String(e).slice(0, 200)));
 await page.goto('http://localhost:8788/app', { waitUntil: 'networkidle' });
 await page.waitForTimeout(1800);
+// Start from a known state. Another suite writes languages onto this same
+// fixture account, and the wizard correctly pre-fills from it, so asserting an
+// absolute list here made this test depend on what ran before it.
+await page.evaluate(async () => {
+  await fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ section: 'basics', displayName: 'sasen',
+      avatar: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==',
+      bio: 'Painter of quiet rooms.', links: '', languages: '',
+      city: 'Montreal', country: 'Canada', showCity: true }) });
+});
+// reload, because the POST changes the server and not this page's in-memory
+// `account`, which is what the wizard pre-fills from
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForTimeout(1600);
 // open the profile editor at the basics step
 await page.evaluate(() => window.__artFns.startWizard('basics'));
 await page.waitForTimeout(1200);

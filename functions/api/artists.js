@@ -37,8 +37,18 @@ export async function onRequestGet(context) {
     // the database. Default is SHOWN: someone who typed their instagram in
     // meant it to be found, and a default of hidden is how the old version
     // managed to collect them and display them nowhere.
-    if (pub.links === false) detail.artist.links = '';
-    if (pub.languages === false) detail.artist.languages = '';
+    //
+    // `hidden` travels with the card so the owner's own page can show the
+    // switches in the right positions without a second request, and so a
+    // visitor's copy carries the same list with nothing in it to reveal.
+    const HIDEABLE = ['links', 'languages', 'bio', 'tags', 'practice'];
+    const hidden = HIDEABLE.filter((k) => pub[k] === false);
+    for (const k of hidden) {
+      if (k === 'tags') detail.artist.tags = [];
+      else if (k === 'practice') detail.artist.practice = {};
+      else detail.artist[k] = '';
+    }
+    detail.artist.hidden = hidden;
     // Counts are public even where the lists are private — the storefront head
     // shows both numbers to everyone, signed in or not.
     detail.artist.followers = Number(u.fc || 0);

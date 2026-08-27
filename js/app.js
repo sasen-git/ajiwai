@@ -2568,6 +2568,63 @@ const VIS_SELECT = (id, val) => `
     <option value="private"${val === 'private' || !val ? ' selected' : ''}>keep completely private</option>
   </select>`;
 
+// Deciding what the storefront shows, ON the storefront.
+//
+// A settings form is the wrong place to answer "should this appear": it asks
+// you to picture the page and remember what is on it. Standing on your own
+// page and pointing at the thing is the whole question. So each hideable block
+// carries data-vis, and on your own page each one gets a small control that
+// appears when you reach for it. Hidden blocks stay visible TO YOU, faded and
+// labelled, because a section you cannot see is a section you cannot bring
+// back.
+//
+// The switch writes the same pub_sections the settings form does; they are two
+// doors into one setting, not two settings.
+const VIS_LABEL = {
+  bio: 'your bio', links: 'your links', languages: 'the languages you speak',
+  tags: 'your tags', practice: 'your practice line',
+};
+
+function wireStorefrontVisibility(av, card) {
+  const hidden = new Set(card.hidden ?? []);
+  for (const block of av.querySelectorAll('[data-vis]')) {
+    const key = block.dataset.vis;
+    const off = hidden.has(key);
+    block.classList.add('vis-block');
+    block.classList.toggle('vis-off', off);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vis-toggle';
+    btn.title = off ? `show ${VIS_LABEL[key] || key} on your storefront`
+      : `hide ${VIS_LABEL[key] || key} from your storefront`;
+    btn.textContent = off ? 'hidden \u00b7 show it' : 'hide';
+    block.appendChild(btn);
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const now = !block.classList.contains('vis-off');   // hiding it
+      btn.disabled = true;
+      const next = { ...(account.pubSections ?? {}), [key]: !now };
+      const r = await fetch('/api/profile', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ section: 'privacy',
+          publicProfile: account.publicProfile !== false,
+          likes: !!next.likes, follows: !!next.follows, followers: !!next.followers,
+          purchases: !!next.purchases,
+          links: next.links !== false, languages: next.languages !== false,
+          bio: next.bio !== false, tags: next.tags !== false,
+          practice: next.practice !== false }),
+      }).catch(() => null);
+      btn.disabled = false;
+      if (!r || !r.ok) { showFlash('could not save that, try again'); return; }
+      setAccount((await r.json()).user);
+      block.classList.toggle('vis-off', now);
+      btn.textContent = now ? 'hidden \u00b7 show it' : 'hide';
+      btn.title = now ? `show ${VIS_LABEL[key] || key} on your storefront`
+        : `hide ${VIS_LABEL[key] || key} from your storefront`;
+    });
+  }
+}
+
 // The storefront's version of the same links: real anchors, labelled by host.
 // They were collected at signup, stored, and sent to the client on the artist
 // card, and then never rendered by anything, which is why nobody could tell
@@ -2578,7 +2635,7 @@ const VIS_SELECT = (id, val) => `
 function storefrontLinks(raw) {
   const rows = splitList(raw).map(normaliseLink).filter((r) => r.url).slice(0, LINK_MAX);
   if (!rows.length) return '';
-  return `<p class="av-links">${rows.map((r) =>
+  return `<p class="av-links" data-vis="links">${rows.map((r) =>
     `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(r.host)}</a>`)
     .join('')}</p>`;
 }
@@ -4749,6 +4806,19 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
       studio = d.studio ?? {};
     } catch { /* offline */ }
     if (!card) return;
+    // The API blanks whatever you have hidden, which is right for every other
+    // reader and wrong for you: a hidden section would simply not be on the
+    // page, and a section that is not on the page cannot be brought back. Your
+    // own copy is restored from `account`, which already holds all of it.
+    // asVisitor is excluded on purpose, since that view exists to answer "what
+    // does someone else see" and restoring here would make it lie.
+    if (own && !asVisitor && account) {
+      if (account.bio) card.bio = account.bio;
+      if (account.links) card.links = account.links;
+      if (account.languages) card.languages = account.languages;
+      if ((account.tags ?? []).length) card.tags = account.tags;
+      if (Object.keys(account.practice ?? {}).length) card.practice = account.practice;
+    }
     try {
       works = (await (await fetch(`/api/artworks?artist=${encodeURIComponent(artistId)}`)).json()).artworks ?? [];
     } catch { /* none */ }
@@ -4909,14 +4979,14 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
     soldAll.length ? `${soldAll.length} sale${soldAll.length === 1 ? '' : 's'}` : '',
     collected?.length ? `${collected.length} collected` : '',
   ].filter(Boolean).join(' · ')}</button></p>` : ''}
-        <p id="pf-tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
-        ${card.bio ? `<p id="pf-bio">${esc(card.bio)}</p>` : ''}
-        <p class="artist-meta">${[
+        <p id="pf-tags" data-vis="tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
+        ${card.bio ? `<p id="pf-bio" data-vis="bio">${esc(card.bio)}</p>` : ''}
+        <p class="artist-meta" data-vis="practice">${[
     p.years, p.training,
     p.commissions ? 'commissions open' : '',
     (p.types ?? []).slice(0, 3).join(', '),
   ].filter(Boolean).map(esc).join(' · ')}</p>
-        ${card.languages ? `<p class="av-langs">speaks ${esc(splitList(card.languages).join(' · '))}</p>` : ''}
+        ${card.languages ? `<p class="av-langs" data-vis="languages">speaks ${esc(splitList(card.languages).join(' · '))}</p>` : ''}
         ${storefrontLinks(card.links)}
         ${studio.listening || playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
     ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening || 'in the studio')}</a>`
@@ -4974,6 +5044,10 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
     </div>` : ''}
     ${isDemo || own ? '' : '<p class="av-report"><button type="button" id="av-report">report this seller</button></p>'}
     ${own && asVisitor ? '<button type="button" id="av-exit-visitor">← exit visitor view</button>' : ''}`;
+  // Your own page shows what a visitor would not, so a hidden section can be
+  // brought back. asVisitor deliberately does NOT do this: that view is the
+  // answer to "what does someone else see", and restoring here would make it lie.
+  if (own && !asVisitor) wireStorefrontVisibility(av, card);
   collapseTagRow(av.querySelector('#pf-tags'));
   $('av-customize')?.addEventListener('click', () => openRoomEditor());
   $('av-manage')?.addEventListener('click', () => switchTab('studio'));
@@ -5475,14 +5549,23 @@ function showRoomPreviewBar() {
     bar.innerHTML = `<span>previewing your room</span>
       <button type="button" class="btn small solid" id="rw-preview-back">\u2190 back to customize</button>`;
     document.body.appendChild(bar);
-    bar.querySelector('#rw-preview-back').addEventListener('click', hideRoomPreviewBar);
+    bar.querySelector('#rw-preview-back').addEventListener('click', returnToRoomEditor);
   }
   bar.hidden = false;
 }
 
-function hideRoomPreviewBar() {
+// TWO functions, because leaving a preview has two meanings and one of them
+// must not reopen anything. Going BACK means "I have looked, return me to the
+// editor"; navigating away means "I am done, the preview is over". Merging
+// them, which is how this shipped, made switchTab unable to dismiss the bar
+// without popping the room editor open over Explore. (ajiwai-ea's catch.)
+function dismissRoomPreview() {
   const bar = document.getElementById('rw-preview-bar');
   if (bar) bar.hidden = true;
+}
+
+function returnToRoomEditor() {
+  dismissRoomPreview();
   // the editor was only hidden, never torn down, so every unsaved choice is
   // still sitting in it
   if (document.getElementById('room-pop')) {
@@ -5492,7 +5575,7 @@ function hideRoomPreviewBar() {
 }
 
 function closeRoomEditor() {
-  hideRoomPreviewBar();
+  dismissRoomPreview();
   $('room-pop').hidden = true;
   document.body.classList.remove('modal-open');
 }
@@ -9145,6 +9228,10 @@ function initMarketplaceUi() {
   // which is a thing a person should never have to do to leave a picture.
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    // A room preview is not a -pop, so the sweep below cannot see it. Escape
+    // there means the same as its own button: done looking, back to the editor.
+    const bar = document.getElementById('rw-preview-bar');
+    if (bar && !bar.hidden) { returnToRoomEditor(); return; }
     const open = [...document.querySelectorAll('[id$="-pop"], #photo-view')]
       .filter((el) => !el.hidden && getComputedStyle(el).display !== 'none'
         && el.getBoundingClientRect().width > 2);
@@ -11422,6 +11509,9 @@ function switchTab(name) {
   // the top of the document behind a floating header and always reaches the
   // fold. Read the view's own hidden flag rather than the name, so a narrow
   // screen showing the desktop-only notice instead never enters room mode.
+  // A preview belongs to the room. Walking out of the room ends it, and must
+  // not drag the editor along to the page they walked to.
+  if (name !== 'artist') dismissRoomPreview();
   const inRoom = name === 'artist' && !$('artist-view').hidden;
   document.body.classList.toggle('room-full', inRoom);
   if (inRoom) measureHeader();
