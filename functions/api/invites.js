@@ -49,7 +49,11 @@ export async function onRequestGet(context) {
     redeemedBy: i.redeemed_by || '',
     redeemedEmail: i.redeemed_email || '',
     redeemedAt: i.redeemed_at || null,
+    // The roles they actually chose, not a boolean. `joinedAsArtist` flattened
+    // "buyer,artist" into one ARTIST badge, which reads as "they signed up as
+    // an artist" to the person who remembers picking both.
     joinedAsArtist: !!(i.redeemed_roles || '').includes('artist'),
+    redeemedRoles: String(i.redeemed_roles || '').split(',').map((r) => r.trim()).filter(Boolean),
   }));
   return json({
     invites,

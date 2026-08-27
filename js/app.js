@@ -2530,7 +2530,16 @@ const OPTS = {
     'Expressionist', 'Surrealist', 'Conceptual', 'Documentary', 'Geometric',
     'Folk or traditional', 'Pop art', 'Landscape', 'Portraiture', 'Still life', 'Other'],
   training: ['', 'Professionally trained', 'Self-taught', 'Both'],
-  offering: ['', 'Originals', 'Prints', 'Both'],
+  // No `offering`. Ajiwai lists original work only for now, so "Originals /
+  // Prints / Both" was a question with one true answer, asked of every artist
+  // and every buyer. Removed rather than reduced to a single option: a select
+  // you cannot answer wrongly is furniture.
+  languages: ['English', 'French', 'Spanish', 'Portuguese', 'German', 'Italian',
+    'Dutch', 'Swedish', 'Polish', 'Russian', 'Ukrainian', 'Turkish', 'Greek',
+    'Arabic', 'Hebrew', 'Farsi', 'Hindi', 'Urdu', 'Bengali', 'Tamil', 'Punjabi',
+    'Mandarin', 'Cantonese', 'Japanese', 'Korean', 'Vietnamese', 'Thai',
+    'Tagalog', 'Indonesian', 'Malay', 'Swahili', 'Amharic', 'Yoruba', 'Igbo',
+    'Hausa', 'Somali', 'Tigrinya', 'Haitian Creole', 'American Sign Language'],
   price: ['', 'Under $100', '$100–500', '$500–2,000', '$2,000–10,000', '$10,000+'],
   ethnicity: ['Black or African descent', 'East Asian', 'South Asian', 'Southeast Asian',
     'Middle Eastern or North African', 'Indigenous', 'Latino/a/e or Hispanic',
@@ -2545,6 +2554,10 @@ const OPTS = {
     'Original works', 'Commissions open', 'LGBTQ+ artist', 'Black-owned studio'],
 };
 
+// Stored as a comma-separated string for both languages and links, which is
+// what every reader of these fields already expects. Only the EDITOR changes.
+const splitList = (v) => String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -2554,6 +2567,170 @@ const VIS_SELECT = (id, val) => `
     <option value="discover"${val === 'discover' ? ' selected' : ''}>discovery only, not displayed</option>
     <option value="private"${val === 'private' || !val ? ' selected' : ''}>keep completely private</option>
   </select>`;
+
+// Links, one per box, with a new empty box appearing as you fill the last one.
+//
+// They used to be one comma-separated field, which had two problems. Nobody
+// could tell where the links went afterwards, because a single string is hard
+// to render as anything but a single string; and "instagram.com/me,
+// mysite.com" is indistinguishable from a sentence, so nothing could safely
+// turn it into an anchor. One box per link makes each one a thing that can be
+// checked, labelled by its host, and linked.
+const LINK_MAX = 6;
+
+// Accepts what people actually type: "mysite.com", "www.mysite.com/x",
+// "https://mysite.com". Anything without a dot-and-suffix is not a link, and
+// javascript: and data: are never one no matter how they are written.
+function normaliseLink(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return { empty: true };
+  if (/^(javascript|data|vbscript):/i.test(v)) return { error: 'that is not a web address' };
+  const withScheme = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  let u;
+  try { u = new URL(withScheme); } catch { return { error: 'that does not look like a link' }; }
+  if (!/^[^.\s]+(\.[^.\s]+)+$/.test(u.hostname)) return { error: 'that does not look like a link' };
+  return { url: u.href, host: u.hostname.replace(/^www\./, '') };
+}
+
+const linkFieldsRow = (id, values = []) => `
+  <div class="link-fields" id="${id}">
+    ${[...values, ''].slice(0, LINK_MAX).map((v) => `
+      <div class="lf-row">
+        <input class="lf-input" type="url" inputmode="url" maxlength="200"
+          placeholder="instagram.com/you" value="${esc(v)}">
+        <span class="lf-host"></span>
+        <button type="button" class="lf-x" aria-label="remove link">\u00d7</button>
+      </div>`).join('')}
+  </div>`;
+
+const readLinkFields = (id) => [...document.querySelectorAll(`#${id} .lf-input`)]
+  .map((i) => normaliseLink(i.value))
+  .filter((r) => r.url).map((r) => r.url);
+
+// null when every box is empty or valid; the first complaint otherwise
+const validateLinkFields = (id) => {
+  for (const i of document.querySelectorAll(`#${id} .lf-input`)) {
+    const r = normaliseLink(i.value);
+    if (r.error) return `${r.error}: ${i.value.trim().slice(0, 40)}`;
+  }
+  return null;
+};
+
+function wireLinkFields(id) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const rows = () => [...box.querySelectorAll('.lf-row')];
+
+  const paint = () => {
+    rows().forEach((row) => {
+      const input = row.querySelector('.lf-input');
+      const host = row.querySelector('.lf-host');
+      const r = normaliseLink(input.value);
+      row.classList.toggle('lf-bad', !!r.error);
+      // the host is the confirmation: you typed something and we understood
+      // which site it points at, before you have saved anything
+      host.textContent = r.host || '';
+      row.querySelector('.lf-x').hidden = rows().length <= 1 && r.empty;
+    });
+    // one empty box waiting at the end, and never more than one
+    const list = rows();
+    const empties = list.filter((r) => !r.querySelector('.lf-input').value.trim());
+    if (!empties.length && list.length < LINK_MAX) addRow();
+    else empties.slice(0, -1).forEach((r) => { if (r !== document.activeElement?.closest('.lf-row')) r.remove(); });
+  };
+
+  const addRow = () => {
+    const row = document.createElement('div');
+    row.className = 'lf-row';
+    row.innerHTML = `<input class="lf-input" type="url" inputmode="url" maxlength="200"
+        placeholder="another link" value="">
+      <span class="lf-host"></span>
+      <button type="button" class="lf-x" aria-label="remove link">\u00d7</button>`;
+    box.appendChild(row);
+  };
+
+  box.addEventListener('input', paint);
+  box.addEventListener('click', (e) => {
+    if (!e.target.closest('.lf-x')) return;
+    if (rows().length > 1) e.target.closest('.lf-row').remove();
+    else e.target.closest('.lf-row').querySelector('.lf-input').value = '';
+    paint();
+  });
+  paint();
+}
+
+// A row of things you add one at a time: pick from a list (or type your own),
+// and each one becomes a removable pill. Used for languages, where a single
+// free-text box meant "English, french,Spanish " arrived as one string nobody
+// could search, filter or translate.
+//
+// The value lives in the DOM as pills rather than in a variable, so re-rendering
+// a wizard step cannot lose what was already added.
+const multiAddRow = (id, options, selected = [], placeholder = 'add another…') => `
+  <div class="multi-add" id="${id}">
+    <div class="ma-pills">${selected.map((v) => `
+      <span class="ma-pill" data-v="${esc(v)}">${esc(v)}<button type="button"
+        class="ma-x" aria-label="remove ${esc(v)}">\u00d7</button></span>`).join('')}</div>
+    <div class="ma-add">
+      <select class="ma-pick">
+        <option value="">${esc(placeholder)}</option>
+        ${options.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}
+        <option value="__other">something else…</option>
+      </select>
+      <input class="ma-other" type="text" maxlength="40" placeholder="type it" hidden>
+    </div>
+  </div>`;
+
+// Reads what is in the pills, in the order they were added.
+const readMultiAdd = (id) => [...document.querySelectorAll(`#${id} .ma-pill`)]
+  .map((p) => p.dataset.v).filter(Boolean);
+
+function wireMultiAdd(id) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const pills = box.querySelector('.ma-pills');
+  const pick = box.querySelector('.ma-pick');
+  const other = box.querySelector('.ma-other');
+
+  const add = (raw) => {
+    const v = String(raw || '').trim().slice(0, 40);
+    if (!v) return;
+    // case-insensitive, so "french" cannot join "French" in the same list
+    const have = readMultiAdd(id).map((x) => x.toLowerCase());
+    if (have.includes(v.toLowerCase())) return;
+    const pill = document.createElement('span');
+    pill.className = 'ma-pill';
+    pill.dataset.v = v;
+    pill.innerHTML = `${esc(v)}<button type="button" class="ma-x" aria-label="remove">\u00d7</button>`;
+    pills.appendChild(pill);
+  };
+
+  pick.addEventListener('change', () => {
+    if (pick.value === '__other') {
+      other.hidden = false;
+      other.focus();
+    } else if (pick.value) {
+      add(pick.value);
+    }
+    if (pick.value !== '__other') pick.value = '';
+  });
+  const commitOther = () => {
+    add(other.value);
+    other.value = '';
+    other.hidden = true;
+    pick.value = '';
+  };
+  other.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); commitOther(); }
+    if (e.key === 'Escape') { other.value = ''; other.hidden = true; pick.value = ''; }
+  });
+  other.addEventListener('blur', commitOther);
+  // delegated, so pills added after wiring still remove themselves
+  pills.addEventListener('click', (e) => {
+    const x = e.target.closest('.ma-x');
+    if (x) x.closest('.ma-pill').remove();
+  });
+}
 
 const chipRow = (id, options, selected = [], customVal = '') => `
   <div class="chips" id="${id}">
@@ -2617,13 +2794,16 @@ function wizardSteps(role) {
         <label class="mini-toggle"><input type="checkbox" id="wz-showcity"${a.showCity !== false ? ' checked' : ''}> show city (uncheck for country only)</label></div>
       <div class="fld"><label>short bio <span class="opt">up to 500 characters</span></label>
         <textarea id="wz-bio" rows="3" maxlength="500">${esc(a.bio)}</textarea></div>
-      <div class="fld"><label>website & social links <span class="opt">comma separated</span></label>
-        <input id="wz-links" maxlength="300" value="${esc(a.links)}"></div>
-      <div class="fld"><label>languages spoken</label>
-        <input id="wz-langs" maxlength="160" value="${esc(a.languages)}"></div>
+      <div class="fld"><label>website &amp; social links <span class="opt">one per box</span></label>
+        ${linkFieldsRow('wz-links', splitList(a.links))}
+        <p class="wz-hint">these appear on your storefront under your name; each one becomes a link.</p></div>
+      <div class="fld"><label>languages spoken <span class="opt">add as many as you like</span></label>
+        ${multiAddRow('wz-langs', OPTS.languages, splitList(a.languages), 'add a language…')}</div>
       ${!isArtist ? `<label class="mini-toggle"><input type="checkbox" id="wz-public"${a.publicProfile !== false ? ' checked' : ''}> show my profile publicly</label>` : ''}`,
     mount() {
       wireLocation('wz-loc');
+      wireMultiAdd('wz-langs');
+      wireLinkFields('wz-links');
       wiz.avatar = a.avatar || '';
       const cv = $('wz-avatar-cv');
       const cx = cv.getContext('2d');
@@ -2699,8 +2879,17 @@ function wizardSteps(role) {
     validate() {
       if (!$('wz-name').value.trim()) return 'a display name is required';
       if (!wiz.avatar) return 'a profile photo is required';
-      if (!isArtist && !readLocationParts('wz-loc').country) return 'country is required';
-      return null;
+      // Age and place are asked of everyone now. The date is never shown as a
+      // date (the storefront shows a range, a year, or nothing, by their own
+      // choice), and the city can be hidden while still being known.
+      if (!$('wz-dob').value) return 'a date of birth is required';
+      const age = Math.floor((Date.now() - new Date($('wz-dob').value)) / 31557600000);
+      if (!(age >= 13)) return 'you must be at least 13 to use ajiwai';
+      if (age > 120) return 'please check that date of birth';
+      const loc = readLocationParts('wz-loc');
+      if (!loc.country) return 'country is required';
+      if (!loc.city) return 'city is required (you can hide it below)';
+      return validateLinkFields('wz-links');
     },
     collect() {
       return {
@@ -2718,8 +2907,8 @@ function wizardSteps(role) {
         showCity: $('wz-showcity').checked,
         country: readLocationParts('wz-loc').country,
         bio: $('wz-bio').value,
-        links: $('wz-links').value,
-        languages: $('wz-langs').value,
+        links: readLinkFields('wz-links').join(', '),
+        languages: readMultiAdd('wz-langs').join(', '),
         publicProfile: isArtist ? true : $('wz-public').checked,
       };
     },
@@ -2748,11 +2937,9 @@ function wizardSteps(role) {
           <input id="wz-inspo" maxlength="240" value="${esc(p.inspiration)}"></div>
         <div class="fld-row">
           <div class="fld"><label>training</label>${selectRow('wz-training', OPTS.training, p.training)}</div>
-          <div class="fld"><label>available as</label>${selectRow('wz-offering', OPTS.offering, p.offering)}</div>
           <div class="fld"><label>typical price range</label>${selectRow('wz-price', OPTS.price, p.priceRange)}</div>
         </div>
         <label class="mini-toggle"><input type="checkbox" id="wz-comm"${p.commissions ? ' checked' : ''}> I accept commissions</label>
-        <label class="mini-toggle"><input type="checkbox" id="wz-collab"${p.collabs ? ' checked' : ''}> open to collaborations & exhibitions</label>
         <label class="mini-toggle ai-confirm"><input type="checkbox" id="wz-ai"${p.aiConfirm ? ' checked' : ''}>
           I confirm the artwork I upload is my original work and is not primarily generated using generative AI.</label>`,
       mount() { wireChips('wz-types'); wireChips('wz-styles'); },
@@ -2767,10 +2954,8 @@ function wizardSteps(role) {
           themes: $('wz-themes').value,
           inspiration: $('wz-inspo').value,
           training: $('wz-training').value,
-          offering: $('wz-offering').value,
           priceRange: $('wz-price').value,
           commissions: $('wz-comm').checked,
-          collabs: $('wz-collab').checked,
           aiConfirm: $('wz-ai').checked,
         };
       },
@@ -2850,10 +3035,7 @@ function wizardSteps(role) {
           ${chipRow('wz-pstyles', OPTS.styles, pf.styles ?? [])}</div>
         <div class="fld"><label>colors you tend to like</label>
           <input id="wz-pcolors" maxlength="160" value="${esc(pf.colors)}"></div>
-        <div class="fld-row">
-          <div class="fld"><label>price range</label>${selectRow('wz-pprice', OPTS.price, pf.priceRange)}</div>
-          <div class="fld"><label>shopping for</label>${selectRow('wz-poffer', OPTS.offering, pf.offering)}</div>
-        </div>
+        <div class="fld"><label>price range</label>${selectRow('wz-pprice', OPTS.price, pf.priceRange)}</div>
         <label class="mini-toggle"><input type="checkbox" id="wz-pcomm"${pf.commissions ? ' checked' : ''}> open to commissioning work</label>
         <div class="fld"><label>artist communities you'd especially like to support</label>
           <input id="wz-psupport" maxlength="240" value="${esc(pf.support)}"></div>`,
@@ -2866,7 +3048,6 @@ function wizardSteps(role) {
           styles: readChips('wz-pstyles').values,
           colors: $('wz-pcolors').value,
           priceRange: $('wz-pprice').value,
-          offering: $('wz-poffer').value,
           commissions: $('wz-pcomm').checked,
           support: $('wz-psupport').value,
         };
@@ -2994,7 +3175,10 @@ function renderWizardStep() {
     <div class="wz-body">${step.html}</div>
     <p class="wz-error" id="wz-error"></p>
     <div class="wz-nav">
-      ${step.skippable && !wiz.edit ? '<button type="button" class="ghost-btn" id="wz-skip">skip for now</button>' : '<span></span>'}
+      <div class="wz-nav-left">
+        ${wiz.idx > 0 && !wiz.edit ? '<button type="button" class="ghost-btn" id="wz-back">\u2190 back</button>' : ''}
+        ${step.skippable && !wiz.edit ? '<button type="button" class="ghost-btn" id="wz-skip">skip for now</button>' : ''}
+      </div>
       <button type="button" class="btn small solid go" id="wz-next">
         ${wiz.edit || wiz.idx === wiz.steps.length - 1 ? 'done ✓' : 'continue'}</button>
     </div>`;
@@ -3019,6 +3203,15 @@ function renderWizardStep() {
   });
   $('wz-skip')?.addEventListener('click', () => {
     wiz.idx += 1;
+    renderWizardStep();
+  });
+  // Back re-renders the previous step from `account`, which every completed
+  // step has already been saved into. So going back shows what you actually
+  // entered rather than an empty form, and nothing is lost by wandering: the
+  // step you leave has been saved since you pressed continue on it.
+  $('wz-back')?.addEventListener('click', () => {
+    wiz.idx = Math.max(0, wiz.idx - 1);
+    wiz.steps = wizardSteps(wiz.role);      // rebuild against the saved account
     renderWizardStep();
   });
   $('wizard').scrollTop = 0;
@@ -3342,6 +3535,7 @@ function metItem(entry) {
     priceCents: entry.meta.price * 100, widthCm: entry.meta.widthCm,
     heightCm: entry.meta.heightCm, styles: entry.meta.styles ?? [],
     medium: entry.meta.medium ?? '', pxW: entry.meta.pxW, pxH: entry.meta.pxH,
+    description: entry.meta.description ?? entry.meta.credit ?? '',
     entry,
   };
 }
@@ -3352,6 +3546,7 @@ function listingItem(a) {
     artistId: a.artist.id, image: a.media[0] ?? '', priceCents: a.priceCents,
     widthCm: a.widthCm, heightCm: a.heightCm, styles: a.styles ?? [],
     tags: a.tags ?? [], medium: a.medium ?? '', listing: a,
+    description: a.description ?? '',
     // the photo's shape, not the painting's — see artImgTag
     pxW: a.pxW ?? a.photos?.[0]?.pxW ?? null,
     pxH: a.pxH ?? a.photos?.[0]?.pxH ?? null,
@@ -3495,6 +3690,40 @@ let artistsDirCache = null;
 // makes the tags an artist types worth typing: they are a way in, not decoration.
 let exploreTag = '';
 const itemText = (it) => `${it.medium} ${it.styles.join(' ')} ${(it.tags ?? []).join(' ')}`;
+
+// Search RANKS rather than merely filters. A query is a question about which
+// pieces are most relevant, and returning the matches in feed order buries the
+// answer among things that merely mention the word somewhere. It also used to
+// miss descriptions entirely, because the haystack was title + artist + medium,
+// styles and tags: a piece whose description is the only place it says
+// "wheatfield" could not be found by searching for one.
+//
+// Every token must land somewhere (AND, not OR), so a second word narrows
+// rather than widens, which is what people expect of a search box. The score is
+// the best field each token reaches, so "van gogh wheat" puts a Van Gogh titled
+// Wheatfield above a landscape merely tagged wheat.
+const searchTokens = (q) => q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+
+function searchScore(it, tokens) {
+  if (!tokens.length) return 0;
+  const title = String(it.title || '').toLowerCase();
+  const artist = String(it.artistName || '').toLowerCase();
+  const meta = itemText(it).toLowerCase();
+  const desc = String(it.description || '').toLowerCase();
+  let total = 0;
+  for (const t of tokens) {
+    let best = 0;
+    if (title.startsWith(t)) best = 10;
+    else if (title.includes(t)) best = 7;
+    if (artist.startsWith(t)) best = Math.max(best, 8);
+    else if (artist.includes(t)) best = Math.max(best, 6);
+    if (meta.includes(t)) best = Math.max(best, 3);
+    if (desc.includes(t)) best = Math.max(best, 1);
+    if (!best) return -1;                 // this token is nowhere: not a match
+    total += best;
+  }
+  return total;
+}
 const hasTag = (it, tag) => (it.tags ?? []).some((t) => t.toLowerCase() === tag.toLowerCase());
 
 // Explore shows what it is filtered by, and how to stop.
@@ -3537,12 +3766,12 @@ function exploreItems() {
   if (!account) return items;
 
   const price = $('explore-price').value;
+  const qTokens = searchTokens(exploreQ);
   let out = items.filter((it) => {
     if (!mediumSelMatches(itemText(it))) return false;
     if (exploreTag && !hasTag(it, exploreTag)) return false;
     if (exploreScope === 'saves' && !likedSet.has(it.id)) return false;
-    if (exploreQ && !`${it.title} ${it.artistName} ${itemText(it)}`
-      .toLowerCase().includes(exploreQ.toLowerCase())) return false;
+    if (qTokens.length && searchScore(it, qTokens) < 0) return false;
     if (price) {
       const [lo, hi] = price.split('-').map(Number);
       const p = (it.priceCents ?? 0) / 100;
@@ -3550,6 +3779,14 @@ function exploreItems() {
     }
     return true;
   });
+  // Relevance outranks the feed's own order: someone who has typed a query is
+  // asking a question, and "newest first" is no longer the answer to it.
+  if (qTokens.length) {
+    return out
+      .map((it) => ({ it, s: searchScore(it, qTokens) }))
+      .sort((a, b) => b.s - a.s)
+      .map((x) => x.it);
+  }
   if (exploreFeed === 'picks') {
     // Chronological, newest first, and only what they actually chose. Server
     // history for signed-in visitors; this session's picks otherwise.
@@ -7183,7 +7420,8 @@ async function renderInvites() {
             ? `<span class="inv-yes">✓ ${esc(invDay(i.redeemedAt))}</span>`
             : `<span class="inv-no">${esc(i.state === 'open' ? 'not yet' : i.state)}</span>`}</td>
           <td>${ref
-            ? `<code class="inv-ref" title="${esc(ref)}">${esc(ref.slice(0, 8))}</code>${i.joinedAsArtist ? ' <span class="inv-artist">artist</span>' : ''}`
+            ? `<code class="inv-ref" title="${esc(ref)}">${esc(ref.slice(0, 8))}</code>${(i.redeemedRoles?.length ? i.redeemedRoles : (i.joinedAsArtist ? ['artist'] : []))
+              .map((r) => `<span class="inv-artist">${esc(r)}</span>`).join('')}`
             : '<em>—</em>'}</td>
           <td><button class="ghost-btn" data-inv="${esc(i.code)}"
                 data-act="${i.revokedAt ? 'restore' : 'revoke'}">${i.revokedAt ? 'restore' : 'revoke'}</button></td>
@@ -7302,7 +7540,7 @@ function wireInvites() {
       .join(','), ...inviteRows.map((i) => [
       q(i.name || i.label), q(i.email || i.redeemedEmail), q(i.code), q(i.state),
       q(i.redeemedAt ? new Date(i.redeemedAt).toISOString().slice(0, 10) : ''),
-      q(i.redeemedBy), q(i.joinedAsArtist ? 'yes' : ''),
+      q(i.redeemedBy), q((i.redeemedRoles || []).join(' + ') || (i.joinedAsArtist ? 'artist' : '')),
     ].join(','))].join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -8811,6 +9049,33 @@ async function roomVote(choice) {
 
 function initMarketplaceUi() {
   $('art-close').addEventListener('click', closeArtPop);
+  // The artwork card was the one modal with no way out but its X. Escape did
+  // nothing and the backdrop did nothing, which is what "trying to exit it"
+  // runs into. Both close it now, matching every other modal on the page.
+  $('art-pop').addEventListener('click', (e) => {
+    if (e.target === $('art-pop')) closeArtPop();   // the backdrop, not the card
+  });
+
+  // A LAST RESORT, deliberately generic. Escape closes whatever modal is on
+  // top, whichever one it is, including any opened empty by a bug. The specific
+  // handlers above and elsewhere still run first and do the tidy version; this
+  // exists so that no state of this page can ever require a refresh to escape,
+  // which is a thing a person should never have to do to leave a picture.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = [...document.querySelectorAll('[id$="-pop"], #photo-view')]
+      .filter((el) => !el.hidden && getComputedStyle(el).display !== 'none'
+        && el.getBoundingClientRect().width > 2);
+    if (!open.length) return;
+    // topmost by stacking order, so nested modals unwind one press at a time
+    const top = open.sort((a, b) =>
+      (Number(getComputedStyle(a).zIndex) || 0) - (Number(getComputedStyle(b).zIndex) || 0)).pop();
+    top.hidden = true;
+    top.classList.remove('open');
+    if (!document.querySelector('[id$="-pop"]:not([hidden])')) {
+      document.body.classList.remove('modal-open');
+    }
+  });
   wirePhotoOverlays();
   $('my-rooms-link').addEventListener('click', () => switchTab('rooms'));
   $('saved-btn').addEventListener('click', () => switchTab('saved'));
@@ -11337,4 +11602,4 @@ init();
 
 // exposed for debugging / test drivers
 window.__art = state;
-window.__artFns = { restoreProject, drawWorkspace, renderPieceBar, setStep };
+window.__artFns = { restoreProject, drawWorkspace, renderPieceBar, setStep, startWizard };

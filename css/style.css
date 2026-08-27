@@ -3884,15 +3884,60 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
 .bug-shelf-fold > .bug-card { margin-top: 0.6rem; }
 
 /* ---- the reporter's kind chooser ---- */
-#beta-pop .bp-kinds { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; }
+/* The chooser is its own band, set off from the heading by a rule rather than
+   sitting right on top of it. Pills, matching the demo nudge: the site has one
+   shape for a small optional control and this is it. */
+#beta-pop .bp-kinds {
+  display: flex; gap: 0.4rem;
+  margin: 0 0 0.9rem; padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
 #beta-pop .bp-kind {
   flex: 1; font: inherit; font-size: 0.78rem; cursor: pointer;
-  padding: 0.22rem 0.4rem; border-radius: 999px;
+  padding: 0.3rem 0.5rem; border-radius: 999px;
   border: 1px solid var(--line); background: none; color: var(--muted);
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
 }
 #beta-pop .bp-kind:hover { color: var(--ink, #222); }
 #beta-pop .bp-kind.on {
   color: var(--logo-blue, #0000f6); border-color: var(--logo-blue, #0000f6);
   background: rgba(0, 0, 246, 0.05);
+  box-shadow: 0 2px 8px rgba(0, 0, 246, 0.08);
 }
+/* the heading no longer needs to fight the pills for the same 6px */
+#beta-pop .bp-head { margin-top: 0; }
+#beta-pop .bp-sub { margin-bottom: 0.7rem; }
+
+/* ---- wizard: back sits with skip, opposite continue ---- */
+.wz-nav-left { display: flex; gap: 1rem; align-items: center; }
+
+/* ---- add-many control (languages) ---- */
+.multi-add { display: flex; flex-direction: column; gap: 0.45rem; }
+.multi-add .ma-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.multi-add .ma-pill {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  font-size: 0.78rem; border: 1px solid var(--line); border-radius: 999px;
+  padding: 0.14rem 0.3rem 0.14rem 0.6rem; background: var(--card, #fff);
+}
+.multi-add .ma-x {
+  border: 0; background: none; cursor: pointer; color: var(--muted);
+  font-size: 0.95rem; line-height: 1; padding: 0 0.2rem;
+}
+.multi-add .ma-x:hover { color: var(--ink, #222); }
+.multi-add .ma-add { display: flex; gap: 0.5rem; align-items: center; }
+.multi-add .ma-other { flex: 1; }
+
+/* ---- links, one per box ---- */
+.link-fields { display: flex; flex-direction: column; gap: 0.4rem; }
+.link-fields .lf-row { display: flex; gap: 0.5rem; align-items: center; }
+.link-fields .lf-input { flex: 1; min-width: 0; }
+.link-fields .lf-host {
+  font-size: 0.74rem; color: var(--muted); white-space: nowrap;
+  max-width: 12ch; overflow: hidden; text-overflow: ellipsis;
+}
+.link-fields .lf-row.lf-bad .lf-input { border-color: #b4432f; }
+.link-fields .lf-x {
+  border: 0; background: none; cursor: pointer; color: var(--muted);
+  font-size: 1.05rem; line-height: 1; padding: 0 0.25rem;
+}
+.link-fields .lf-x:hover { color: var(--ink, #222); }
