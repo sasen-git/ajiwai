@@ -265,6 +265,11 @@ export async function notifyCommentLike(env, db, { comment, liker, workId }) {
  * belongs in the same list as everyone else's. It also matters practically:
  * today every account that can sign in is Sasen's, so a self-skip would mean
  * the feature never fires and looks broken to the only person who can test it.
+ *
+ * REVISIT WHEN A SECOND ACCOUNT CAN SIGN IN. At that point self-notify stops
+ * being the only way to see the bell work and starts being noise on every
+ * report the admin files themselves. This is a decision with an expiry, not a
+ * rule; the trigger is the artist invite drive going out.
  */
 export async function notifyAdminsOfReport(env, db, report) {
   try {

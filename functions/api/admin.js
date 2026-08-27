@@ -55,6 +55,22 @@ export async function onRequestGet(context) {
   // All statuses come back, not just open. Backstage needs to show the icebox
   // and what has been fixed, and the whole table is a couple of hundred rows;
   // filtering here would mean three queries to rebuild what one already has.
+  //
+  // OPEN FIRST IS LOAD-BEARING, not cosmetic. The client sorts these into
+  // shelves anyway, so the order looks decorative, but the LIMIT is now shared
+  // across every status: under plain `created_at DESC` the first row to fall
+  // off the end is the OLDEST OPEN one, which is precisely the report that has
+  // gone unanswered longest and is likeliest to be forgotten. It would not
+  // error, it would just stop being sent, and backstage cannot show what it was
+  // never given: a report could age out of the queue by being ignored long
+  // enough. Sorting open first means settled clutter can only ever displace
+  // other settled clutter. (ajiwai-ea's catch.)
+  //
+  // The COALESCE/NULLIF mirrors the mapper below, which reads a missing or
+  // empty status as 'open'. The two must agree, or a row the client shows as
+  // open sorts as resolved and drops out first, which is the same bug wearing
+  // a different hat. `status` is NOT NULL DEFAULT 'open' today, so neither
+  // branch can fire; they are here so the SQL and the mapper cannot drift.
   let bugs = [];
   try {
     const { results: bs } = await context.env.DB.prepare(
@@ -62,7 +78,9 @@ export async function onRequestGet(context) {
               viewport, screen, ua, app_version, meta, trail, created_at,
               claude_at, claude_note, resolved_at
          FROM bug_reports
-        ORDER BY created_at DESC LIMIT 200`).all();
+        ORDER BY (COALESCE(NULLIF(status, ''), 'open') = 'open') DESC,
+                 created_at DESC
+        LIMIT 200`).all();
     bugs = (bs || []).map((b) => ({
       id: b.id,
       kind: b.kind || 'bug',
