@@ -1,4 +1,5 @@
 import { analyzeImage, makeColor, colorName } from './color.js?v=8';
+import { TERMS_VERSION, TERMS_CLAUSES } from './terms-text.js?v=1';
 import { pubShows } from './pub-sections.js?v=1';
 import {
   scoreArtwork, frameSpec, resolveVibe, deriveStyles,
@@ -2060,7 +2061,11 @@ function renderAccount() {
   $('orders-btn').hidden = !account || !!account.demo;
   // Real artists find settings inside the Studio; the header gear is for
   // buyers and the demo (view-only there).
-  $('settings-btn').hidden = !account || (!account.demo && account.roles.includes('artist'));
+  // The gear is for buyers. Artists find settings inside the Studio, and the
+  // demo account is an artist, so it does not get one either: it used to,
+  // because this asked "not demo AND artist" rather than "a buyer".
+  // MUST MATCH js/header.js paintButtons; see the note on window.ajwHdr.
+  $('settings-btn').hidden = !account || account.demo || account.roles.includes('artist');
   if (account) $('signin-hint')?.classList.remove('show'); // signed in — nudge no longer needed
   if (account) $('account-name').textContent = account.name || account.email;
   // keep the pre-paint header cache current, so the next page load renders
@@ -2585,52 +2590,45 @@ const VIS_SELECT = (id, val) => `
     <option value="private"${val === 'private' || !val ? ' selected' : ''}>keep completely private</option>
   </select>`;
 
-// The facts about an artist, folded into one panel.
+// The facts about an artist: the same plain lines they always were, with the
+// longer half behind a small expand.
 //
-// They used to sit as five loose lines under the bio: practice, languages, a
-// row of link pills, counts, age. Each one is worth having and none of them is
-// worth a line of its own above the work, which is what the page is for. So the
-// line under the name keeps the three things that place someone at a glance,
-// and the rest goes in a panel that opens.
-//
-// Open by DEFAULT on a wide screen and shut on a narrow one: a laptop has room
-// to show it without pushing the art down, a phone does not.
+// A previous version boxed all of this into a card. It was wrong twice over: on
+// a dressed room the card drew its own background and the text inside stopped
+// inheriting the room's ink, so it went dark on dark; and a bordered bubble
+// under the bio reads as a widget on a page whose whole manner is plain lines.
+// The formatting here is the original formatting. The only new thing is the
+// toggle.
 function detailsPanel(card, p) {
   const langs = splitList(card.languages);
   const links = splitList(card.links).map(normaliseLink).filter((r) => r.url).slice(0, LINK_MAX);
   const community = (card.identity ?? []).slice(0, 4);
-  const counts = [
-    `${Number(card.followers ?? 0)} follower${Number(card.followers ?? 0) === 1 ? '' : 's'}`,
-    `${Number(card.following ?? 0)} following`,
-  ].join(' · ');
 
-  const col = (label, body, vis) => (body
-    ? `<div class="ad-col"${vis ? ` data-vis="${vis}"` : ''}>
-         <h4>${esc(label)}</h4>${body}</div>`
-    : '');
-
-  const cols = [
-    col('Practice', [
-      (p.types ?? []).length ? `<p>${esc((p.types ?? []).join(' · '))}</p>` : '',
-      [p.stage, p.materials].filter(Boolean).length
-        ? `<p class="ad-sub">${esc([p.stage, p.materials].filter(Boolean).join(' · '))}</p>` : '',
-    ].filter(Boolean).join('') || (p.themes ? `<p class="ad-sub">${esc(p.themes)}</p>` : ''), 'practice'),
-    col('Languages', langs.length ? `<p>${esc(langs.join(' · '))}</p>` : '', 'languages'),
-    col('Community', [
-      community.length ? `<p>${esc(community.join(' · '))}</p>` : '',
-      `<p class="ad-sub">${esc(counts)}</p>`,
-      card.age ? `<p class="ad-sub">${esc(card.age)}</p>` : '',
-    ].filter(Boolean).join('')),
-    col('Elsewhere', links.length
-      ? links.map((r) => `<p><a href="${esc(r.url)}" target="_blank"
-          rel="noopener noreferrer nofollow">${esc(r.host)} \u2197</a></p>`).join('')
-      : '', 'links'),
+  // shown always: the two lines that were there before
+  const always = [
+    langs.length
+      ? `<p class="av-langs" data-vis="languages">speaks ${esc(langs.join(' · '))}</p>` : '',
+    links.length
+      ? `<p class="av-links" data-vis="links">${links.map((r) =>
+        `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(r.host)}</a>`).join('')}</p>`
+      : '',
   ].filter(Boolean).join('');
 
-  if (!cols) return '';
-  return `<details class="artist-details"${window.innerWidth > 820 ? ' open' : ''}>
-      <summary>Artist details</summary>
-      <div class="ad-grid">${cols}</div>
+  // behind the expand: the rest, in the same plain manner
+  const more = [
+    [p.stage, p.materials].filter(Boolean).length
+      ? `<p class="av-more-line">${esc([p.stage, p.materials].filter(Boolean).join(' · '))}</p>` : '',
+    p.themes ? `<p class="av-more-line">${esc(p.themes)}</p>` : '',
+    community.length ? `<p class="av-more-line">${esc(community.join(' · '))}</p>` : '',
+    card.age ? `<p class="av-more-line">${esc(card.age)}</p>` : '',
+    `<p class="av-more-line">${Number(card.followers ?? 0)} followers · ${Number(card.following ?? 0)} following</p>`,
+  ].filter(Boolean).join('');
+
+  if (!more) return always;
+  return `${always}
+    <details class="av-more">
+      <summary><span class="av-more-mark" aria-hidden="true"></span><span>artist details</span></summary>
+      <div class="av-more-body">${more}</div>
     </details>`;
 }
 
@@ -2652,7 +2650,10 @@ const VIS_LABEL = {
 };
 
 function wireStorefrontVisibility(av, card) {
-  const panel = av.querySelector('.artist-details');
+  // Beside the expand, never inside it. Appending into <details> put the only
+  // control for what your page shows behind a collapsed section, so it could
+  // not be reached without first opening something unrelated.
+  const panel = av.querySelector('.av-more');
   const hidden = new Set(card.hidden ?? []);
   const keys = ['bio', 'tags', 'practice', 'languages', 'links'];
 
@@ -2677,7 +2678,7 @@ function wireStorefrontVisibility(av, card) {
         ${hidden.has(k) ? '' : 'checked'}> ${esc(VIS_LABEL[k])}</label>`).join('')}
       <p class="vis-foot" hidden>saved</p>
     </div>`;
-  panel.appendChild(wrap);
+  panel.insertAdjacentElement('afterend', wrap);
 
   const pop = wrap.querySelector('.vis-pop');
   const open = wrap.querySelector('.vis-open');
@@ -2922,11 +2923,6 @@ const selectRow = (id, options, val) => `
 
 const wiz = { steps: [], idx: 0, role: null, edit: false };
 
-// The wording everyone agrees to. Bump this when the rules change materially:
-// terms_version records which text a person accepted, and "they accepted the
-// terms" means nothing without saying which ones.
-const TERMS_VERSION = '2026-08-1';
-
 // The house rules, agreed once, before anything else.
 //
 // It is the first step of onboarding and it is NOT in editButtons, so it never
@@ -2934,11 +2930,9 @@ const TERMS_VERSION = '2026-08-1';
 // here; the fourth is a real choice and defaults to no, because an opt-in that
 // starts ticked is not one.
 //
-// Keeping "my work is my own" here rather than only on each upload means it is
-// said once, deliberately, at the moment someone decides to join, instead of
-// becoming a checkbox they clear from muscle memory on every listing. The
-// listing wizard still asks per piece; this is the promise the account is
-// built on.
+// The wording lives in js/terms-text.js, which the Worker also imports and
+// hashes. Rendering from that data rather than from a copy here is what makes
+// the stored digest a record of what was actually on screen.
 function termsStep() {
   return {
     key: 'terms',
@@ -2946,34 +2940,14 @@ function termsStep() {
     sub: 'The short version of how this place works. All three are needed to continue.',
     html: `
       <div class="wz-terms">
-        <label class="mini-toggle tm-row"><input type="checkbox" id="tm-rules">
-          <span><b>I will keep buying and selling on Ajiwai.</b>
-          Finding a piece or an artist here and then arranging the sale elsewhere
-          takes the protection away from both sides: there is no receipt, no
-          delivery guarantee and no recourse if it goes wrong. Accounts that do
-          it are removed. And I will treat artists and their work with respect,
-          in notes, in reviews, and in what I choose to share.</span></label>
-
-        <label class="mini-toggle tm-row"><input type="checkbox" id="tm-original">
-          <span><b>The work I upload is my own.</b>
-          Made by me, not copied, and not primarily generated by AI. If I did not
-          make it, it does not go up here.</span></label>
-
-        <label class="mini-toggle tm-row"><input type="checkbox" id="tm-match">
-          <span><b>My work may be analysed so it can be matched to rooms.</b>
-          Ajiwai's models read the image for colour, scale and mood, so a piece
-          can be put in front of the people whose walls it suits. That is all
-          this is: your work is never used to generate art, never fed to an
-          image generator, and never reproduced. It stays inside Ajiwai.</span></label>
-
-        <label class="mini-toggle tm-row tm-optional"><input type="checkbox" id="tm-promo">
-          <span><b>Optional: Ajiwai may share my work, with credit.</b>
-          On Ajiwai's own channels, always naming me and linking back. Leave it
-          unticked and we will not. You can change this later.</span></label>
+        ${TERMS_CLAUSES.map((c) => `
+        <label class="tm-row${c.required ? '' : ' tm-optional'}">
+          <input type="checkbox" id="tm-${esc(c.key)}">
+          <span><b>${esc(c.title)}</b>${esc(c.body)}</span></label>`).join('')}
         <p class="tm-out">Not for you? <button type="button" id="tm-signout">sign out</button></p>
       </div>`,
     mount() {
-      const need = ['tm-rules', 'tm-original', 'tm-match'];
+      const need = TERMS_CLAUSES.filter((c) => c.required).map((c) => `tm-${c.key}`);
       const sync = () => {
         const ok = need.every((id) => $(id).checked);
         const btn = $('wz-next');
@@ -2987,15 +2961,15 @@ function termsStep() {
       sync();
     },
     validate() {
-      if (!['tm-rules', 'tm-original', 'tm-match'].every((id) => $(id).checked)) {
-        return 'all three are needed to continue';
-      }
+      const missing = TERMS_CLAUSES.filter((c) => c.required && !$(`tm-${c.key}`).checked);
+      if (missing.length) return 'all three are needed to continue';
       return null;
     },
     collect: () => ({
-      section: 'terms', version: TERMS_VERSION,
-      rules: $('tm-rules').checked, original: $('tm-original').checked,
-      matching: $('tm-match').checked, promo: $('tm-promo').checked,
+      section: 'terms',
+      version: TERMS_VERSION,
+      // keyed by clause, so adding a clause to terms-text.js needs no change here
+      clauses: Object.fromEntries(TERMS_CLAUSES.map((c) => [c.key, $(`tm-${c.key}`).checked])),
     }),
     skippable: false,
   };

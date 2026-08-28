@@ -48,7 +48,30 @@ const seen = await page.evaluate(() => ({
 }));
 console.log('  ' + JSON.stringify(seen));
 ok(seen.open && /before you start/i.test(seen.title || ''), 'an account that never agreed is asked on arrival');
-ok(seen.boxes.join(',') === 'tm-rules,tm-original,tm-match,tm-promo', `four statements (${seen.boxes.length})`);
+ok(seen.boxes.join(',') === 'tm-rules,tm-original,tm-matching,tm-promo', `four statements (${seen.boxes.join(', ')})`);
+
+// APPEARANCE, deliberately. This suite passed for an hour while the page had no
+// styling at all: a commit replaced a range of style.css between two markers
+// and this block sat between them, and nothing here looked. These are the two
+// cheapest assertions that would have caught it.
+const look = await page.evaluate(() => {
+  const cs = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el) : null; };
+  const box = cs('.wz-terms .tm-row input');
+  const out = cs('.wz-terms .tm-out button');
+  const go = cs('#wz-next');
+  return {
+    boxRadius: box ? parseFloat(box.borderTopLeftRadius) : -1,
+    boxDrawn: box ? box.appearance === 'none' || box.webkitAppearance === 'none' : false,
+    outRadius: out ? parseFloat(out.borderTopLeftRadius) : -1,
+    goRadius: go ? parseFloat(go.borderTopLeftRadius) : -1,
+    rowGap: cs('.wz-terms') ? parseFloat(cs('.wz-terms').rowGap) : -1,
+  };
+});
+console.log('  ' + JSON.stringify(look));
+ok(look.rowGap > 4, `the block is styled at all (row gap ${look.rowGap})`);
+ok(look.boxRadius >= 4 && look.boxDrawn, `checkboxes are drawn, not native squares (r=${look.boxRadius})`);
+ok(look.outRadius >= 4, `the way out is a pill, not a sharp rectangle (r=${look.outRadius})`);
+ok(look.goRadius >= 4, `and so is the button that signs it (r=${look.goRadius})`);
 ok(seen.nextDisabled, 'and cannot continue until they are ticked');
 const gate = await page.evaluate(() => ({
   x: document.getElementById('auth-close')?.hidden,
@@ -78,7 +101,7 @@ await page.locator('#tm-promo').check();
 await page.waitForTimeout(200);
 ok(await page.evaluate(() => document.getElementById('wz-next').disabled),
   'the optional one does not unlock it');
-for (const id of ['tm-rules', 'tm-original', 'tm-match']) {
+for (const id of ['tm-rules', 'tm-original', 'tm-matching']) {
   await page.locator(`#${id}`).check();
   await page.waitForTimeout(150);
 }
@@ -122,10 +145,20 @@ ok(!inSettings.some((t) => /rule|terms|before you start/.test(t)), 'it never app
   ok(status === 200, `an agreed artist can list (${status})`);
 }
 
+// THE RECORD. An acceptance has to be producible later, not just true.
+{
+  const rec = await page.evaluate(async () => {
+    const r = await fetch('/api/me').then((x) => x.json());
+    return r.user;
+  });
+  ok(!!rec.termsAt, 'the fast flag is set for the gate');
+  ok(rec.termsVersion === '2026-08-27', `and names the version (${rec.termsVersion})`);
+}
+
 // the server refuses a forged partial agreement
 const forged = await page.evaluate(async () => {
   const r = await fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ section: 'terms', version: 'x', rules: true, original: false, matching: true }) });
+    body: JSON.stringify({ section: 'terms', version: '2026-08-27', clauses: { rules: true, original: false, matching: true } }) });
   return r.status;
 });
 ok(forged === 400, `a client that skips one is refused server-side (${forged})`);

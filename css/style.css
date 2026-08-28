@@ -3991,8 +3991,8 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
   transition: color 0.15s, border-color 0.15s;
 }
 .av-links a:hover { color: var(--logo-blue, #0000f6); border-color: var(--logo-blue, #0000f6); }
-body.room-full .av-langs { color: var(--room-muted); }
-body.room-full .av-links a { color: var(--room-ink); border-color: var(--room-line); }
+#artist-view .av-langs { color: var(--wall-muted); }
+#artist-view .av-links a { color: var(--wall-ink); border-color: var(--wall-line); }
 
 /* ---- deciding what your storefront shows ----
    One control in the details panel, not a switch per block. The per-block
@@ -4031,44 +4031,123 @@ body.room-full .av-links a { color: var(--room-ink); border-color: var(--room-li
 }
 body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var(--room-line); }
 
-/* ---- the artist details panel ----
-   Practice, languages, community and links used to be five loose lines above
-   the work. One panel, four columns, open on a laptop and shut on a phone,
-   because a laptop has the room and a phone would spend the whole first screen
-   on facts instead of pictures. */
-.artist-details {
-  margin: 0.9rem 0 0.2rem; border: 1px solid var(--line); border-radius: 14px;
-  background: color-mix(in srgb, var(--card, #fff) 55%, transparent);
-  max-width: 62ch;
+/* ---- artist details: an expand, not a card ----
+   The lines are the lines they always were. The toggle is a small +/- and a
+   word, styled like the quiet controls around it, and it inherits its colour
+   from the page so a dressed room tints it along with everything else. The
+   boxed version drew its own background, which stopped the text inheriting
+   --room-ink and left it dark on dark. */
+.av-more { margin: 0.35rem 0 0; }
+.av-more > summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center;
+  gap: 0.4rem; font-size: 0.8rem; color: var(--muted); padding: 0.1rem 0;
+  transition: color 0.15s;
 }
-.artist-details > summary {
-  cursor: pointer; list-style: none; padding: 0.6rem 0.9rem;
-  font-size: 0.82rem; color: var(--ink, #222);
-  display: flex; align-items: center; justify-content: space-between;
+.av-more > summary::-webkit-details-marker { display: none; }
+.av-more > summary:hover { color: var(--ink, #222); }
+.av-more .av-more-mark {
+  width: 0.85rem; height: 0.85rem; flex: none; position: relative;
+  border: 1px solid currentColor; border-radius: 5px; opacity: 0.65;
 }
-.artist-details > summary::-webkit-details-marker { display: none; }
-.artist-details > summary::after {
-  content: '\2303'; color: var(--muted); transform: rotate(180deg);
-  transition: transform 0.15s; font-size: 0.9rem;
+.av-more .av-more-mark::before,
+.av-more .av-more-mark::after {
+  content: ''; position: absolute; background: currentColor;
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
 }
-.artist-details[open] > summary::after { transform: rotate(0deg); }
-.artist-details .ad-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.9rem 1.4rem; padding: 0 0.9rem 0.9rem;
-  border-top: 1px solid var(--line); margin-top: -1px; padding-top: 0.85rem;
+.av-more .av-more-mark::before { width: 0.42rem; height: 1px; }
+.av-more .av-more-mark::after { width: 1px; height: 0.42rem; transition: opacity 0.15s; }
+.av-more[open] .av-more-mark::after { opacity: 0; }   /* + becomes - */
+.av-more .av-more-body { margin-top: 0.35rem; }
+.av-more .av-more-line {
+  margin: 0 0 0.15rem; font-size: 0.82rem; color: var(--muted);
 }
-.artist-details h4 {
-  margin: 0 0 0.3rem; font-size: 0.64rem; font-weight: 400;
-  letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+/* Inside the room, text takes its colour from the WALL, not from the header's
+   chrome variables. --room-ink/--room-muted are what tintChrome resolves for
+   the floating header above the room; --wall-ink/--wall-muted are what the wall
+   itself defines per tone (#artist-view[data-wall=...]). Using the header's set
+   in here left this text at page-default dark on a prussian wall: luminance 26
+   on a 42 background, which is the dark-on-dark Sasen saw. The precedent is two
+   lines up the file: #artist-view figcaption span uses --wall-muted. */
+#artist-view .av-more > summary,
+#artist-view .av-more .av-more-line { color: var(--wall-muted); }
+#artist-view .av-more > summary:hover { color: var(--wall-ink); }
+
+/* ---- the action row: spread, not stacked at the left edge ---- */
+.av-owner, .av-actions-row {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 0.6rem 0.9rem; margin-top: 0.7rem;
 }
-.artist-details .ad-col p { margin: 0 0 0.15rem; font-size: 0.86rem; }
-.artist-details .ad-col .ad-sub { font-size: 0.76rem; color: var(--muted); }
-.artist-details .ad-col a { color: inherit; text-decoration: none; }
-.artist-details .ad-col a:hover { color: var(--logo-blue, #0000f6); }
-body.room-full .artist-details {
-  border-color: var(--room-line); background: rgba(0, 0, 0, 0.16);
+.av-owner .ghost-btn { margin-left: auto; }   /* the quiet one sits apart */
+@media (max-width: 620px) {
+  .av-owner .ghost-btn { margin-left: 0; }
 }
-body.room-full .artist-details > summary { color: var(--room-ink); }
-body.room-full .artist-details h4,
-body.room-full .artist-details .ad-sub { color: var(--room-muted); }
-body.room-full .artist-details .ad-col p { color: var(--room-ink); }
+
+/* ---- the house rules, agreed once ----
+   Restored after 1226e4c deleted it: that commit replaced a RANGE of this file
+   between two markers, and this block sat between them. It went unnoticed
+   because the page still looked passable on .mini-toggle's styling, and because
+   the suite asserts what the page DOES and never what it looks like. The two
+   assertions at the end of dev/check-terms.mjs exist so a silent restyle cannot
+   happen again. */
+.wz-terms { display: flex; flex-direction: column; gap: 1.1rem; }
+.wz-terms .tm-row {
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  font-size: 0.86rem; line-height: 1.55; text-align: left; cursor: pointer;
+}
+.wz-terms .tm-row b {
+  color: var(--ink, #222); font-weight: 600; display: block; margin-bottom: 0.15rem;
+}
+.wz-terms .tm-row span { color: var(--muted); }
+
+/* Drawn, not native. A default checkbox is a small sharp rectangle on a page
+   that has no other sharp corners, and this is the one page a person reads
+   properly before agreeing to it. */
+.wz-terms .tm-row input {
+  appearance: none; -webkit-appearance: none;
+  flex: none; width: 1.15rem; height: 1.15rem; margin: 0.2rem 0 0;
+  border: 1.5px solid var(--line); border-radius: 7px;
+  background: var(--card, #fff); cursor: pointer; position: relative;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.wz-terms .tm-row input:hover { border-color: var(--muted); }
+.wz-terms .tm-row input:focus-visible {
+  outline: none; border-color: var(--logo-blue, #0000f6);
+  box-shadow: 0 0 0 3px rgba(0, 0, 246, 0.16);
+}
+.wz-terms .tm-row input:checked {
+  background: var(--go-green, #2b6b3f); border-color: var(--go-green, #2b6b3f);
+}
+.wz-terms .tm-row input:checked::after {
+  content: ''; position: absolute; left: 0.36rem; top: 0.14rem;
+  width: 0.28rem; height: 0.58rem;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(42deg);
+}
+/* the optional one is set apart, so it does not read as a fourth condition */
+.wz-terms .tm-optional {
+  border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 0.1rem;
+}
+
+/* the way out is a quiet pill, not a bare underlined word with square corners */
+.wz-terms .tm-out {
+  margin: 0.3rem 0 0; font-size: 0.76rem; color: var(--muted);
+  display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem;
+}
+.wz-terms .tm-out button {
+  font: inherit; font-size: 0.74rem; color: var(--muted); cursor: pointer;
+  background: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 0.16rem 0.7rem;
+  transition: color 0.15s, border-color 0.15s;
+}
+.wz-terms .tm-out button:hover { color: var(--ink, #222); border-color: var(--muted); }
+
+/* The one button that signs it, given some weight, and honest when it is not
+   yet available. */
+.wz-nav .go {
+  border-radius: 999px; padding: 0.5rem 1.3rem; font-size: 0.85rem;
+  box-shadow: 0 3px 10px rgba(43, 107, 63, 0.22);
+  transition: box-shadow 0.15s, transform 0.15s, opacity 0.15s, background 0.15s;
+}
+.wz-nav .go:hover:not(:disabled) {
+  box-shadow: 0 6px 18px rgba(43, 107, 63, 0.3); transform: translateY(-1px);
+}
+.wz-nav .go:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; transform: none; }

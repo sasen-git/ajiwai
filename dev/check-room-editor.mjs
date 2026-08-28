@@ -11,6 +11,12 @@
 //
 //   MYID=<local user id> node dev/check-room-editor.mjs <cookie-jar> <shots-dir>
 //
+// PRECONDITION: the fixture user needs a banner set, or "the live room has its
+// banner" fails and reads like the preview broke. Other suites in this
+// directory write to the same account and can clear it. Restore with:
+//   POST /api/profile {"section":"studio","studio":{"wall":"prussian",
+//        "banner":"b_testbanner1","bannerAlpha":50,"reveal":true,"chrome":"auto"}}
+//
 // Needs that user to have a dressed room; see dev/check-nudges.mjs for the
 // one-line POST that sets one up. Zoom before panning: the pan handler returns
 // early at z <= 1, correctly, since a banner at full frame has nothing to pan.

@@ -74,6 +74,18 @@
     }
     : { mode: 'out' });
 
+  // WHO GETS THE SETTINGS GEAR. Buyers. Artists find settings inside the
+  // Studio, and the demo account is an artist, so it gets none either.
+  //
+  // This is a function because the same question was being asked in three
+  // places in three slightly different ways: paintButtons said "not a
+  // signed-in artist", paintLinks said the same, and js/app.js renderAccount
+  // said "not demo and an artist". All three were nearly right and the demo
+  // slipped through all of them. js/app.js still has its own copy, because it
+  // paints /app itself and cannot import this file; that one carries a note
+  // pointing here and the two must change together.
+  const showsGear = (st) => st.mode === 'in' && !st.artist;
+
   // ---- /, /app: toggle the buttons that are already in the markup ----------
   function paintButtons(st) {
     const set = (id, show) => {
@@ -88,7 +100,7 @@
     set('admin-btn', on && !!st.admin);
     set('account-name', on);
     set('notif-btn', on);
-    set('settings-btn', on && !(st.mode === 'in' && st.artist)); // artists: gear lives in the Studio
+    set('settings-btn', showsGear(st));
     set('signout-btn', on);
     const name = document.getElementById('account-name');
     if (name && on) name.textContent = st.name || '';
@@ -110,7 +122,10 @@
     if (st.admin) links.push('<a href="/app?tab=admin">backstage</a>');
     links.push(`<a class="who" id="account-name" href="/app?tab=profile"${demo ? ' title="demo view"' : ''}>${esc(st.name)}</a>`);
     links.push(`<a id="notif-btn" href="/app?notifications=1" title="Notifications" aria-label="Notifications">${BELL}</a>`);
-    if (!(st.mode === 'in' && st.artist)) {
+    // The THIRD copy of this rule, and the one that kept the gear on /about for
+    // the demo after the other two were fixed. All three now ask the same
+    // question, "is this a buyer", rather than three phrasings of nearly it.
+    if (showsGear(st)) {
       links.push('<a id="settings-btn" href="/app?tab=settings" title="Settings">⚙</a>');
     }
     links.push('<a id="signout-btn" href="#">sign out</a>');

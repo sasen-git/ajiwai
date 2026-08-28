@@ -1,5 +1,6 @@
 import { currentUser, publicUser, json } from '../lib/session.js';
 import { mergePubSections } from '../../js/pub-sections.js';
+import { TERMS_VERSION, REQUIRED_KEYS, termsHash } from '../../js/terms-text.js';
 import { checkComment } from '../../js/contact-filter.js';
 
 const clip = (v, n) => String(v ?? '').slice(0, n).trim();
@@ -157,18 +158,52 @@ export async function onRequestPost(context) {
       .bind(JSON.stringify(prefs), user.id).run();
 
   } else if (section === 'terms') {
-    // The three that are conditions of joining are checked here and not merely
-    // trusted from the form: a client that skipped the page must not be able to
-    // record an agreement nobody made. consent_promo is genuinely optional, so
-    // it is taken as sent, defaulting to no.
-    if (!(body.rules && body.original && body.matching)) {
+    // An acceptance is EVIDENCE, so it is written as an append-only row and not
+    // as a flag. See db/migrations/schema_v30.sql for what each column carries
+    // and why a version label on its own is worth little.
+    const clauses = (body.clauses && typeof body.clauses === 'object'
+      && !Array.isArray(body.clauses)) ? body.clauses : {};
+
+    // Checked here, not merely trusted: a client that skipped the page must not
+    // be able to record an agreement nobody made.
+    if (!REQUIRED_KEYS.every((k) => clauses[k] === true)) {
       return json({ error: 'all three are needed to continue' }, 400);
     }
+    // A stale client showing last month's wording must not have its acceptance
+    // recorded against this month's. It is asked again instead.
+    if (String(body.version || '') !== TERMS_VERSION) {
+      return json({ error: 'terms_changed',
+        message: 'the rules have been updated; please reload and read them again' }, 409);
+    }
+
+    const answers = {};
+    for (const [k, v] of Object.entries(clauses).slice(0, 20)) {
+      answers[String(k).slice(0, 40)] = v === true;
+    }
+    const now = Date.now();
+    const hash = await termsHash();
+    try {
+      await db.prepare(
+        `INSERT INTO agreements (id, user_id, user_email, version, text_sha256,
+                                 clauses, ip, user_agent, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`)
+        .bind(crypto.randomUUID(), user.id, String(user.email || '').slice(0, 200),
+          TERMS_VERSION, hash, JSON.stringify(answers),
+          String(context.request.headers.get('cf-connecting-ip') || '').slice(0, 60),
+          String(context.request.headers.get('user-agent') || '').slice(0, 400), now)
+        .run();
+    } catch (e) {
+      // The evidence row is the point. If it cannot be written, the agreement
+      // did not happen: recording the convenience flags without it would leave
+      // an account marked as having agreed with nothing behind it.
+      return json({ error: 'could not record that; please try again' }, 500);
+    }
+
+    // the fast path the gate reads on every request, derived from the row above
     await db.prepare(
       `UPDATE users SET terms_at = ?, terms_version = ?, consent_match = 1, consent_promo = ?
         WHERE id = ?`)
-      .bind(Date.now(), String(body.version || '').slice(0, 20), body.promo ? 1 : 0, user.id)
-      .run();
+      .bind(now, TERMS_VERSION, answers.promo ? 1 : 0, user.id).run();
 
   } else if (section === 'privacy') {
     // A PATCH, not a replacement. Two clients write this setting and neither
