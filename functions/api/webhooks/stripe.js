@@ -153,7 +153,8 @@ async function handleStripeEvent(context, event) {
            payout_status = CASE
              WHEN payout_status IN ('paid_out','reversing','reversal_pending','reversed')
              THEN payout_status ELSE 'canceled' END,
-           refund_error = '', refund_updated_at = ?, updated_at = ? WHERE id = ?`)
+           refund_error = '', refund_updated_at = ?, refund_pending_since = NULL,
+           updated_at = ? WHERE id = ?`)
         .bind(full ? 'refunded' : 'partially_refunded',
           full ? 'refunded' : order.order_status, now, now, order.id).run();
       await logEvent(db, order.id, 'refund',
@@ -194,7 +195,7 @@ async function handleStripeEvent(context, event) {
       await db.prepare(
         `UPDATE orders SET payment_status = 'refunded', order_status = 'refunded',
            payout_status = CASE WHEN transfer_id IS NULL THEN 'canceled' ELSE payout_status END,
-           refund_error = '', refund_updated_at = ?, updated_at = ?
+           refund_error = '', refund_updated_at = ?, refund_pending_since = NULL, updated_at = ?
          WHERE id = ? AND payment_status IN ('refund_pending','refunding')`)
         .bind(now, now, order.id).run();
       await logEvent(db, order.id, 'refund_succeeded', { refundId: obj.id });
@@ -202,9 +203,10 @@ async function handleStripeEvent(context, event) {
       const message = String(obj.failure_reason || `refund ${obj.status}`).slice(0, 500);
       await db.prepare(
         `UPDATE orders SET payment_status = 'refund_pending', refund_error = ?,
-           refund_updated_at = ?, updated_at = ?
+           refund_updated_at = ?, refund_pending_since = COALESCE(refund_pending_since, ?),
+           updated_at = ?
          WHERE id = ? AND payment_status IN ('refund_pending','refunding')`)
-        .bind(message, now, now, order.id).run();
+        .bind(message, now, now, now, order.id).run();
       await logEvent(db, order.id, 'refund_failed',
         { refundId: obj.id, status: obj.status, message });
     }

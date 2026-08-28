@@ -23,8 +23,11 @@ const schema = `
     shipping_cents INTEGER, currency TEXT, payment_intent_id TEXT, shipping TEXT,
     refund_id TEXT, refund_error TEXT DEFAULT '', refund_updated_at INTEGER,
     refund_attempts INTEGER DEFAULT 0,
+    refund_ref TEXT DEFAULT '', refund_pending_since INTEGER,
     transfer_id TEXT, transfer_amount_cents INTEGER,
     transfer_reversed_cents INTEGER DEFAULT 0, payout_reversal_error TEXT DEFAULT '',
+    payout_reversal_ref TEXT DEFAULT '', payout_reversal_target_cents INTEGER,
+    payout_reversal_pending_since INTEGER,
     updated_at INTEGER
   );
   CREATE TABLE checkout_reservations (
@@ -68,37 +71,97 @@ let failNextRefund = false;
 let failNextReversal = false;
 let nextRefundStatus = 'succeeded';
 const refundStatuses = new Map();
+let inspectRefundClaimOrder = null;
+let inspectReversalClaimOrder = null;
+let refundClockAtStripe = null;
+let reversalClockAtStripe = null;
+
+// Stripe REMEMBERS what it created, which is the whole point of these tests.
+// The dangerous sequence is "Stripe succeeded, our write was lost": the object
+// exists on Stripe's side and our row does not know its id. A stub that forgets
+// cannot express that, and would let a double-refund bug pass.
+const stripeRefunds = [];      // { id, status, payment_intent, metadata }
+const stripeReversals = [];    // { id, transfer, amount, metadata }
+// Idempotency keys expire. Emptying this set is how a test says "more than 24
+// hours have passed" without waiting.
+let honouredKeys = new Map();
+const expireIdempotencyKeys = () => { honouredKeys = new Map(); };
+
+const parseForm = (body) => Object.fromEntries(new URLSearchParams(body || ''));
+
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
+  const method = init.method || 'GET';
   stripeCalls.push({ url, init });
+  const key = init.headers?.['idempotency-key'];
+
   const refundHit = url.match(/\/v1\/refunds\/(re_[^/?]+)$/);
-  if (refundHit && (init.method || 'GET') === 'GET') {
+  if (refundHit && method === 'GET') {
     const status = refundStatuses.get(refundHit[1]) || 'pending';
     return Response.json({ id: refundHit[1], status,
       ...(status === 'failed' ? { failure_reason: 'bank rejected refund' } : {}) });
   }
-  if (url.endsWith('/v1/refunds')) {
+  // list refunds for a payment intent
+  if (url.includes('/v1/refunds?') && method === 'GET') {
+    const pi = new URL(url).searchParams.get('payment_intent');
+    return Response.json({ data: stripeRefunds.filter((r) => r.payment_intent === pi) });
+  }
+  if (url.endsWith('/v1/refunds') && method === 'POST') {
+    if (inspectRefundClaimOrder) {
+      const row = await db.prepare(
+        'SELECT payment_status, refund_pending_since FROM orders WHERE id = ?')
+        .bind(inspectRefundClaimOrder).first();
+      refundClockAtStripe = row?.payment_status === 'refunding' ? row.refund_pending_since : null;
+      inspectRefundClaimOrder = null;
+    }
     if (failNextRefund) {
       failNextRefund = false;
       return new Response(JSON.stringify({ error: { message: 'temporary refund outage' } }),
         { status: 503, headers: { 'content-type': 'application/json' } });
     }
+    if (key && honouredKeys.has(key)) return Response.json(honouredKeys.get(key));
+    const form = parseForm(init.body);
     const id = `re_${stripeCalls.length}`;
     const status = nextRefundStatus;
     nextRefundStatus = 'succeeded';
     refundStatuses.set(id, status);
-    return Response.json({ id, status,
-      ...(status === 'failed' ? { failure_reason: 'bank rejected refund' } : {}) });
+    const obj = { id, status, payment_intent: form.payment_intent,
+      metadata: form['metadata[ajiwai_ref]'] ? { ajiwai_ref: form['metadata[ajiwai_ref]'] } : {},
+      ...(status === 'failed' ? { failure_reason: 'bank rejected refund' } : {}) };
+    stripeRefunds.push(obj);
+    if (key) honouredKeys.set(key, obj);
+    return Response.json(obj);
   }
-  if (/\/v1\/transfers\/[^/]+\/reversals$/.test(url)) {
+  // list reversals on a transfer
+  if (/\/v1\/transfers\/[^/]+\/reversals\?/.test(url) && method === 'GET') {
+    const transfer = url.match(/\/v1\/transfers\/([^/]+)\/reversals/)[1];
+    return Response.json({ data: stripeReversals.filter((r) => r.transfer === transfer) });
+  }
+  if (/\/v1\/transfers\/[^/]+\/reversals$/.test(url) && method === 'POST') {
+    if (inspectReversalClaimOrder) {
+      const row = await db.prepare(
+        'SELECT payout_status, payout_reversal_pending_since FROM orders WHERE id = ?')
+        .bind(inspectReversalClaimOrder).first();
+      reversalClockAtStripe = row?.payout_status === 'reversing'
+        ? row.payout_reversal_pending_since : null;
+      inspectReversalClaimOrder = null;
+    }
     if (failNextReversal) {
       failNextReversal = false;
       return new Response(JSON.stringify({ error: { message: 'temporary reversal outage' } }),
         { status: 503, headers: { 'content-type': 'application/json' } });
     }
-    return Response.json({ id: `trr_${stripeCalls.length}` });
+    if (key && honouredKeys.has(key)) return Response.json(honouredKeys.get(key));
+    const form = parseForm(init.body);
+    const transfer = url.match(/\/v1\/transfers\/([^/]+)\/reversals/)[1];
+    const obj = { id: `trr_${stripeCalls.length}`, transfer,
+      amount: Number(form.amount) || 0,
+      metadata: form['metadata[ajiwai_ref]'] ? { ajiwai_ref: form['metadata[ajiwai_ref]'] } : {} };
+    stripeReversals.push(obj);
+    if (key) honouredKeys.set(key, obj);
+    return Response.json(obj);
   }
-  throw new Error(`unexpected Stripe request: ${url}`);
+  throw new Error(`unexpected Stripe request: ${method} ${url}`);
 };
 
 const env = { DB: db, STRIPE_SECRET_KEY: 'sk_test', STRIPE_WEBHOOK_SECRET: 'whsec_test' };
@@ -281,11 +344,168 @@ assert.equal((await reversePayout(env, db, payout, { targetCents: 1000 })).resul
 const payoutDone = await db.prepare(
   'SELECT payout_status, transfer_reversed_cents FROM orders WHERE id = ?').bind('order-payout').first();
 assert.deepEqual(payoutDone, { payout_status: 'reversed', transfer_reversed_cents: 1000 });
+// POSTs only: recovery now also GETs /reversals to look for an object it may
+// have created and failed to record, and a list call has no amount.
 const reversalAmounts = stripeCalls
-  .filter((c) => c.url.includes('/reversals'))
+  .filter((c) => c.url.endsWith('/reversals') && (c.init.method || 'GET') === 'POST')
   .map((c) => new URLSearchParams(c.init.body).get('amount'));
 assert.deepEqual(reversalAmounts, ['500', '500', '500']); // failed 500, retried 500, remaining 500
 console.log('PASS  partial transfer reversals retry and reconcile cumulatively');
+
+// ---------------------------------------------------------------------------
+// The idempotency window. Every Stripe write carries an Idempotency-Key, and
+// Stripe expires those after about 24 hours. So the dangerous sequence is:
+// Stripe succeeds, our D1 write recording the id is lost, and a retry arrives
+// after the key has expired. Without a durable correlation id that retry
+// creates a SECOND refund. `expireIdempotencyKeys()` is how these tests say
+// "more than a day has passed".
+// ---------------------------------------------------------------------------
+
+const refundsFor = (pi) => stripeRefunds.filter((r) => r.payment_intent === pi);
+// A retry is just another confirmation: a row in refund_pending routes into the
+// refund recovery path, which is exactly how the webhook and the sweeper reach it.
+const retryDouble = (row, pi) =>
+  confirmOrderPayment(env, db, row, { paymentIntent: pi, sessionId: `cs_${row.id}` });
+const postCount = (match) => stripeCalls
+  .filter((c) => c.url.endsWith(match) && (c.init.method || 'GET') === 'POST').length;
+
+// --- 1 & 2: Stripe succeeded, our write was lost, and the key has expired ---
+await insertArtwork('art-lost', 'sold', 'order-lost-winner');
+await insertOrder({ id: 'order-lost', artworkId: 'art-lost', payment: 'processing' });
+let lost = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-lost').first();
+const beforeLost = postCount('/v1/refunds');
+inspectRefundClaimOrder = 'order-lost';
+await confirmOrderPayment(env, db, lost, { paymentIntent: 'pi_lost', sessionId: 'cs_lost' });
+assert.equal(postCount('/v1/refunds'), beforeLost + 1, 'the first attempt creates one refund');
+assert.ok(refundClockAtStripe, 'the refund stuck clock is durable before Stripe is called');
+assert.equal(refundsFor('pi_lost').length, 1);
+const lostRef = refundsFor('pi_lost')[0].metadata.ajiwai_ref;
+assert.ok(lostRef, 'the refund carries our correlation id');
+
+// simulate the lost write: Stripe has the refund, the row has forgotten its id
+await db.prepare(
+  `UPDATE orders SET payment_status = 'refund_pending', refund_id = NULL,
+     refund_error = 'simulated lost write', updated_at = ? WHERE id = ?`)
+  .bind(Date.now() - 60_000, 'order-lost').run();
+
+// within the window first: the key alone would still protect us
+lost = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-lost').first();
+await retryDouble(lost, 'pi_lost');
+assert.equal(refundsFor('pi_lost').length, 1, 'reconciliation inside 24h creates nothing new');
+
+// now past the window, where the key no longer exists
+await db.prepare(
+  `UPDATE orders SET payment_status = 'refund_pending', refund_id = NULL, updated_at = ?
+   WHERE id = ?`).bind(Date.now() - 60_000, 'order-lost').run();
+expireIdempotencyKeys();
+lost = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-lost').first();
+await retryDouble(lost, 'pi_lost');
+assert.equal(refundsFor('pi_lost').length, 1,
+  'reconciliation AFTER the key expires still creates nothing new');
+const lostFinal = await db.prepare(
+  'SELECT payment_status, refund_id, refund_pending_since FROM orders WHERE id = ?')
+  .bind('order-lost').first();
+assert.equal(lostFinal.payment_status, 'refunded');
+assert.equal(lostFinal.refund_id, refundsFor('pi_lost')[0].id, 'the row adopts the object that exists');
+assert.equal(lostFinal.refund_pending_since, null, 'and the stuck-clock is cleared');
+console.log('PASS  a lost write does not become a second refund, inside or outside 24h');
+
+// --- 3: several workers retry the same stuck refund at once ----------------
+await insertArtwork('art-race', 'sold', 'order-race-winner');
+await insertOrder({ id: 'order-race', artworkId: 'art-race', payment: 'processing' });
+let race = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-race').first();
+nextRefundStatus = 'pending';
+await confirmOrderPayment(env, db, race, { paymentIntent: 'pi_race', sessionId: 'cs_race' });
+await db.prepare(
+  `UPDATE orders SET payment_status = 'refund_pending', refund_id = NULL, updated_at = ?
+   WHERE id = ?`).bind(Date.now() - 60_000, 'order-race').run();
+expireIdempotencyKeys();
+race = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-race').first();
+await Promise.all([
+  retryDouble(race, 'pi_race'), retryDouble(race, 'pi_race'), retryDouble(race, 'pi_race'),
+]);
+assert.equal(refundsFor('pi_race').length, 1,
+  'three concurrent retries still leave exactly one refund');
+console.log('PASS  concurrent workers retrying a stuck refund create only one');
+
+// --- 4: several legitimate partial reversals are not collapsed -------------
+await insertOrder({ id: 'order-partials', artworkId: 'art-lost', payment: 'paid',
+  payout: 'paid_out', transferId: 'tr_partials', transferAmount: 900 });
+const partialsBefore = postCount('/reversals');
+for (const target of [300, 600, 900]) {
+  const row = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-partials').first();
+  await reversePayout(env, db, row, { targetCents: target });
+}
+const partialAmounts = stripeReversals.filter((r) => r.transfer === 'tr_partials').map((r) => r.amount);
+assert.deepEqual(partialAmounts, [300, 300, 300], 'each partial reverses only its delta');
+assert.equal(postCount('/reversals') - partialsBefore, 3, 'three real reversals, not one');
+const refs = new Set(stripeReversals.filter((r) => r.transfer === 'tr_partials')
+  .map((r) => r.metadata.ajiwai_ref));
+assert.equal(refs.size, 3, 'and each carries its own correlation id');
+console.log('PASS  legitimate partial reversals stay distinct and cumulative');
+
+// --- 5 & 6: a reversal whose write was lost is adopted, not repeated -------
+await insertOrder({ id: 'order-revlost', artworkId: 'art-lost', payment: 'paid',
+  payout: 'paid_out', transferId: 'tr_revlost', transferAmount: 400 });
+let revlost = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-revlost').first();
+inspectReversalClaimOrder = 'order-revlost';
+await reversePayout(env, db, revlost, { targetCents: 400 });
+assert.ok(reversalClockAtStripe, 'the reversal stuck clock is durable before Stripe is called');
+assert.equal(stripeReversals.filter((r) => r.transfer === 'tr_revlost').length, 1);
+// lose the write and expire the key
+await db.prepare(
+  `UPDATE orders SET payout_status = 'reversal_pending', transfer_reversed_cents = 0,
+     updated_at = ? WHERE id = ?`).bind(Date.now() - 60_000, 'order-revlost').run();
+expireIdempotencyKeys();
+revlost = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-revlost').first();
+const again = await reversePayout(env, db, revlost, { targetCents: 400 });
+assert.equal(stripeReversals.filter((r) => r.transfer === 'tr_revlost').length, 1,
+  'no second reversal is created for the same target');
+assert.equal(again.recovered, true, 'it reports that it adopted the existing one');
+const revFinal = await db.prepare(
+  'SELECT payout_status, transfer_reversed_cents, payout_reversal_pending_since FROM orders WHERE id = ?')
+  .bind('order-revlost').first();
+assert.deepEqual(
+  { s: revFinal.payout_status, c: revFinal.transfer_reversed_cents, p: revFinal.payout_reversal_pending_since },
+  { s: 'reversed', c: 400, p: null });
+console.log('PASS  a lost reversal write is adopted rather than reversed twice');
+
+// A newer refund can arrive before the event that recovers an earlier partial.
+// Finish the durable 300 target first, then send only the next 300 — never 600
+// from the stale database total.
+await insertOrder({ id: 'order-target-jump', artworkId: 'art-lost', payment: 'paid',
+  payout: 'paid_out', transferId: 'tr_target_jump', transferAmount: 1000 });
+let targetJump = await db.prepare('SELECT * FROM orders WHERE id = ?')
+  .bind('order-target-jump').first();
+await reversePayout(env, db, targetJump, { targetCents: 300 });
+await db.prepare(
+  `UPDATE orders SET payout_status = 'reversal_pending', transfer_reversed_cents = 0,
+     updated_at = ? WHERE id = ?`).bind(Date.now() - 60_000, 'order-target-jump').run();
+expireIdempotencyKeys();
+targetJump = await db.prepare('SELECT * FROM orders WHERE id = ?')
+  .bind('order-target-jump').first();
+const advanced = await reversePayout(env, db, targetJump, { targetCents: 600 });
+const targetJumpAmounts = stripeReversals
+  .filter((r) => r.transfer === 'tr_target_jump').map((r) => r.amount);
+assert.deepEqual(targetJumpAmounts, [300, 300],
+  'a recovered earlier target is recorded before the larger target sends its delta');
+assert.equal(targetJumpAmounts.reduce((sum, amount) => sum + amount, 0), 600);
+assert.equal(advanced.totalReversed, 600);
+console.log('PASS  a lost smaller reversal cannot over-reverse a later cumulative target');
+
+// --- the operational read: what has been stuck, and for how long -----------
+await db.prepare(
+  `UPDATE orders SET payment_status = 'refund_pending',
+     refund_pending_since = ? WHERE id = ?`)
+  .bind(Date.now() - 25 * 60 * 60 * 1000, 'order-race').run();
+const stuck = await db.prepare(
+  `SELECT id FROM orders
+    WHERE (refund_pending_since IS NOT NULL AND refund_pending_since < ?)
+       OR (payout_reversal_pending_since IS NOT NULL AND payout_reversal_pending_since < ?)`)
+  .bind(Date.now() - 20 * 60 * 60 * 1000, Date.now() - 20 * 60 * 60 * 1000).all();
+assert.deepEqual((stuck.results || []).map((r) => r.id), ['order-race'],
+  'anything approaching the window is one query away');
+console.log('PASS  operations approaching 24 hours are queryable');
 
 await Promise.allSettled(waits);
 await mf.dispose();

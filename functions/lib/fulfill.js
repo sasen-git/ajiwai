@@ -1,4 +1,4 @@
-import { createRefund, retrieveRefund } from './stripe.js';
+import { createRefund, retrieveRefund, listRefunds, findByRef } from './stripe.js';
 import { notifySale, background } from './notify.js';
 
 // A caller that dies after claiming an order must not strand it forever. The
@@ -42,12 +42,28 @@ async function finishPaidOrder(env, db, order, { paymentIntent, sessionId, shipp
   return { result: 'confirmed' };
 }
 
+// Entering (or staying in) refund_pending, in one place so the clock that says
+// "this has been stuck" is always started. refund_pending_since is left alone
+// once set: it marks when the trouble BEGAN, not when it was last retried.
+async function markRefundPending(db, order, refund, message) {
+  const at = Date.now();
+  await db.prepare(
+    `UPDATE orders SET payment_status = 'refund_pending', refund_id = COALESCE(?, refund_id),
+       refund_error = ?, refund_updated_at = ?, updated_at = ?,
+       refund_pending_since = COALESCE(refund_pending_since, ?)
+     WHERE id = ? AND payment_status IN ('refunding','refund_pending')`)
+    .bind(refund?.id || null, String(message || '').slice(0, 500), at, at, at, order.id).run();
+  return { result: 'refund_pending', refundId: refund?.id || null,
+    refundStatus: refund?.status, refundError: message };
+}
+
 async function finishDoubleSaleRefund(db, order, refund, { paymentIntent, sessionId }) {
   const doneAt = Date.now();
   const done = await db.prepare(
     `UPDATE orders SET payment_status = 'refunded', order_status = 'refunded',
        payout_status = 'canceled', payment_intent_id = ?, refund_id = ?,
-       refund_error = '', refund_updated_at = ?, updated_at = ?
+       refund_error = '', refund_updated_at = ?, updated_at = ?,
+       refund_pending_since = NULL
      WHERE id = ? AND payment_status IN ('refunding','refund_pending')`)
     .bind(paymentIntent, refund?.id || order.refund_id || null,
       doneAt, doneAt, order.id).run();
@@ -62,16 +78,12 @@ async function finishDoubleSaleRefund(db, order, refund, { paymentIntent, sessio
     : { result: 'confirmation_in_progress' };
 }
 
-async function retryDoubleSaleRefund(env, db, order, { paymentIntent, sessionId, now = Date.now() }) {
+async function retryDoubleSaleRefund(env, db, order, { paymentIntent, sessionId }) {
   let current = await readOrder(db, order.id) || order;
   const intent = paymentIntent || current.payment_intent_id || null;
   if (!intent) {
     const message = 'missing payment intent for required double-sale refund';
-    await db.prepare(
-      `UPDATE orders SET refund_error = ?, refund_updated_at = ?, updated_at = ?
-       WHERE id = ? AND payment_status = 'refund_pending'`)
-      .bind(message, now, now, current.id).run();
-    return { result: 'refund_pending', refundError: message };
+    return markRefundPending(db, current, null, message);
   }
 
   // A previous attempt may still be settling asynchronously. Read that exact
@@ -85,7 +97,7 @@ async function retryDoubleSaleRefund(env, db, order, { paymentIntent, sessionId,
           { paymentIntent: intent, sessionId });
       }
       if (prior.status === 'pending' || prior.status === 'requires_action') {
-        return { result: 'refund_pending', refundId: prior.id, refundStatus: prior.status };
+        return markRefundPending(db, current, prior, `refund ${prior.status}`);
       }
       await logEvent(db, current.id, 'double_sale_refund_failed', {
         sessionId, paymentIntent: intent, refundId: prior.id,
@@ -93,27 +105,67 @@ async function retryDoubleSaleRefund(env, db, order, { paymentIntent, sessionId,
       });
     } catch (e) {
       const message = String(e?.message || 'could not check refund').slice(0, 500);
-      await db.prepare(
-        `UPDATE orders SET refund_error = ?, refund_updated_at = ?, updated_at = ?
-         WHERE id = ? AND payment_status = 'refund_pending'`)
-        .bind(message, now, now, current.id).run();
-      return { result: 'refund_pending', refundError: message };
+      return markRefundPending(db, current, null, message);
+    }
+  }
+
+  // RECONCILE BEFORE MUTATING, against the correlation id this row already
+  // holds. If an earlier attempt reached Stripe but lost the write recording
+  // refund_id, the refund exists and the row does not know its id; the
+  // idempotency key covers that for about a day and then stops. The ref does
+  // not expire, so ask Stripe what already carries it.
+  //
+  // This has to happen BEFORE the claim below, because the claim mints a new
+  // ref for a new attempt, and a new ref cannot match an object created under
+  // the old one. A terminal failure falls through, which is correct: that
+  // attempt is finished and the next one is genuinely a new refund.
+  if (current.refund_ref && !current.refund_id) {
+    try {
+      const priorByRef = findByRef(await listRefunds(env, intent), current.refund_ref);
+      if (priorByRef) {
+        await logEvent(db, current.id, 'refund_recovered_by_ref', {
+          sessionId, paymentIntent: intent, refundId: priorByRef.id,
+          ref: current.refund_ref, status: priorByRef.status,
+        });
+        if (!priorByRef.status || priorByRef.status === 'succeeded') {
+          return finishDoubleSaleRefund(db, current, priorByRef,
+            { paymentIntent: intent, sessionId });
+        }
+        if (priorByRef.status === 'pending' || priorByRef.status === 'requires_action') {
+          return markRefundPending(db, current, priorByRef, `refund ${priorByRef.status}`);
+        }
+      }
+    } catch (e) {
+      // A read failure must not become a second refund: stay pending and retry.
+      const message = String(e?.message || 'could not reconcile refund').slice(0, 500);
+      return markRefundPending(db, current, null, message);
     }
   }
 
   const claimAt = Date.now();
+  // The correlation id is written in the SAME statement that claims the
+  // attempt, so it is durable before Stripe is called. A new logical attempt
+  // (coming from refund_pending) mints a fresh one; taking over a stale
+  // `refunding` keeps the existing one, because that is the attempt whose
+  // object may already exist. See db/migrations/schema_v38.sql.
+  const freshRef = `rf_${current.id}_${crypto.randomUUID()}`;
   const claimed = await db.prepare(
     `UPDATE orders SET
        refund_attempts = COALESCE(refund_attempts, 0)
          + CASE WHEN payment_status = 'refund_pending' THEN 1 ELSE 0 END,
        refund_id = CASE WHEN payment_status = 'refund_pending' THEN NULL ELSE refund_id END,
+       refund_ref = CASE
+         WHEN payment_status = 'refund_pending' OR COALESCE(refund_ref, '') = ''
+         THEN ? ELSE refund_ref END,
        payment_status = 'refunding',
-       refund_error = '', refund_updated_at = ?, updated_at = ?
+       refund_error = '', refund_updated_at = ?, updated_at = ?,
+       refund_pending_since = COALESCE(refund_pending_since, ?)
      WHERE id = ? AND (
        payment_status = 'refund_pending'
        OR (payment_status = 'refunding' AND updated_at < ?)
      )`)
-    .bind(claimAt, claimAt, current.id, claimAt - STALE_REFUNDING_MS).run();
+    .bind(freshRef, claimAt, claimAt, claimAt,
+      current.id, claimAt - STALE_REFUNDING_MS).run();
   if (!claimed.meta?.changes) {
     current = await readOrder(db, current.id);
     if (current?.payment_status === 'refunded') return { result: 'already_refunded' };
@@ -126,6 +178,7 @@ async function retryDoubleSaleRefund(env, db, order, { paymentIntent, sessionId,
     refund = await createRefund(env, {
       paymentIntent: intent, orderId: current.id,
       attempt: Number(current.refund_attempts) || 1,
+      ref: current.refund_ref,
     });
     // Older Stripe API versions always returned a completed card refund but
     // did not consistently include status; treat absence as that legacy shape.
@@ -135,25 +188,14 @@ async function retryDoubleSaleRefund(env, db, order, { paymentIntent, sessionId,
     }
     const message = refund.failure_reason
       || (refund.status === 'requires_action' ? 'refund requires action' : `refund ${refund.status}`);
-    const pendingAt = Date.now();
-    await db.prepare(
-      `UPDATE orders SET payment_status = 'refund_pending', refund_id = ?,
-         refund_error = ?, refund_updated_at = ?, updated_at = ?
-       WHERE id = ? AND payment_status = 'refunding'`)
-      .bind(refund.id || null, message.slice(0, 500), pendingAt, pendingAt, current.id).run();
-    return { result: 'refund_pending', refundId: refund.id || null,
-      refundStatus: refund.status, refundError: message };
+    return await markRefundPending(db, current, refund, message);
   } catch (e) {
     const message = String(e?.message || 'refund failed').slice(0, 500);
     const failedAt = Date.now();
-    await db.prepare(
-      `UPDATE orders SET payment_status = 'refund_pending', refund_id = COALESCE(?, refund_id),
-         refund_error = ?, refund_updated_at = ?, updated_at = ?
-       WHERE id = ? AND payment_status = 'refunding'`)
-      .bind(refund?.id || null, message, failedAt, failedAt, current.id).run();
+    const pending = await markRefundPending(db, current, refund, message);
     await logEvent(db, current.id, 'double_sale_refund_failed',
       { sessionId, paymentIntent: intent, refundId: refund?.id || null, message }, failedAt);
-    return { result: 'refund_pending', refundError: message };
+    return pending;
   }
 }
 
@@ -163,9 +205,10 @@ async function beginDoubleSaleRefund(env, db, order, details) {
   const pending = await db.prepare(
     `UPDATE orders SET payment_status = 'refund_pending', order_status = 'refund_pending',
        payout_status = 'canceled', payment_intent_id = COALESCE(payment_intent_id, ?),
-       refund_error = '', refund_updated_at = ?, updated_at = ?
+       refund_error = '', refund_updated_at = ?, updated_at = ?,
+       refund_pending_since = COALESCE(refund_pending_since, ?)
      WHERE id = ? AND payment_status = 'confirming'`)
-    .bind(intent, now, now, order.id).run();
+    .bind(intent, now, now, now, order.id).run();
 
   if (pending.meta?.changes) {
     await db.prepare(
@@ -181,7 +224,7 @@ async function beginDoubleSaleRefund(env, db, order, details) {
   if (current?.payment_status !== 'refund_pending') {
     return { result: 'confirmation_in_progress' };
   }
-  return retryDoubleSaleRefund(env, db, current, { ...details, paymentIntent: intent, now });
+  return retryDoubleSaleRefund(env, db, current, { ...details, paymentIntent: intent });
 }
 
 // Confirm a genuinely paid Checkout Session. The order is claimed BEFORE the

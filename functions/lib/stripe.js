@@ -179,30 +179,66 @@ export function createTransfer(env, { amountCents, currency, destination, orderI
 }
 
 // Reclaim a released transfer from the artist — the post-payout dispute path.
-export function reverseTransfer(env, { transferId, orderId, amountCents, targetCents }) {
+export function reverseTransfer(env, { transferId, orderId, amountCents, targetCents, ref }) {
   return request(env, {
     path: `/v1/transfers/${transferId}/reversals`,
     // Key the request to the cumulative target, not just the order. A sequence
     // of partial refunds must be able to create more than one reversal, while a
     // crash retry for the same target must return the original Stripe object.
+    //
+    // The key only covers about 24 hours. `ref` is the durable half: it is
+    // persisted before this call and comes back on the object, so recovery
+    // after the key expires can still find what was created. See
+    // db/migrations/schema_v38.sql.
     idempotencyKey: `trr_${orderId}_${targetCents ?? 'full'}`,
     form: {
       amount: amountCents || undefined,
       refund_application_fee: false,
+      ...(ref ? { metadata: { ajiwai_ref: ref } } : {}),
     },
+  });
+}
+
+// Reversals already created against a transfer. Read-only, used by recovery to
+// find an object whose id we failed to record.
+export function listTransferReversals(env, transferId) {
+  return request(env, {
+    method: 'GET',
+    path: `/v1/transfers/${transferId}/reversals`,
+    query: 'limit=100',
   });
 }
 
 // Refund the buyer from the platform balance. Each durable attempt has its own
 // key; recovery of an in-flight attempt reuses its number and Stripe response.
-export function createRefund(env, { paymentIntent, orderId, attempt = 1 }) {
+export function createRefund(env, { paymentIntent, orderId, attempt = 1, ref }) {
   return request(env, {
     path: '/v1/refunds',
     idempotencyKey: `rf_${orderId || paymentIntent}_${attempt}`,
     form: {
       payment_intent: paymentIntent,
+      ...(ref ? { metadata: { ajiwai_ref: ref } } : {}),
     },
   });
+}
+
+// Refunds already created against a payment intent. Read-only, used by
+// recovery to find an object whose id we failed to record.
+export function listRefunds(env, paymentIntent) {
+  return request(env, {
+    method: 'GET',
+    path: '/v1/refunds',
+    query: `payment_intent=${encodeURIComponent(paymentIntent)}&limit=100`,
+  });
+}
+
+// Find the object this order already created, by the id WE chose and stored
+// before calling Stripe. Matching on amount instead would be wrong: two
+// legitimate partial reversals of the same size are indistinguishable that way.
+export function findByRef(list, ref) {
+  if (!ref) return null;
+  const rows = Array.isArray(list?.data) ? list.data : [];
+  return rows.find((o) => o?.metadata?.ajiwai_ref === ref) || null;
 }
 
 export function retrieveRefund(env, refundId) {
