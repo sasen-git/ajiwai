@@ -2603,25 +2603,32 @@ function detailsPanel(card, p) {
   const langs = splitList(card.languages);
   const links = splitList(card.links).map(normaliseLink).filter((r) => r.url).slice(0, LINK_MAX);
   const community = (card.identity ?? []).slice(0, 4);
+  const practice = [
+    (p.types ?? []).slice(0, 2).join(' and '), p.training, p.years,
+  ].filter(Boolean).map(esc).join(' · ');
 
-  // shown always: the two lines that were there before
+  // Languages and the public relationship counts stay visible as part of the
+  // introduction. Practice and external links are supporting detail, so they
+  // live behind the disclosure below.
   const always = [
     langs.length
       ? `<p class="av-langs" data-vis="languages">speaks ${esc(langs.join(' · '))}</p>` : '',
+    `<p class="av-counts"><b>${Number(card.followers ?? 0)}</b> followers · <b>${Number(card.following ?? 0)}</b> following</p>`,
+  ].filter(Boolean).join('');
+
+  // Behind the expand: practice first, then the artist's own destinations,
+  // followed by the quieter background and community details.
+  const more = [
+    practice ? `<p class="av-more-line" data-vis="practice">${practice}</p>` : '',
     links.length
       ? `<p class="av-links" data-vis="links">${links.map((r) =>
         `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(r.host)}</a>`).join('')}</p>`
       : '',
-  ].filter(Boolean).join('');
-
-  // behind the expand: the rest, in the same plain manner
-  const more = [
     [p.stage, p.materials].filter(Boolean).length
       ? `<p class="av-more-line">${esc([p.stage, p.materials].filter(Boolean).join(' · '))}</p>` : '',
     p.themes ? `<p class="av-more-line">${esc(p.themes)}</p>` : '',
     community.length ? `<p class="av-more-line">${esc(community.join(' · '))}</p>` : '',
     card.age ? `<p class="av-more-line">${esc(card.age)}</p>` : '',
-    `<p class="av-more-line">${Number(card.followers ?? 0)} followers · ${Number(card.following ?? 0)} following</p>`,
   ].filter(Boolean).join('');
 
   if (!more) return always;
@@ -5204,9 +5211,6 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
   ].filter(Boolean).join(' · ')}</button></p>` : ''}
         <p id="pf-tags" data-vis="tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
         ${card.bio ? `<p id="pf-bio" data-vis="bio">${esc(card.bio)}</p>` : ''}
-        <p class="artist-meta" data-vis="practice">${[
-    (p.types ?? []).slice(0, 2).join(' and '), p.training, p.years,
-  ].filter(Boolean).map(esc).join(' · ')}</p>
         ${detailsPanel(card, p)}
         ${studio.listening || playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
     ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening || 'in the studio')}</a>`

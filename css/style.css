@@ -3424,6 +3424,8 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 /* ---- storefront head: counts, owner strip, selling/sold ------------------- */
 .av-counts { margin: 0.15rem 0 0.4rem; font-size: 0.85rem; color: var(--muted); }
 .av-counts b { color: var(--ink); font-weight: 600; }
+#artist-view .av-counts { color: var(--wall-muted); }
+#artist-view .av-counts b { color: var(--wall-ink); }
 .av-owner { display: flex; gap: 0.8rem; align-items: center; margin: 0.4rem 0; }
 #av-exit-visitor {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 1.2rem; z-index: 30;
