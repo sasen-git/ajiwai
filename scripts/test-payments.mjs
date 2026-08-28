@@ -85,6 +85,9 @@ const stripeReversals = [];    // { id, transfer, amount, metadata }
 // Idempotency keys expire. Emptying this set is how a test says "more than 24
 // hours have passed" without waiting.
 let honouredKeys = new Map();
+// Stripe pages its lists. A recovery that searches one page and finds nothing
+// must not conclude the object does not exist.
+let truncateLists = false;
 const expireIdempotencyKeys = () => { honouredKeys = new Map(); };
 
 const parseForm = (body) => Object.fromEntries(new URLSearchParams(body || ''));
@@ -104,7 +107,8 @@ globalThis.fetch = async (input, init = {}) => {
   // list refunds for a payment intent
   if (url.includes('/v1/refunds?') && method === 'GET') {
     const pi = new URL(url).searchParams.get('payment_intent');
-    return Response.json({ data: stripeRefunds.filter((r) => r.payment_intent === pi) });
+    return Response.json({ has_more: truncateLists,
+      data: truncateLists ? [] : stripeRefunds.filter((r) => r.payment_intent === pi) });
   }
   if (url.endsWith('/v1/refunds') && method === 'POST') {
     if (inspectRefundClaimOrder) {
@@ -135,7 +139,8 @@ globalThis.fetch = async (input, init = {}) => {
   // list reversals on a transfer
   if (/\/v1\/transfers\/[^/]+\/reversals\?/.test(url) && method === 'GET') {
     const transfer = url.match(/\/v1\/transfers\/([^/]+)\/reversals/)[1];
-    return Response.json({ data: stripeReversals.filter((r) => r.transfer === transfer) });
+    return Response.json({ has_more: truncateLists,
+      data: truncateLists ? [] : stripeReversals.filter((r) => r.transfer === transfer) });
   }
   if (/\/v1\/transfers\/[^/]+\/reversals$/.test(url) && method === 'POST') {
     if (inspectReversalClaimOrder) {
@@ -492,6 +497,53 @@ assert.deepEqual(targetJumpAmounts, [300, 300],
 assert.equal(targetJumpAmounts.reduce((sum, amount) => sum + amount, 0), 600);
 assert.equal(advanced.totalReversed, 600);
 console.log('PASS  a lost smaller reversal cannot over-reverse a later cumulative target');
+
+// --- a truncated Stripe page must not read as "nothing exists" -------------
+// The lists ask for 100 and do not paginate. If the object we are looking for
+// is past that boundary, a search that returns null is indistinguishable from
+// "never created" and the caller sends the money again — the exact failure the
+// correlation id exists to prevent. Truncation has to refuse, not answer.
+await insertArtwork('art-trunc', 'sold', 'order-trunc-winner');
+await insertOrder({ id: 'order-trunc', artworkId: 'art-trunc', payment: 'processing' });
+let trunc = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-trunc').first();
+nextRefundStatus = 'pending';
+await confirmOrderPayment(env, db, trunc, { paymentIntent: 'pi_trunc', sessionId: 'cs_trunc' });
+const truncCreated = refundsFor('pi_trunc').length;
+assert.equal(truncCreated, 1);
+await db.prepare(
+  `UPDATE orders SET payment_status = 'refund_pending', refund_id = NULL, updated_at = ?
+   WHERE id = ?`).bind(Date.now() - 60_000, 'order-trunc').run();
+expireIdempotencyKeys();
+truncateLists = true;
+trunc = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-trunc').first();
+const truncResult = await retryDouble(trunc, 'pi_trunc');
+truncateLists = false;
+assert.equal(refundsFor('pi_trunc').length, truncCreated,
+  'a truncated page does not become a second refund');
+assert.equal(truncResult.result, 'refund_pending',
+  'it stays in a retryable state instead of guessing');
+const truncRow = await db.prepare(
+  'SELECT refund_error, refund_pending_since FROM orders WHERE id = ?').bind('order-trunc').first();
+assert.match(truncRow.refund_error, /truncated/, 'and says why');
+assert.ok(truncRow.refund_pending_since, 'with the stuck clock running');
+// the same hazard on the reversal side
+await insertOrder({ id: 'order-trunc-rev', artworkId: 'art-lost', payment: 'paid',
+  payout: 'paid_out', transferId: 'tr_trunc', transferAmount: 500 });
+let truncRev = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-trunc-rev').first();
+await reversePayout(env, db, truncRev, { targetCents: 500 });
+const truncRevCount = stripeReversals.filter((r) => r.transfer === 'tr_trunc').length;
+await db.prepare(
+  `UPDATE orders SET payout_status = 'reversal_pending', transfer_reversed_cents = 0,
+     updated_at = ? WHERE id = ?`).bind(Date.now() - 60_000, 'order-trunc-rev').run();
+expireIdempotencyKeys();
+truncateLists = true;
+truncRev = await db.prepare('SELECT * FROM orders WHERE id = ?').bind('order-trunc-rev').first();
+const truncRevResult = await reversePayout(env, db, truncRev, { targetCents: 500 });
+truncateLists = false;
+assert.equal(stripeReversals.filter((r) => r.transfer === 'tr_trunc').length, truncRevCount,
+  'a truncated page does not become a second reversal either');
+assert.equal(truncRevResult.result, 'failed', 'it refuses instead of guessing');
+console.log('PASS  a truncated Stripe page refuses rather than double-sending');
 
 // --- the operational read: what has been stuck, and for how long -----------
 await db.prepare(

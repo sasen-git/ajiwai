@@ -123,6 +123,19 @@ before advancing to a newer one.
 operation that must be reconciled before another one can begin; clearing them
 re-opens the window this design exists to close.
 
+## Why a truncated list refuses
+
+The reconciliation lists ask Stripe for 100 objects and do not paginate. If the
+object being looked for were past that boundary, a search returning nothing
+would be indistinguishable from "never created", and the caller would send the
+money again — the exact failure the correlation id exists to prevent.
+
+So `findByRef` throws when Stripe reports `has_more`. That is safe in a way
+answering is not: every caller has a durable pending state to land in and will
+retry, whereas a wrong answer is irreversible. A hundred partial reversals
+against one order is not a realistic sequence; the point is the failure
+*direction*, not the likelihood.
+
 ## What is still not covered
 
 If Stripe succeeds and the D1 write is lost *and* the reconciliation read also

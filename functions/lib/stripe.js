@@ -235,8 +235,20 @@ export function listRefunds(env, paymentIntent) {
 // Find the object this order already created, by the id WE chose and stored
 // before calling Stripe. Matching on amount instead would be wrong: two
 // legitimate partial reversals of the same size are indistinguishable that way.
+//
+// A TRUNCATED LIST THROWS rather than returning null. The lists above ask for
+// 100 and do not paginate, and "not on this page" is indistinguishable from
+// "does not exist" to a caller: it would conclude nothing had been created and
+// send the money again, which is the exact failure this whole mechanism exists
+// to prevent. Refusing to answer is safe here because every caller has a
+// durable pending state to land in and will retry; answering wrongly is not.
+// (ajiwai-ea's catch.)
 export function findByRef(list, ref) {
   if (!ref) return null;
+  if (list?.has_more) {
+    throw new StripeError('list_truncated',
+      'Stripe list was truncated; refusing to reconcile from a partial page', 500);
+  }
   const rows = Array.isArray(list?.data) ? list.data : [];
   return rows.find((o) => o?.metadata?.ajiwai_ref === ref) || null;
 }
