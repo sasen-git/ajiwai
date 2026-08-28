@@ -339,20 +339,24 @@ main {
 
 #profile-view { animation: rise 0.4s ease both; }
 
-#profile-head { display: flex; gap: 1.6rem; align-items: flex-start; margin: 1rem 0 2.4rem; }
+#profile-head { display: flex; gap: 1.75rem; align-items: flex-start; margin: 1.35rem 0 3rem; }
 #pf-avatar {
   width: 108px; height: 108px; border-radius: 50%;
   object-fit: cover; background: var(--line); flex: none;
 }
-#pf-id h2 { font-size: 1.5rem; font-weight: normal; margin: 0 0 0.15rem; }
-#pf-line { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.4rem; }
-#pf-tags { margin: 0 0 0.5rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+#pf-id { flex: 1 1 auto; min-width: 0; }
+.av-name-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; }
+#pf-id h2 { font-size: 2rem; line-height: 1.1; font-weight: normal; margin: 0; }
+#pf-line { color: var(--muted); font-size: 0.95rem; margin: 0; display: inline-flex; align-items: baseline; gap: 0.75rem; }
+#pf-line i { font-weight: normal; color: inherit; }
+.av-meta-dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0.65; transform: translateY(-0.22rem); }
+#pf-tags { margin: 0.45rem 0 0.7rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 #pf-tags i, .ac-tags i {
   font-style: normal;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0.12rem 0.55rem;
+  padding: 0.16rem 0.62rem;
   color: var(--muted);
 }
 /* The count lives inside the tag row as its last flex item, so it sits at the
@@ -366,7 +370,7 @@ main {
   text-decoration: underline; text-underline-offset: 2px;
 }
 
-#pf-bio { max-width: 56ch; margin: 0 0 0.7rem; font-size: 0.92rem; }
+#pf-bio { max-width: 62ch; margin: 0.15rem 0 0.45rem; font-size: 1rem; line-height: 1.45; text-wrap: pretty; }
 #pf-edits { display: flex; flex-wrap: wrap; gap: 1rem; }
 #pf-privacy { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.7rem; }
 
@@ -2896,6 +2900,8 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 #artist-view .pf-section h3 { color: var(--wall-ink); border-color: var(--wall-line); }
 #artist-view .btn { color: var(--wall-ink); border-color: var(--wall-muted); background: none; }
 #artist-view .btn.solid { background: var(--wall-ink); color: var(--wall); border-color: var(--wall-ink); }
+#artist-view .share-btn { color: var(--wall-muted); }
+#artist-view .share-btn:hover { color: var(--wall-ink); }
 #artist-view .av-listening { font-size: 0.84rem; font-style: italic; margin: 0.25rem 0 0.55rem; }
 #artist-view .av-listening a { color: inherit; }
 
@@ -3353,7 +3359,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .share-btn svg { width: 14px; height: 14px; }
 .share-btn:hover { color: var(--ink); }
 .share-btn.copied { color: var(--go-green, #1fa063); font-style: normal; }
-#pf-id .share-btn { margin-left: 0.8rem; }
+#pf-id .share-btn { margin: 0; }
 
 /* the demo room says what it is, in the room's own quiet voice */
 .av-demo { font-size: 0.8rem; font-style: italic; color: var(--wall-muted, var(--muted)); margin: 0.35rem 0 0.2rem; }
@@ -3422,11 +3428,10 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 }
 
 /* ---- storefront head: counts, owner strip, selling/sold ------------------- */
-.av-counts { margin: 0.15rem 0 0.4rem; font-size: 0.85rem; color: var(--muted); }
+.av-counts { margin: 0; font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
 .av-counts b { color: var(--ink); font-weight: 600; }
 #artist-view .av-counts { color: var(--wall-muted); }
 #artist-view .av-counts b { color: var(--wall-ink); }
-.av-owner { display: flex; gap: 0.8rem; align-items: center; margin: 0.4rem 0; }
 #av-exit-visitor {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 1.2rem; z-index: 30;
   border: 1px solid var(--line); background: var(--card); color: var(--ink);
@@ -3985,7 +3990,7 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
 #rw-preview-bar .btn { white-space: nowrap; }
 
 /* ---- storefront: the links and languages that were collected and never shown ---- */
-.av-langs { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--muted); }
+.av-langs { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--muted); }
 .av-links { margin: 0.35rem 0 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .av-links a {
   font-size: 0.78rem; color: var(--ink, #222); text-decoration: none;
@@ -4003,7 +4008,7 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
    it. This one stays where it is and lists everything that can be hidden. */
 .vis-block.vis-off { opacity: 0.42; }
 
-.vis-menu { position: relative; margin: 0.2rem 0.9rem 0.9rem; }
+.vis-menu { position: relative; margin: 0; }
 .vis-menu .vis-open {
   font: inherit; font-size: 0.74rem; color: var(--muted); cursor: pointer;
   background: none; border: 1px solid var(--line); border-radius: 999px;
@@ -4017,7 +4022,7 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
 .vis-menu .vis-caret { transition: transform 0.15s; }
 .vis-menu .vis-open[aria-expanded='true'] .vis-caret { transform: rotate(180deg); }
 .vis-menu .vis-pop {
-  position: absolute; z-index: 40; left: 0; top: calc(100% + 0.35rem);
+  position: absolute; z-index: 40; right: 0; top: calc(100% + 0.35rem);
   min-width: 13rem; padding: 0.6rem 0.7rem;
   background: var(--card, #fff); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
@@ -4042,8 +4047,11 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 
    Colours come from --wall-* because this sits inside the room; --room-* is for
    the floating header above it. */
-.av-more { margin: 0.5rem 0 0; }
+.av-controls { position: relative; margin-top: 0.95rem; }
+.av-controls.has-details > .av-actions-row { padding-right: 9.5rem; }
+.av-more { margin: 0; }
 .av-more > summary {
+  position: absolute; right: 0; top: 0.38rem;
   list-style: none; cursor: pointer; display: inline-flex; align-items: center;
   gap: 0.5rem; font-size: 0.85rem; color: var(--muted); padding: 0.15rem 0;
   transition: color 0.15s;
@@ -4069,8 +4077,8 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   grid-template-columns: minmax(17rem, 1.15fr) minmax(18rem, 1fr);
   gap: 1.4rem 3rem;
   align-items: start;
-  margin-top: 1.1rem;
-  padding-top: 1.1rem;
+  margin-top: 1.45rem;
+  padding-top: 1.35rem;
   border-top: 1px solid var(--line);
   max-width: 62rem;
 }
@@ -4106,14 +4114,47 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   .av-more .ad-value { max-width: none; }
 }
 
-/* ---- the action row: spread, not stacked at the left edge ---- */
-.av-owner, .av-actions-row {
+/* ---- the action rail: one line of related controls, allowed to wrap by job ---- */
+.av-actions-row, .av-primary-actions {
   display: flex; flex-wrap: wrap; align-items: center;
-  gap: 0.6rem 0.9rem; margin-top: 0.7rem;
+  gap: 0.55rem 0.85rem;
 }
-.av-owner .ghost-btn { margin-left: auto; }   /* the quiet one sits apart */
+.av-actions-row { min-height: 2.15rem; }
+.av-primary-actions:empty { display: none; }
+.av-action-divider { width: 1px; height: 1.25rem; background: var(--line); flex: none; }
+#artist-view .av-action-divider { background: var(--wall-line); }
+.av-visibility-slot { display: inline-flex; flex: none; }
+.av-controls.is-owner .av-primary-actions {
+  padding-right: 0.15rem; margin-right: 0.15rem;
+}
+
+@media (max-width: 720px) {
+  #profile-head { gap: 1rem; margin: 1rem 0 2.4rem; }
+  #pf-avatar { width: 82px; height: 82px; }
+  #pf-id h2 { font-size: 1.7rem; }
+  .av-name-row { gap: 0.1rem 0.65rem; }
+  #pf-line { font-size: 0.88rem; }
+}
+
 @media (max-width: 620px) {
-  .av-owner .ghost-btn { margin-left: 0; }
+  .av-controls.has-details > .av-actions-row { padding-right: 0; }
+  .av-more { display: flex; flex-direction: column; align-items: stretch; }
+  .av-more > summary {
+    position: static; align-self: flex-end; margin-top: 0.75rem;
+  }
+  .av-more .ad-grid { margin-top: 0.95rem; }
+  .av-action-divider { display: none; }
+  .av-controls.is-owner .av-primary-actions { flex-basis: 100%; }
+}
+
+@media (max-width: 460px) {
+  #profile-head { gap: 0.8rem; }
+  #pf-avatar { width: 68px; height: 68px; }
+  #pf-line { flex-basis: 100%; }
+  #pf-tags { margin-top: 0.55rem; }
+  .av-primary-actions .btn { flex: 1 1 auto; text-align: center; }
+  .av-controls.is-owner .av-primary-actions .ghost-btn { flex-basis: 100%; }
+  .vis-menu .vis-pop { right: auto; left: 0; }
 }
 
 /* ---- the house rules, agreed once ----

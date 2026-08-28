@@ -1,0 +1,122 @@
+---
+version: alpha
+name: "Ajiwai"
+description: "An editorial art marketplace where each artist storefront reads as a personally dressed gallery wall."
+colors:
+  primary: "#1a1a1a"
+  background: "#f9f9f9"
+  ink: "#1a1a1a"
+  muted: "#7f7f7f"
+  card: "#ffffff"
+  line: "#e1e1e1"
+  accent: "#646464"
+  logo: "#0000f6"
+  success: "#2a7f00"
+  wall-bone: "#f4efe4"
+  wall-dove: "#e7e4de"
+  wall-slate: "#77777a"
+  wall-charcoal: "#2b2b2c"
+  wall-viridian: "#24382d"
+  wall-oxblood: "#4b262a"
+  wall-prussian: "#1f2b3a"
+typography:
+  serif:
+    fontFamily: "Georgia, 'Times New Roman', serif"
+  display:
+    fontFamily: "'EBGaramond', Georgia, serif"
+  mono:
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
+rounded:
+  DEFAULT: "0.5rem"
+  control: "999px"
+  panel: "0.75rem"
+  dialog: "1rem"
+spacing:
+  section-gap: "2.4rem"
+  page-max: "66.25rem"
+  page-gutter: "2rem"
+components:
+  button: { }
+  disclosure: { }
+  storefront-header: { }
+  tag: { }
+  dialog: { }
+  form-field: { }
+---
+
+# Ajiwai Design System
+
+## Overview
+
+### Creative North Star
+
+A quiet gallery wall with the artist's handwritten context set beside museum-label facts: art leads, the interface recedes, and each storefront may change the room without changing the product's grammar.
+
+### Product context and register
+
+- **Audience and primary job:** Artists present and sell original work; collectors discover work, understand its maker, and judge fit for their space.
+- **Target market(s) and evidence:** The product records international artist locations, languages, shipping, and prices. It is not designed for one locale-specific market.
+- **Locale(s) and language policy:** Interface copy is presently English. Artist-authored names, statements, and links retain their source text and must wrap safely.
+- **Usage scene:** Browsing is image-led and unhurried on desktop or mobile; studio work is denser and task-oriented but keeps the same calm visual voice.
+- **Register:** Hybrid. Storefronts are expressive brand surfaces; Studio, checkout, privacy, and moderation are familiar product surfaces.
+- **Memorable signature:** An artist-selectable wall and hang turn a conventional profile into a small personal exhibition.
+- **Restraint:** Forms, monetary actions, privacy controls, and status feedback use direct labels and conventional interaction patterns.
+- **Anti-references:** No SaaS dashboard card grid on storefronts, no glossy gradients layered over artist walls, and no ornamental motion that competes with artwork.
+- **Token ownership/runtime mapping:** This file documents the system. Runtime tokens in [`css/style.css`](css/style.css) and the resolved `--wall-*` variables are canonical; changes must be verified in both light and dark wall modes.
+
+## Colors
+
+The neutral application shell uses background, ink, muted, card, and line tokens. Blue is a sparse product accent; green communicates success. Storefront content inherits `--wall`, `--wall-ink`, `--wall-muted`, and `--wall-line`, resolved from the selected wall. Never hard-code foreground colors inside a storefront component when a wall token expresses the same role.
+
+## Typography
+
+Georgia is the dependable product and editorial face. Display moments that already use EBGaramond may retain it with Georgia fallback. Monospace, uppercase, letter-spaced labels are reserved for compact factual metadata and curatorial labels. Artist prose uses comfortable line height and a readable measure; controls stay sentence case and concise.
+
+## Layout
+
+The application content width is 66.25rem with 2rem desktop gutters. Storefront headers use a fixed avatar rail and a fluid information rail. Identity, voice, and actions form three readable bands. Expanded artist details use a narrative track and a fact rail above 820px, then stack without horizontal scrolling. Actions wrap by semantic group; primary actions never separate from their labels.
+
+## Elevation & Depth
+
+Storefront hierarchy comes from spacing, typography, wall tone, and fine dividers—not cards or shadows. Shadows are reserved for overlays, floating preview bars, and artwork presentation where physical depth is meaningful.
+
+## Shapes
+
+Profile images are circular. Buttons, chips, and small status controls use full pills. Panels and dialogs use restrained 0.75–1rem radii. Disclosure glyphs use a fine circular outline. Dividers are one-pixel tokenized rules.
+
+## Components
+
+### Foundational visual states
+
+Interactive elements keep stable geometry across default, hover, active, busy, and disabled states. Focus-visible uses a clear token-compatible outline or ring. Hidden content uses the native `hidden` attribute. Saved and error feedback is textual and does not rely on color alone.
+
+### Buttons and actions
+
+Solid ink buttons are reserved for a page's decisive action. Bordered pills carry ordinary actions. Ghost actions are lower emphasis but retain readable hit areas. Icon actions include text when their meaning is not universal. Storefront actions align in one rail; the disclosure hinge owns the far edge on wide layouts.
+
+### Navigation and data display
+
+Tabs and segmented controls use text plus a simple active underline. Tags are compact outlined pills. Artist details pair label and value, omit empty rows entirely, and keep narrative language visually distinct from verifiable facts.
+
+### Forms and overlays
+
+Fields use the neutral card surface, line border, and explicit labels. Menus and dialogs may use elevation because they temporarily sit over another surface. Privacy controls remain visible to owners and must communicate current state, saving, and failure.
+
+### Iconography
+
+Use the existing thin inline SVG language. Keep strokes optically aligned at 14–16px. Share and expand retain labels; glyphs support rather than replace meaning.
+
+### Motion
+
+Routine feedback runs around 120–200ms. Arrival motion may express the room, but controls only animate state. Respect `prefers-reduced-motion` and never delay access to content.
+
+### Content and data visualization
+
+The voice is plain, warm, and curatorial. Use the artist's own words without rewriting them. Counts use tabular, unambiguous numerals where comparison matters. Empty content is omitted or described honestly, never represented as zero when zero would imply a measured result.
+
+## Do's and Don'ts
+
+- **Do:** Let the selected wall tokens govern all storefront foregrounds and rules.
+- **Do:** Group controls by job and preserve a clear reading order when they wrap.
+- **Don't:** Box profile content into a generic dashboard card or add a second competing surface.
+- **Don't:** hide owner visibility controls behind the content disclosure they govern.
