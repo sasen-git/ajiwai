@@ -1,7 +1,6 @@
-# Standalone scheduled Worker that releases due artist payouts. Pages Functions
-# cannot run cron, so the release engine lives here. It shares the ajiwai D1
-# database with the Pages app and calls the same functions/lib/payouts.js, so
-# the sweep and the admin "run_payouts" endpoint behave identically.
+# Standalone scheduled Worker that releases due artist payouts and removes
+# expired optional room-pool photos. Pages Functions cannot run cron, so both
+# time-based guarantees live here. It shares the ajiwai D1 and media bucket.
 #
 # Deploy from this directory:
 #   npx wrangler deploy
@@ -19,3 +18,7 @@ crons = ["0 * * * *"]
 binding = "DB"
 database_name = "ajiwai"
 database_id = "8520290f-bd9a-46bb-a1d5-53bf45d4cf09"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "ajiwai-media"

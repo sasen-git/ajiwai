@@ -1,12 +1,10 @@
-// Invite codes, throttling and terms stamping.
+// Invite codes and throttling.
 //
 // The old gate was one shared string in wrangler.toml: anyone who received it
 // could forward it, nothing recorded who joined, and there was no way to turn a
 // single code off. For a ~100-artist drive each artist gets their own
 // single-use code that can be capped, expired and revoked, and every redemption
 // is written to an append-only log.
-
-export const TOS_VERSION = '2026-08-19';
 
 // Unambiguous alphabet: no O/0, I/1, S/5, Z/2 — these get read aloud and typed
 // off a phone screen, so the cost of a confusable pair is a support email.
@@ -36,19 +34,16 @@ export function safeEqual(a, b) {
 export async function tooMany(env, bucket, limit, windowMs) {
   const now = Date.now();
   try {
+    // One statement owns reset + increment. A SELECT followed by UPDATE lets
+    // concurrent requests all observe the same count and exceed the budget.
     const row = await env.DB.prepare(
-      'SELECT count, window_start FROM rate_limits WHERE bucket = ?').bind(bucket).first();
-    if (!row || now - row.window_start > windowMs) {
-      await env.DB.prepare(
-        `INSERT INTO rate_limits (bucket, count, window_start) VALUES (?,1,?)
-           ON CONFLICT(bucket) DO UPDATE SET count = 1, window_start = ?`)
-        .bind(bucket, now, now).run();
-      return false;
-    }
-    if (row.count >= limit) return true;
-    await env.DB.prepare('UPDATE rate_limits SET count = count + 1 WHERE bucket = ?')
-      .bind(bucket).run();
-    return false;
+      `INSERT INTO rate_limits (bucket, count, window_start) VALUES (?,1,?)
+       ON CONFLICT(bucket) DO UPDATE SET
+         count = CASE WHEN ? - window_start >= ? THEN 1 ELSE count + 1 END,
+         window_start = CASE WHEN ? - window_start >= ? THEN ? ELSE window_start END
+       RETURNING count`)
+      .bind(bucket, now, now, windowMs, now, windowMs, now).first();
+    return Number(row?.count || 0) > limit;
   } catch {
     return false;
   }
@@ -94,27 +89,27 @@ export async function checkInvite(env, rawCode, email = '') {
   return { ok: false, reason: 'that code didn’t work, check it and try again' };
 }
 
-// Consume a code for a newly created user. Best-effort and idempotent-ish: the
-// account already exists by this point, so a failure here must not 500 the
-// sign-in. The UNIQUE index on invite_redemptions.user_id stops double counting.
+// Consume a code for a newly created user. schema_v33's AFTER INSERT trigger
+// increments uses in the same SQLite statement that wins the unique redemption
+// row, so concurrent attempts cannot both consume the final slot.
 export async function redeemInvite(env, result, user, country = '') {
-  if (!result?.ok || result.legacy || !result.invite) return;
+  if (!result?.ok) return false;
+  if (result.legacy || !result.invite) return true;
   const code = result.invite.code;
   try {
-    await env.DB.batch([
-      env.DB.prepare('UPDATE invites SET uses = uses + 1 WHERE code = ?').bind(code),
-      env.DB.prepare(
-        `INSERT OR IGNORE INTO invite_redemptions (code, user_id, email, country, at)
-           VALUES (?,?,?,?,?)`)
-        .bind(code, user.id, user.email || '', country || '', Date.now()),
-      env.DB.prepare('UPDATE users SET invite_code = ? WHERE id = ?').bind(code, user.id),
-    ]);
-  } catch { /* auth already succeeded; the log is not worth failing the login */ }
-}
-
-export async function stampTos(env, userId) {
-  try {
-    await env.DB.prepare('UPDATE users SET tos_version = ?, tos_at = ? WHERE id = ?')
-      .bind(TOS_VERSION, Date.now(), userId).run();
-  } catch { /* non-fatal */ }
+    const inserted = await env.DB.prepare(
+      `INSERT OR IGNORE INTO invite_redemptions (code, user_id, email, country, at)
+       SELECT ?,?,?,?,? WHERE EXISTS (
+         SELECT 1 FROM invites
+          WHERE code = ? AND uses < max_uses AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at >= ?)
+       )`)
+      .bind(code, user.id, user.email || '', country || '', Date.now(),
+        code, Date.now()).run();
+    if (!inserted.meta?.changes) return false;
+    await env.DB.prepare('UPDATE users SET invite_code = ? WHERE id = ?').bind(code, user.id).run();
+    return true;
+  } catch {
+    return false;
+  }
 }

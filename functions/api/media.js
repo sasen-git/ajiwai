@@ -71,9 +71,10 @@ export async function onRequestPost(context) {
   return json({ key, url: `/api/media/${key}`, contentType: hit.type, bytes: buf.byteLength });
 }
 
-// Remove an image the artist owns and has not attached to a listing yet, or
-// that they are detaching. Deletes the R2 object too — the old code only ever
-// dropped the DB row, so every replaced image leaked storage forever.
+// Remove an image the artist owns only while it is unattached. Attached media
+// is detached by /api/listings first and deleted after that database update;
+// deleting R2 here beforehand can leave a listing pointing at a missing image
+// when its later save fails.
 export async function onRequestDelete(context) {
   const { env } = context;
   const user = await currentUser(context);
@@ -82,7 +83,15 @@ export async function onRequestDelete(context) {
   const own = await env.DB.prepare('SELECT * FROM media_uploads WHERE r2_key = ? AND user_id = ?')
     .bind(key, user.id).first();
   if (!own) return json({ error: 'not yours' }, 403);
-  await env.MEDIA.delete(key).catch(() => {});
+  if (own.artwork_id) {
+    return json({ error: 'media_attached',
+      message: 'save the listing without this image before deleting it' }, 409);
+  }
+  try {
+    await env.MEDIA.delete(key);
+  } catch {
+    return json({ error: 'storage_delete_failed', message: 'could not delete that image; try again' }, 502);
+  }
   await env.DB.prepare('DELETE FROM media_uploads WHERE r2_key = ?').bind(key).run();
   return json({ ok: true });
 }

@@ -14,11 +14,25 @@ code is inert.
     node scripts/apply-schema-remote.mjs schema_v20.sql          # remote
 
 A bare filename resolves to this directory. The wrapper splits the file and
-sends each statement through D1's ordinary query API, and it is idempotent:
-"already exists" and "duplicate column" count as applied, so re-running after a
-partial failure is safe. It is worth re-running after any failure, because the
-remote API intermittently returns `Authentication error [code: 10000]` and
-succeeds on a straight retry.
+sends each statement through D1's ordinary query API. It stops on the first
+unexpected error and records the migration in `schema_migrations` only after
+every statement succeeds. Re-running the same bytes is safe: "already exists"
+and "duplicate column" repair an earlier partial run, while the stored SHA-256
+rejects a migration number whose contents were later changed.
+
+Apply every unrecorded migration in numeric order with:
+
+    node scripts/apply-schema-remote.mjs --all --local
+    node scripts/apply-schema-remote.mjs --all          # remote
+
+For a database that predates the ledger, first verify its schema, then record
+the known historical range without executing it:
+
+    node scripts/apply-schema-remote.mjs --baseline-through 30 --local
+    node scripts/apply-schema-remote.mjs --baseline-through 30          # remote
+
+Baselining is an assertion about external state, not a repair operation. Never
+baseline a version merely to bypass a failed statement.
 
 Do not use `wrangler d1 execute --remote --file=`. That routes through D1's
 *import* API, which an OAuth token from `wrangler login` is not scoped for, and
@@ -33,8 +47,9 @@ Check both the directory **and** the remote before taking the next number:
 
 v17, v18 and v21 were each silently claimed by two people, and migrations were
 overwritten by others with the same filename. The directory alone is not proof,
-because an unpushed file looks identical to a free number. Also check the
-file's history before claiming:
+because an unpushed file looks identical to a free number. The ledger now makes
+a changed applied file fail loudly, but prevention still starts with checking
+the file's history before claiming:
 
     git log --oneline -- db/migrations/schema_v21.sql
 

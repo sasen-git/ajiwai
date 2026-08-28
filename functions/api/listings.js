@@ -1,16 +1,10 @@
 import { currentUser, json } from '../lib/session.js';
 import { checkComment } from '../../js/contact-filter.js';
 import { parseTags } from '../../js/tags.js';
+import { ARTIST_LISTING_TRANSITIONS } from '../../js/listing-rules.js';
 
 // The listing lifecycle, enforced server-side. Client state never decides
 // what is purchasable.
-const TRANSITIONS = {
-  submit: { from: ['draft', 'changes_requested'], to: 'submitted' },
-  pause: { from: ['live'], to: 'paused' },
-  resume: { from: ['paused'], to: 'live' },
-  archive: { from: ['draft', 'changes_requested', 'paused', 'live'], to: 'archived' },
-};
-
 const clip = (v, n) => String(v ?? '').slice(0, n).trim();
 const AI_CONFIRM_VERSION = '2026-08-05';
 
@@ -64,6 +58,19 @@ const MEDIA_SELECT =
 
 const ROLES = ['front', 'angle', 'detail', 'scale', 'back', 'other'];
 const KEY_RE = /^(?:[odt]_)?[a-f0-9-]{36}$/;
+
+function attestedState(listing, media = []) {
+  return JSON.stringify({
+    workType: listing?.work_type || 'original',
+    medium: listing?.medium || '',
+    materials: listing?.materials || '',
+    substrate: listing?.substrate || '',
+    media: media.map((m) => ({
+      key: m.r2_key || '', thumb: m.thumb_key || '', orig: m.orig_key || '',
+      role: m.role || '', crop: m.crop || '', sort: Number(m.sort) || 0,
+    })).sort((a, b) => a.sort - b.sort),
+  });
+}
 
 // Only attach R2 objects this artist actually uploaded. Without this check any
 // artist who learned another's key could hang someone else's photograph on
@@ -125,7 +132,10 @@ export async function onRequestPost(context) {
         .bind(id, user.id, 'draft', now, now).run();
     }
     const f = body.fields ?? {};
-    const aiNow = !!f.aiConfirm;
+    const beforeMedia = existing ? (await db.prepare(
+      `SELECT r2_key, thumb_key, orig_key, role, crop, sort
+       FROM artwork_media WHERE artwork_id = ? ORDER BY sort`).bind(id).all()).results || [] : [];
+    const beforeAttestedState = existing ? attestedState(existing, beforeMedia) : null;
 
     // Tags are public text, so they go through the same filter as comments: an
     // address hidden in a tag would be a way around it.
@@ -141,8 +151,6 @@ export async function onRequestPost(context) {
         medium=?, materials=?, styles=?, tags=?, width_cm=?, height_cm=?, depth_cm=?, unit_pref=?,
         substrate=?, signed=?, orientation=?,
         framed=?, price_cents=?, quantity=?, ship_from=?, ship_note=?, lead_time=?,
-        ai_confirm_version = CASE WHEN ? THEN ? ELSE ai_confirm_version END,
-        ai_confirm_at = CASE WHEN ? THEN ? ELSE ai_confirm_at END,
         updated_at=? WHERE id=?`)
       .bind(
         clip(f.title, 140), clip(f.description, 2000), clip(f.year, 12),
@@ -163,7 +171,6 @@ export async function onRequestPost(context) {
         // edition (first sale marks it sold). Clamp until editions are real.
         1,
         clip(f.shipFrom, 120), clip(f.shipNote, 300), clip(f.leadTime, 60),
-        aiNow ? 1 : 0, AI_CONFIRM_VERSION, aiNow ? 1 : 0, now,
         now, id)
       .run();
 
@@ -179,10 +186,12 @@ export async function onRequestPost(context) {
       const before = await db.prepare(
         'SELECT r2_key, thumb_key, orig_key FROM artwork_media WHERE artwork_id = ?')
         .bind(id).all();
-      await db.prepare('DELETE FROM artwork_media WHERE artwork_id = ?').bind(id).run();
+      const mediaWrites = [
+        db.prepare('DELETE FROM artwork_media WHERE artwork_id = ?').bind(id),
+      ];
       for (let i = 0; i < keep.length; i++) {
         const p = keep[i];
-        await db.prepare(
+        mediaWrites.push(db.prepare(
           `INSERT INTO artwork_media
              (id, artwork_id, r2_key, sort, role, thumb_key, orig_key, crop, created_at)
            VALUES (?,?,?,?,?,?,?,?,?)`)
@@ -190,19 +199,45 @@ export async function onRequestPost(context) {
             ROLES.includes(p.role) ? p.role : (i === 0 ? 'front' : 'other'),
             owned.has(p.thumbKey) ? p.thumbKey : '',
             owned.has(p.origKey) ? p.origKey : '',
-            typeof p.crop === 'string' ? clip(p.crop, 200) : '', now)
-          .run();
-        await db.prepare('UPDATE media_uploads SET artwork_id = ? WHERE r2_key IN (?,?,?)')
-          .bind(id, p.key, p.thumbKey || '', p.origKey || '').run();
+            typeof p.crop === 'string' ? clip(p.crop, 200) : '', now));
+        mediaWrites.push(db.prepare(
+          'UPDATE media_uploads SET artwork_id = ? WHERE r2_key IN (?,?,?)')
+          .bind(id, p.key, p.thumbKey || '', p.origKey || ''));
       }
+      // D1 batch is transactional: either the old set is replaced completely,
+      // or it remains attached. R2 cleanup happens only after this commits.
+      await db.batch(mediaWrites);
       const kept = new Set(keep.flatMap((p) => [p.key, p.thumbKey, p.origKey]).filter(Boolean));
+      const removed = new Set();
       for (const row of before.results || []) {
         for (const k of [row.r2_key, row.thumb_key, row.orig_key]) {
-          if (!k || kept.has(k)) continue;
-          await context.env.MEDIA.delete(k).catch(() => {});
-          await db.prepare('DELETE FROM media_uploads WHERE r2_key = ?').bind(k).run();
+          if (!k || kept.has(k) || removed.has(k)) continue;
+          removed.add(k);
+          try {
+            await context.env.MEDIA.delete(k);
+            await db.prepare('DELETE FROM media_uploads WHERE r2_key = ?').bind(k).run();
+          } catch { /* retain the ownership row so storage cleanup stays possible */ }
         }
       }
+    }
+    const attestedListing = await ownListing(db, user, id);
+    const attestedMedia = (await db.prepare(
+      `SELECT r2_key, thumb_key, orig_key, role, crop, sort
+       FROM artwork_media WHERE artwork_id = ? ORDER BY sort`).bind(id).all()).results || [];
+    const materialChanged = beforeAttestedState !== null
+      && beforeAttestedState !== attestedState(attestedListing, attestedMedia);
+    const freshlyConfirmed = body.aiConfirmFresh === true && f.aiConfirm === true;
+    if (freshlyConfirmed) {
+      await db.prepare(
+        'UPDATE artworks SET ai_confirm_version = ?, ai_confirm_at = ? WHERE id = ?')
+        .bind(AI_CONFIRM_VERSION, now, id).run();
+    } else if (f.aiConfirm === false || materialChanged) {
+      // A stale client may carry `aiConfirm:true` from an older read. It cannot
+      // preserve an attestation across new materials or media without the new
+      // explicit fresh-confirmation signal.
+      await db.prepare(
+        "UPDATE artworks SET ai_confirm_version = '', ai_confirm_at = NULL WHERE id = ?")
+        .bind(id).run();
     }
     const fresh = await db.prepare(
       `SELECT a.*, ${MEDIA_SELECT} FROM artworks a WHERE a.id = ?`).bind(id).first();
@@ -210,7 +245,7 @@ export async function onRequestPost(context) {
   }
 
   // state transitions
-  const t = TRANSITIONS[body.action];
+  const t = ARTIST_LISTING_TRANSITIONS[body.action];
   if (!t) return json({ error: 'unknown action' }, 400);
   const listing = await ownListing(db, user, body.id);
   if (!listing) return json({ error: 'not your listing' }, 403);

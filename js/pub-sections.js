@@ -33,7 +33,18 @@ export const PUB_DEFAULTS = Object.freeze({
   languages: true,     // languages spoken
   bio: true,           // the bio under your name
   tags: true,          // the chips under your name
-  practice: true,      // years, training, commissions, types
+  practice: true,      // kept: older rows and the summary line still read it
+  // The artist-details panel's own fields. They were collected in the practice
+  // step and shown with no way to hide any of them individually; each is now
+  // its own switch, because "my materials" and "my statement" are different
+  // kinds of exposure and an artist may want one without the other.
+  themes: true,        // statement
+  inspiration: true,
+  medium: true,        // the types of art they make
+  training: true,
+  experience: true,    // how long they have been working
+  materials: true,
+  generation: true,    // the birth decade, if they chose to show one
 });
 
 export const PUB_KEYS = Object.freeze(Object.keys(PUB_DEFAULTS));
@@ -41,7 +52,11 @@ export const PUB_KEYS = Object.freeze(Object.keys(PUB_DEFAULTS));
 // The subset that is a visible block on the storefront, in the order they
 // appear on it. likes/follows/followers/purchases are whole sections with their
 // own rendering rules, not a block with a switch on it.
-export const PUB_BLOCKS = Object.freeze(['bio', 'tags', 'practice', 'languages', 'links']);
+export const PUB_BLOCKS = Object.freeze([
+  'bio', 'tags', 'languages', 'links',
+  'themes', 'inspiration', 'medium', 'training', 'experience', 'materials', 'generation',
+  'practice',
+]);
 
 /** Read a stored value, falling back to this key's own default. */
 export const pubShows = (pub, key) =>

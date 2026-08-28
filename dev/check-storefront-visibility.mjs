@@ -50,7 +50,14 @@ const menu = await page.evaluate(() => {
 });
 console.log('  ' + JSON.stringify(menu));
 ok(menu.present, 'there is one control, not a switch per block');
-ok(menu.items.length === 5, `it lists everything hideable (${menu.items.join(', ')})`);
+// Every field the artist-details panel can show, each its own switch. It was
+// five when the panel showed five things; it is eleven now that statement,
+// inspiration, medium, training, experience, materials and generation each
+// render separately and an artist may want one without the others.
+const WANT = ['bio', 'tags', 'languages', 'links', 'themes', 'inspiration',
+  'medium', 'training', 'experience', 'materials', 'generation'];
+ok(menu.items.join(',') === WANT.join(','),
+  `it lists everything hideable, in panel order (${menu.items.length} of ${WANT.length})`);
 ok(menu.popHidden, 'and it starts closed');
 
 // it opens by clicking, and stays open while you reach into it

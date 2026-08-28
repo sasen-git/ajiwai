@@ -1,4 +1,5 @@
 import { currentUser, json } from '../lib/session.js';
+import { RELEASE_BLOCKED_ORDER_STATUSES } from '../lib/order-states.js';
 
 // A buyer's purchases (and, for artists, their sales) with live status. Only
 // orders that progressed past an abandoned checkout are shown.
@@ -89,8 +90,6 @@ const FULFILL = {
 };
 
 const DAY = 86400 * 1000;
-const BLOCKED = ['disputed', 'refunded', 'cancelled'];
-
 export async function onRequestPost(context) {
   const user = await currentUser(context);
   if (!user) return json({ error: 'sign in first' }, 401);
@@ -110,7 +109,9 @@ export async function onRequestPost(context) {
   if (body.action === 'confirm_received') {
     if (order.buyer_id !== user.id) return json({ error: 'not your order' }, 403);
     if (order.payment_status !== 'paid') return json({ error: 'order not paid' }, 400);
-    if (BLOCKED.includes(order.order_status)) return json({ error: 'order not active' }, 400);
+    if (RELEASE_BLOCKED_ORDER_STATUSES.includes(order.order_status)) {
+      return json({ error: 'order not active' }, 400);
+    }
     // Only once fulfillment has started. Confirming a raw 'paid' order would
     // wedge the artist's prepare/ship transitions (their `from` lists no longer
     // match) and start the release clock on a piece nobody has touched.
@@ -122,13 +123,24 @@ export async function onRequestPost(context) {
     // never push release later than a fallback that shipping already set
     const nextRelease = order.payout_release_at
       ? Math.min(order.payout_release_at, releaseAt) : releaseAt;
-    await db.prepare(
+    const confirmed = await db.prepare(
       `UPDATE orders SET fulfillment_status = 'delivered',
          order_status = CASE WHEN order_status IN ('paid','preparing','shipped')
                              THEN 'delivered' ELSE order_status END,
          delivered_at = ?, buyer_confirmed_at = ?, payout_release_at = ?, updated_at = ?
-       WHERE id = ?`)
-      .bind(now, now, nextRelease, now, order.id).run();
+       WHERE id = ? AND buyer_id = ? AND payment_status = 'paid'
+         AND order_status IN ('preparing','shipped','delivered')
+         AND buyer_confirmed_at IS NULL`)
+      .bind(now, now, nextRelease, now, order.id, user.id).run();
+    if (!confirmed.meta?.changes) {
+      const current = await db.prepare(
+        'SELECT buyer_confirmed_at, payout_release_at FROM orders WHERE id = ?')
+        .bind(order.id).first();
+      if (current?.buyer_confirmed_at) {
+        return json({ ok: true, status: 'delivered', releaseAt: current.payout_release_at });
+      }
+      return json({ error: 'order_changed', message: 'the order changed; refresh and try again' }, 409);
+    }
     await db.prepare(
       'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')
       .bind(order.id, 'buyer_confirmed_receipt', JSON.stringify({ releaseAt: nextRelease }), now).run();
@@ -154,6 +166,8 @@ export async function onRequestPost(context) {
       message: 'Add a tracking number to mark this shipped. Tracking is required before payout; for a hand-delivered piece, have the buyer confirm receipt instead.' }, 400);
   }
 
+  const marks = t.from.map(() => '?').join(',');
+  let moved;
   if (body.action === 'ship') {
     // Shipping sets the fallback payout clock: if the buyer never confirms, the
     // funds release at shipped + IN_TRANSIT_DAYS + RETURN_WINDOW_DAYS. COALESCE
@@ -161,15 +175,22 @@ export async function onRequestPost(context) {
     const inTransit = Number(context.env.IN_TRANSIT_DAYS) || 7;
     const windowDays = Number(context.env.RETURN_WINDOW_DAYS) || 7;
     const fallbackRelease = now + (inTransit + windowDays) * DAY;
-    await db.prepare(
+    moved = await db.prepare(
       `UPDATE orders SET order_status = ?, fulfillment_status = ?, tracking = ?,
          shipped_at = ?, payout_release_at = COALESCE(payout_release_at, ?), updated_at = ?
-       WHERE id = ?`)
-      .bind(t.to, t.to, tracking, now, fallbackRelease, now, order.id).run();
+       WHERE id = ? AND artist_id = ? AND payment_status = 'paid'
+         AND order_status IN (${marks})`)
+      .bind(t.to, t.to, tracking, now, fallbackRelease, now,
+        order.id, user.id, ...t.from).run();
   } else {
-    await db.prepare(
-      'UPDATE orders SET order_status = ?, fulfillment_status = ?, tracking = ?, updated_at = ? WHERE id = ?')
-      .bind(t.to, t.to, tracking, now, order.id).run();
+    moved = await db.prepare(
+      `UPDATE orders SET order_status = ?, fulfillment_status = ?, tracking = ?, updated_at = ?
+       WHERE id = ? AND artist_id = ? AND payment_status = 'paid'
+         AND order_status IN (${marks})`)
+      .bind(t.to, t.to, tracking, now, order.id, user.id, ...t.from).run();
+  }
+  if (!moved.meta?.changes) {
+    return json({ error: 'order_changed', message: 'the order changed; refresh and try again' }, 409);
   }
   await db.prepare(
     'INSERT INTO financial_events (order_id, kind, detail, created_at) VALUES (?,?,?,?)')

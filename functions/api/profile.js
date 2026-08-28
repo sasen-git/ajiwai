@@ -30,6 +30,17 @@ export async function onRequestPost(context) {
       ? body.roles.filter((r) => r === 'buyer' || r === 'artist')
       : [];
     if (!roles.length) return json({ error: 'pick buyer, artist or both' }, 400);
+    // A buyer-only invite grants buyer access, not the ability to turn that
+    // account into a seller. Existing artists may keep their role; new artist
+    // assignment must come from an artist invite (or an unbound legacy invite).
+    if (roles.includes('artist') && !(user.roles || '').includes('artist') && user.invite_code) {
+      const grant = await db.prepare('SELECT role FROM invites WHERE code = ?')
+        .bind(user.invite_code).first();
+      if (grant?.role === 'buyer') {
+        return json({ error: 'artist_invite_required',
+          message: 'this invitation is for collecting; an artist invitation is needed to sell work' }, 403);
+      }
+    }
     await db.prepare('UPDATE users SET roles = ? WHERE id = ?')
       .bind(roles.join(','), user.id).run();
 
@@ -222,6 +233,13 @@ export async function onRequestPost(context) {
       : body.publicProfile !== false;
     await db.prepare('UPDATE users SET public_profile = ?, pub_sections = ? WHERE id = ?')
       .bind(nowPublic ? 1 : 0, JSON.stringify(pub), user.id).run();
+    // Promotional permission is independent of storefront visibility. The
+    // rules promise it can be changed later, so Settings must be an authority
+    // for this durable consent rather than a display-only switch.
+    if (body.consentPromo !== undefined) {
+      await db.prepare('UPDATE users SET consent_promo = ? WHERE id = ?')
+        .bind(body.consentPromo === true ? 1 : 0, user.id).run();
+    }
 
   } else if (section === 'studio') {
     // The room their storefront hangs in. The vocabulary is deliberately the

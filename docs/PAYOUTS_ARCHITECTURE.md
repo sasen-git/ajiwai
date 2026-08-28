@@ -172,7 +172,7 @@ npm run deploy
 
 # 4. Register the webhook in the Stripe dashboard for https://ajiw.ai/api/webhooks/stripe
 #    events: checkout.session.completed, checkout.session.expired, charge.refunded,
-#            charge.dispute.created, account.updated
+#            charge.dispute.created, refund.updated, refund.failed, account.updated
 #    then put its signing secret into step 2's STRIPE_WEBHOOK_SECRET.
 
 # 5. Deploy the payout sweeper (separate Worker, its own Stripe secret)

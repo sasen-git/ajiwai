@@ -54,9 +54,10 @@ async function request(env, { version = 1, method = 'POST', path, form, query, i
 // pays Stripe fees, and owns loss liability (controller properties). Only the
 // transfers capability is requested — faster onboarding for sellers. Express
 // dashboard so Stripe hosts payout management.
-export function createConnectedAccount(env, { email, displayName }) {
+export function createConnectedAccount(env, { userId, email, displayName }) {
   return request(env, {
     path: '/v1/accounts',
+    idempotencyKey: `acct_${userId}`,
     form: {
       email,
       controller: {
@@ -178,24 +179,32 @@ export function createTransfer(env, { amountCents, currency, destination, orderI
 }
 
 // Reclaim a released transfer from the artist — the post-payout dispute path.
-export function reverseTransfer(env, { transferId, orderId }) {
+export function reverseTransfer(env, { transferId, orderId, amountCents, targetCents }) {
   return request(env, {
     path: `/v1/transfers/${transferId}/reversals`,
-    idempotencyKey: `trr_${orderId}`,
-    form: { refund_application_fee: false },
+    // Key the request to the cumulative target, not just the order. A sequence
+    // of partial refunds must be able to create more than one reversal, while a
+    // crash retry for the same target must return the original Stripe object.
+    idempotencyKey: `trr_${orderId}_${targetCents ?? 'full'}`,
+    form: {
+      amount: amountCents || undefined,
+      refund_application_fee: false,
+    },
   });
 }
 
-// Refund the buyer from the platform balance. In the hold model the common case
-// is a refund BEFORE any transfer, so there is no transfer to reverse; callers
-// pass reverseTransfer:true only for the rare post-payout refund.
-export function createRefund(env, { paymentIntent, reverseTransfer = false }) {
+// Refund the buyer from the platform balance. Each durable attempt has its own
+// key; recovery of an in-flight attempt reuses its number and Stripe response.
+export function createRefund(env, { paymentIntent, orderId, attempt = 1 }) {
   return request(env, {
     path: '/v1/refunds',
-    idempotencyKey: `rf_${paymentIntent}`,
+    idempotencyKey: `rf_${orderId || paymentIntent}_${attempt}`,
     form: {
       payment_intent: paymentIntent,
-      reverse_transfer: reverseTransfer,
     },
   });
+}
+
+export function retrieveRefund(env, refundId) {
+  return request(env, { method: 'GET', path: `/v1/refunds/${refundId}` });
 }

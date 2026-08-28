@@ -1,4 +1,5 @@
 import { currentUser, json } from '../lib/session.js';
+import { tooMany } from '../lib/invites.js';
 
 // Tune My Taste: raw votes are stored verbatim; the derived summary lives in
 // taste_profiles with a version, so ranking can be recalculated later.
@@ -47,6 +48,9 @@ export async function onRequestPost(context) {
   try { body = await context.request.json(); } catch { /* 400 below */ }
   const db = context.env.DB;
   const now = Date.now();
+  if (await tooMany(context.env, `taste:${user.id}`, 120, 10 * 60 * 1000)) {
+    return json({ error: 'too_many', message: 'too many taste updates; try again shortly' }, 429);
+  }
 
   if (body.action === 'vote') {
     const choice = ['left', 'right', 'both', 'neither', 'skip'].includes(body.choice)
@@ -58,7 +62,8 @@ export async function onRequestPost(context) {
       `INSERT INTO taste_votes (user_id, left_id, right_id, choice, reasons, kind, room_id, created_at)
        VALUES (?,?,?,?,?,?,?,?)`)
       .bind(user.id, String(body.leftId).slice(0, 60), String(body.rightId).slice(0, 60),
-        choice, JSON.stringify((body.reasons ?? []).slice(0, 4)), kind, roomId, now).run();
+        choice, JSON.stringify((Array.isArray(body.reasons) ? body.reasons : [])
+          .slice(0, 4).map((reason) => String(reason).slice(0, 80))), kind, roomId, now).run();
     return json({ ok: true, voteId: r.meta.last_row_id });
   }
 
@@ -81,6 +86,10 @@ export async function onRequestPost(context) {
   }
 
   if (body.action === 'profile') {
+    const features = body.features && typeof body.features === 'object'
+      && !Array.isArray(body.features) ? body.features : {};
+    const encoded = JSON.stringify(features);
+    if (encoded.length > 12_000) return json({ error: 'taste profile is too large' }, 413);
     await db.prepare(
       `INSERT INTO taste_profiles (user_id, summary, features, version, updated_at)
        VALUES (?,?,?,?,?)
@@ -88,7 +97,7 @@ export async function onRequestPost(context) {
          features = excluded.features, version = taste_profiles.version + 1,
          updated_at = excluded.updated_at`)
       .bind(user.id, String(body.summary ?? '').slice(0, 400),
-        JSON.stringify(body.features ?? {}), 1, now).run();
+        encoded, 1, now).run();
     return json({ ok: true });
   }
 

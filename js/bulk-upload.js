@@ -39,6 +39,7 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
     // into every piece, so the artist types the common answer once
     tpl: { medium: '', substrate: '', year: '', price: '', shipFrom: '', tags: '', description: '' },
     open: new Set(),   // pieces whose extra fields are showing
+    aiConfirm: false,
     busy: false,
     progress: null,
   };
@@ -502,7 +503,12 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
               <div class="bu-pex" hidden></div>
             </div>
           </article>`).join('')}
-      </div>`;
+      </div>
+      <label class="mini-toggle ai-confirm">
+        <input type="checkbox" id="bu-ai" ${state.aiConfirm ? 'checked' : ''}>
+        I confirm that every artwork in this batch is my original work and is not
+        primarily generated using generative AI.
+      </label>`;
 
     wireSelectOther('bt-medium');
     wireSelectOther('bt-substrate');
@@ -541,6 +547,7 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
     }));
 
     for (const i of [...state.open]) openPiece(i, true);
+    $('bu-ai').addEventListener('change', (e) => { state.aiConfirm = e.target.checked; });
   }
 
   // Redraw what the pieces say about themselves after a ✦, without throwing away
@@ -594,6 +601,7 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
 
   async function uploadAll() {
     readDetails();
+    if (!state.aiConfirm) return setError('confirm the originality of every piece in this batch');
     const bad = state.pieces.findIndex((p) => !p.title || !p.widthIn || !p.heightIn || !p.price);
     if (bad !== -1) {
       state.step = 2;
@@ -640,6 +648,7 @@ export function openBulkUpload({ onDone = () => {}, homeCities = [] } = {}) {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             action: 'save',
+            aiConfirmFresh: true,
             fields: {
               title: piece.title, description: piece.description || '',
               medium: piece.medium, substrate: piece.substrate,

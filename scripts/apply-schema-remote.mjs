@@ -1,71 +1,214 @@
-// Apply a schema file to the REMOTE D1 database one statement at a time.
+// Apply additive D1 migrations with a content-hashed ledger.
 //
-// `wrangler d1 execute --remote --file=…` goes through D1's import API, which an
-// OAuth token from `wrangler login` is not scoped for ("Authentication error
-// [code: 10000]"). The --command path uses the ordinary query API and works, so
-// this splits the file and sends each statement that way.
+// Each statement still uses Wrangler's ordinary query API (the import API does
+// not accept the OAuth token used here), but failures now stop immediately and
+// a migration is recorded only after every statement completed or was already
+// present. Reusing a version with different bytes is rejected.
 //
-// Idempotent: "table already exists" and "duplicate column" are treated as
-// already-applied rather than failures, so a partial run can be repeated safely.
-//
-// Usage: node scripts/apply-schema-remote.mjs schema_v11.sql [--local]
-import { readFileSync, existsSync } from 'node:fs';
+// Usage:
+//   node scripts/apply-schema-remote.mjs schema_v34.sql --local
+//   node scripts/apply-schema-remote.mjs schema_v34.sql
+//   node scripts/apply-schema-remote.mjs --all --local
+//   node scripts/apply-schema-remote.mjs --baseline-through 30 --local
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
-const arg = process.argv[2];
-// Migrations moved to db/migrations/. A bare filename still resolves, so the
-// command in the runbook and in everyone's muscle memory keeps working.
-const file = arg && !existsSync(arg) && existsSync(`db/migrations/${arg}`)
-  ? `db/migrations/${arg}` : arg;
-const target = process.argv.includes('--local') ? '--local' : '--remote';
-if (!file) {
-  console.error('usage: node scripts/apply-schema-remote.mjs <schema.sql> [--local]');
-  process.exit(1);
+const argv = process.argv.slice(2);
+const target = argv.includes('--local') ? '--local' : '--remote';
+const migrationDir = 'db/migrations';
+const ALREADY = /already exists|duplicate column/i;
+
+function migrationNumber(file) {
+  return Number(basename(file).match(/^schema_v(\d+)\.sql$/)?.[1] || 0);
 }
 
-// Strip comments BEFORE splitting on semicolons. Trailing "-- …" comments must
-// go too, not just whole-line ones: two of them contain a semicolon, which would
-// otherwise cut a CREATE TABLE in half, and a leading "--" makes wrangler read
-// the statement as a command-line flag.
-const sql = readFileSync(file, 'utf8')
-  .split('\n')
-  .map((l) => {
-    const i = l.indexOf('--');
-    if (i === -1) return l;
-    // only strip when the -- is outside a quoted string
-    const before = l.slice(0, i);
-    const quotes = (before.match(/'/g) || []).length;
-    return quotes % 2 === 0 ? before : l;
-  })
-  .join('\n');
+function migrationFiles() {
+  return readdirSync(migrationDir)
+    .filter((name) => /^schema_v\d+\.sql$/.test(name))
+    .sort((a, b) => migrationNumber(a) - migrationNumber(b))
+    .map((name) => join(migrationDir, name));
+}
 
-const statements = sql.split(';').map((s) => s.trim()).filter(Boolean);
-console.log(`${statements.length} statements from ${file} -> ${target}\n`);
+function resolveFile(arg) {
+  if (!arg) return null;
+  if (existsSync(arg)) return arg;
+  const nested = join(migrationDir, arg);
+  return existsSync(nested) ? nested : null;
+}
 
-const ALREADY = /already exists|duplicate column/i;
-let applied = 0; let skipped = 0; const failed = [];
-
-for (const [i, stmt] of statements.entries()) {
-  const label = stmt.replace(/\s+/g, ' ').slice(0, 68);
-  try {
-    await run('npx', ['wrangler', 'd1', 'execute', 'ajiwai', target,
-      '--command', stmt, '--json'], { maxBuffer: 1 << 24 });
-    console.log(`  ok   [${i + 1}/${statements.length}] ${label}`);
-    applied++;
-  } catch (e) {
-    const out = `${e.stdout || ''}${e.stderr || ''}`;
-    if (ALREADY.test(out)) {
-      console.log(`  skip [${i + 1}/${statements.length}] ${label}  (already applied)`);
-      skipped++;
-    } else {
-      console.log(`  FAIL [${i + 1}/${statements.length}] ${label}`);
-      console.log(`       ${out.split('\n').filter((l) => /error|ERROR/i.test(l)).slice(0, 3).join(' | ')}`);
-      failed.push({ stmt: label, out });
+// Comments are discarded outside quoted strings. A trigger body legitimately
+// contains internal semicolons, so CREATE TRIGGER is emitted only at its END;.
+export function splitSql(source) {
+  let clean = '';
+  let quote = null;
+  let lineComment = false;
+  let blockComment = false;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (lineComment) {
+      if (c === '\n') { lineComment = false; clean += '\n'; }
+      continue;
     }
+    if (blockComment) {
+      if (c === '*' && next === '/') { blockComment = false; i++; }
+      continue;
+    }
+    if (!quote && c === '-' && next === '-') { lineComment = true; i++; continue; }
+    if (!quote && c === '/' && next === '*') { blockComment = true; i++; continue; }
+    if (quote) {
+      clean += c;
+      if (c === quote) {
+        if (next === quote) { clean += next; i++; }
+        else quote = null;
+      }
+      continue;
+    }
+    if (c === "'" || c === '"') quote = c;
+    clean += c;
+  }
+
+  const statements = [];
+  let buf = '';
+  quote = null;
+  for (let i = 0; i < clean.length; i++) {
+    const c = clean[i];
+    const next = clean[i + 1];
+    if (quote) {
+      buf += c;
+      if (c === quote) {
+        if (next === quote) { buf += next; i++; }
+        else quote = null;
+      }
+      continue;
+    }
+    if (c === "'" || c === '"') { quote = c; buf += c; continue; }
+    if (c !== ';') { buf += c; continue; }
+
+    const trimmed = buf.trim();
+    const trigger = /^CREATE\s+TRIGGER\b/i.test(trimmed);
+    if (trigger && !/\bEND\s*$/i.test(trimmed)) {
+      buf += c;
+      continue;
+    }
+    if (trimmed) statements.push(trimmed);
+    buf = '';
+  }
+  if (buf.trim()) statements.push(buf.trim());
+  return statements;
+}
+
+async function wrangler(sql) {
+  return run('npx', ['wrangler', 'd1', 'execute', 'ajiwai', target,
+    '--command', sql, '--json'], { maxBuffer: 1 << 24 });
+}
+
+const sqlString = (value) => `'${String(value).replaceAll("'", "''")}'`;
+
+async function queryRows(sql) {
+  const result = await wrangler(sql);
+  const parsed = JSON.parse(result.stdout || '[]');
+  return parsed?.[0]?.results || [];
+}
+
+async function ensureLedger() {
+  await wrangler(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    version TEXT PRIMARY KEY,
+    sha256 TEXT NOT NULL,
+    applied_at INTEGER NOT NULL
+  )`);
+}
+
+async function recorded(version) {
+  const rows = await queryRows(
+    `SELECT version, sha256, applied_at FROM schema_migrations WHERE version = ${sqlString(version)}`);
+  return rows[0] || null;
+}
+
+async function record(version, hash) {
+  await wrangler(
+    `INSERT INTO schema_migrations (version, sha256, applied_at)
+     VALUES (${sqlString(version)}, ${sqlString(hash)}, ${Date.now()})`);
+}
+
+async function applyFile(file) {
+  const raw = readFileSync(file, 'utf8');
+  const hash = createHash('sha256').update(raw).digest('hex');
+  const version = basename(file, '.sql');
+  const prior = await recorded(version);
+  if (prior) {
+    if (prior.sha256 !== hash) {
+      throw new Error(`${version} was already applied with sha256 ${prior.sha256}; current file is ${hash}`);
+    }
+    console.log(`done ${version} (already recorded, hash matches)`);
+    return;
+  }
+
+  const statements = splitSql(raw);
+  console.log(`${statements.length} statements from ${file} -> ${target}`);
+  let applied = 0;
+  let skipped = 0;
+  for (const [index, statement] of statements.entries()) {
+    const label = statement.replace(/\s+/g, ' ').slice(0, 68);
+    try {
+      await wrangler(statement);
+      console.log(`  ok   [${index + 1}/${statements.length}] ${label}`);
+      applied++;
+    } catch (error) {
+      const output = `${error.stdout || ''}${error.stderr || ''}`;
+      if (ALREADY.test(output)) {
+        console.log(`  skip [${index + 1}/${statements.length}] ${label}  (already present)`);
+        skipped++;
+        continue;
+      }
+      console.error(`  FAIL [${index + 1}/${statements.length}] ${label}`);
+      console.error(output.split('\n').filter((line) => /error/i.test(line)).slice(0, 3).join(' | '));
+      throw new Error(`${version} stopped at statement ${index + 1}; migration was not recorded`);
+    }
+  }
+  await record(version, hash);
+  console.log(`recorded ${version} ${hash} (${applied} applied, ${skipped} already present)`);
+}
+
+async function baselineThrough(n) {
+  for (const file of migrationFiles().filter((entry) => migrationNumber(entry) <= n)) {
+    const raw = readFileSync(file, 'utf8');
+    const version = basename(file, '.sql');
+    const hash = createHash('sha256').update(raw).digest('hex');
+    const prior = await recorded(version);
+    if (prior && prior.sha256 !== hash) throw new Error(`${version} hash does not match its ledger row`);
+    if (!prior) await record(version, hash);
+    console.log(`baselined ${version} ${hash}`);
   }
 }
 
-console.log(`\napplied ${applied}, already-present ${skipped}, failed ${failed.length}`);
-process.exit(failed.length ? 1 : 0);
+const baselineIndex = argv.indexOf('--baseline-through');
+const baselineN = baselineIndex >= 0 ? Number(argv[baselineIndex + 1]) : null;
+const requested = argv.find((arg) => !arg.startsWith('--')
+  && (baselineIndex < 0 || arg !== argv[baselineIndex + 1]));
+
+if (!argv.includes('--all') && baselineIndex < 0 && !requested) {
+  console.error('usage: node scripts/apply-schema-remote.mjs <schema.sql>|--all|--baseline-through N [--local]');
+  process.exit(1);
+}
+
+try {
+  await ensureLedger();
+  if (baselineIndex >= 0) {
+    if (!Number.isInteger(baselineN) || baselineN < 1) throw new Error('baseline version must be a positive integer');
+    await baselineThrough(baselineN);
+  } else if (argv.includes('--all')) {
+    for (const file of migrationFiles()) await applyFile(file);
+  } else {
+    const file = resolveFile(requested);
+    if (!file) throw new Error(`migration file not found: ${requested}`);
+    await applyFile(file);
+  }
+} catch (error) {
+  console.error(`migration failed: ${error.message}`);
+  process.exit(1);
+}

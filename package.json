@@ -11,6 +11,8 @@
     "deploy": "node scripts/stage.mjs && wrangler pages deploy dist --project-name ajiwai",
     "test:filter": "node scripts/test-contact-filter.mjs",
     "test:taxonomy": "node scripts/test-taxonomy.mjs",
+    "test:payments": "node scripts/test-payments.mjs",
+    "test:boundaries": "node scripts/test-boundaries.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "claude:pull": "node scripts/pull-claude-queue.mjs"
   },

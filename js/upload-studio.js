@@ -155,8 +155,11 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
       signed: listing?.signed || '',
       shipFrom: listing?.ship_from || '',
       tags: tagLine(listing?.tags),
-      aiConfirm: !!listing?.ai_confirm_at,
+      // Editing is a new claim about the material and photographs now shown.
+      // Never carry a historical tick into a fresh edit session.
+      aiConfirm: false,
     },
+    aiConfirmFresh: false,
     busy: false,
     error: '',
   };
@@ -633,7 +636,10 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
       <p class="us-fine">Submitting sends this to Ajiwai for review. Approved work appears
         in Explore; it becomes purchasable once your payout details are set up. As set
         out in the Terms, Ajiwai may use your images to improve its art-matching models.</p>`;
-    $('f-ai').addEventListener('change', (e) => { state.fields.aiConfirm = e.target.checked; });
+    $('f-ai').addEventListener('change', (e) => {
+      state.fields.aiConfirm = e.target.checked;
+      state.aiConfirmFresh = e.target.checked;
+    });
     $('us-body').querySelectorAll('.us-rv-thumb').forEach((b) => {
       b.addEventListener('click', () => {
         $('us-rv-main').src = shots[Number(b.dataset.i)].photo.url;
@@ -648,6 +654,7 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     return {
       action: 'save',
       id: state.id,
+      aiConfirmFresh: state.aiConfirmFresh,
       fields: {
         title: f.title, description: f.description, year: f.year,
         workType: f.workType, medium: f.medium, substrate: f.substrate,

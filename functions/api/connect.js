@@ -3,19 +3,11 @@ import {
   createConnectedAccount, retrieveConnectedAccount, createAccountLink,
   transfersStatus, StripeError,
 } from '../lib/stripe.js';
+import { tooMany } from '../lib/invites.js';
+import { payoutRates } from '../lib/fees.js';
 
 // Artist payout setup via Stripe Connect (Accounts v2, recipient/express).
 // The platform never sees bank details — Stripe collects and verifies them.
-
-// The artist's effective commission and take-home. A per-artist fee_bps override
-// wins if set (dormant for now — reserved for a future founding/loyalty perk);
-// otherwise the env default, otherwise 1300 (13%). Surfaced so the Studio shows
-// each artist their real share.
-function payoutRates(env, row) {
-  const feeBps = (row && row.fee_bps != null ? Number(row.fee_bps) : 0)
-    || Number(env.PLATFORM_FEE_BPS) || 1300;
-  return { feeBps, artistSharePct: Math.round((10000 - feeBps) / 100) };
-}
 
 async function syncStatus(env, db, row) {
   // pull the live capability status and cache it on our row
@@ -43,6 +35,12 @@ export async function onRequestGet(context) {
   const row = await context.env.DB.prepare(
     'SELECT * FROM connected_accounts WHERE user_id = ?').bind(user.id).first();
   if (!row) return json({ status: 'none', ...payoutRates(context.env, null) });
+  if (await tooMany(context.env, `connect-get:${user.id}`, 30, 10 * 60 * 1000)) {
+    return json({
+      status: row.transfers_status, detailsSubmitted: !!row.details_submitted,
+      cached: true, ...payoutRates(context.env, row),
+    });
+  }
   try {
     return json(await syncStatus(context.env, context.env.DB, row));
   } catch {
@@ -63,6 +61,9 @@ export async function onRequestPost(context) {
   if (!context.env.STRIPE_SECRET_KEY) {
     return json({ error: 'payments_not_configured', message: 'Payouts aren’t enabled on this site yet.' }, 501);
   }
+  if (await tooMany(context.env, `connect-post:${user.id}`, 5, 60 * 60 * 1000)) {
+    return json({ error: 'too_many', message: 'too many payout setup attempts; try again later' }, 429);
+  }
   const db = context.env.DB;
   const now = Date.now();
   const origin = new URL(context.request.url).origin;
@@ -72,17 +73,19 @@ export async function onRequestPost(context) {
       .bind(user.id).first();
     if (!row) {
       const acct = await createConnectedAccount(context.env, {
+        userId: user.id,
         email: user.email,
         displayName: user.artist_display || user.name || '',
       });
       // fee_bps left NULL: every artist takes the platform default (13%). The
       // column stays a manual per-artist override for a future perk.
       await db.prepare(
-        `INSERT INTO connected_accounts
+         `INSERT INTO connected_accounts
            (user_id, stripe_account_id, transfers_status, details_submitted, dashboard, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?)`)
+         VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id) DO NOTHING`)
         .bind(user.id, acct.id, transfersStatus(acct), 0, 'express', now, now).run();
-      row = { user_id: user.id, stripe_account_id: acct.id, details_submitted: 0 };
+      row = await db.prepare('SELECT * FROM connected_accounts WHERE user_id = ?')
+        .bind(user.id).first();
     }
     const link = await createAccountLink(context.env, {
       accountId: row.stripe_account_id,

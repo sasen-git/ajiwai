@@ -1,4 +1,5 @@
 import { json, readSession, getCookie } from '../lib/session.js';
+import { tooMany, clientIp } from '../lib/invites.js';
 
 // First-party analytics ingest. Public (no auth) — it's the tracker. Accepts a
 // small batch of events from one visitor and stamps each with coarse geo from
@@ -44,8 +45,18 @@ async function adminUserIds(env) {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  if (Number(request.headers.get('content-length') || 0) > 64 * 1024) {
+    return json({ ok: false }, 413);
+  }
+  if (await tooMany(env, `track:${clientIp(request)}`, 120, 10 * 60 * 1000)) {
+    return json({ ok: false }, 429);
+  }
   let body = {};
-  try { body = JSON.parse(await request.text()); } catch { return json({ ok: false }, 200); }
+  try {
+    const raw = await request.text();
+    if (raw.length > 64 * 1024) return json({ ok: false }, 413);
+    body = JSON.parse(raw);
+  } catch { return json({ ok: false }, 200); }
 
   const visitor = clip(body.visitor, 40);
   const session = clip(body.session, 40);

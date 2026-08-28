@@ -11,7 +11,8 @@ const LIST_LIMIT = 200;
 async function listFollowing(db, id) {
   const { results } = await db.prepare(
     `SELECT u.* FROM follows f JOIN users u ON u.id = f.artist_id
-      WHERE f.follower_id = ? ORDER BY f.created_at DESC LIMIT ?`)
+      WHERE f.follower_id = ? AND u.public_profile != 0
+      ORDER BY f.created_at DESC LIMIT ?`)
     .bind(id, LIST_LIMIT).all();
   return results || [];
 }
@@ -19,7 +20,8 @@ async function listFollowing(db, id) {
 async function listFollowers(db, id) {
   const { results } = await db.prepare(
     `SELECT u.* FROM follows f JOIN users u ON u.id = f.follower_id
-      WHERE f.artist_id = ? ORDER BY f.created_at DESC LIMIT ?`)
+      WHERE f.artist_id = ? AND u.public_profile != 0
+      ORDER BY f.created_at DESC LIMIT ?`)
     .bind(id, LIST_LIMIT).all();
   return results || [];
 }
@@ -38,13 +40,14 @@ export async function onRequestGet(context) {
 
   // Someone else's profile: counts always, names only if they allow it.
   if (who && who !== user?.id) {
-    const target = await db.prepare('SELECT * FROM users WHERE id = ?').bind(who).first();
+    const target = await db.prepare(
+      'SELECT * FROM users WHERE id = ? AND public_profile != 0').bind(who).first();
     if (!target) return json({ error: 'no such artist' }, 404);
     const pub = parse(target.pub_sections, {});
     const [ing, ers] = await Promise.all([countFollowing(db, who), countFollowers(db, who)]);
     return json({
-      following: pub.follows ? (await listFollowing(db, who)).map((u) => artistCard(u)) : [],
-      followers: pub.followers ? (await listFollowers(db, who)).map((u) => artistCard(u)) : [],
+      following: pub.follows ? (await listFollowing(db, who)).map((u) => artistCard(u)).filter(Boolean) : [],
+      followers: pub.followers ? (await listFollowers(db, who)).map((u) => artistCard(u)).filter(Boolean) : [],
       followingCount: ing?.n || 0,
       followersCount: ers?.n || 0,
       followingPrivate: !pub.follows,
@@ -59,8 +62,8 @@ export async function onRequestGet(context) {
     countFollowing(db, user.id), countFollowers(db, user.id),
   ]);
   return json({
-    following: following.map((u) => artistCard(u)),
-    followers: followers.map((u) => artistCard(u)),
+    following: following.map((u) => artistCard(u)).filter(Boolean),
+    followers: followers.map((u) => artistCard(u)).filter(Boolean),
     followingCount: ing?.n || 0,
     followersCount: ers?.n || 0,
     followingPrivate: false,   // your own lists are never hidden from you
@@ -77,7 +80,7 @@ export async function onRequestPost(context) {
   if (!artistId || artistId === user.id) return json({ error: 'bad artistId' }, 400);
   const db = context.env.DB;
   const artist = await db.prepare(
-    "SELECT id FROM users WHERE id = ? AND roles LIKE '%artist%'")
+    "SELECT id FROM users WHERE id = ? AND roles LIKE '%artist%' AND public_profile != 0")
     .bind(artistId).first();
   if (!artist) return json({ error: 'no such artist' }, 404);
   const existing = await db.prepare(

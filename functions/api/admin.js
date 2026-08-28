@@ -1,22 +1,16 @@
 import { currentUser, isAdmin, json } from '../lib/session.js';
 import { releaseOrder, releaseDuePayouts } from '../lib/payouts.js';
+import {
+  ADMIN_LISTING_TRANSITIONS,
+  MODERATION_FEEDBACK_ITEMS as FEEDBACK_ITEMS,
+} from '../../js/listing-rules.js';
 
 // Minimal moderation surface, gated by an email allowlist (ADMIN_EMAILS).
 
 // The feedback vocabulary. Sending a listing back is not a rejection: it names
 // the pieces that are still missing so the artist can fill them in and resubmit.
 // Keys are stored on the listing so the studio can render the same checklist.
-export const FEEDBACK_ITEMS = {
-  photos: 'a clearer photo of the work',
-  dims: 'the size (width × height)',
-  price: 'a price',
-  medium: 'the medium and materials',
-  year: 'the year it was made',
-  description: 'a short description',
-  shipping: 'where it ships from',
-  attestation: 'the originality attestation',
-  edition: 'edition details',
-};
+export { FEEDBACK_ITEMS };
 
 export async function onRequestGet(context) {
   const user = await currentUser(context);
@@ -265,10 +259,8 @@ export async function onRequestPost(context) {
     const listing = await db.prepare('SELECT * FROM artworks WHERE id = ?').bind(id).first();
     if (!listing) { failed.push({ id, error: 'no such listing' }); continue; }
 
-    let to = null;
-    if (action === 'approve' && listing.status === 'submitted') to = 'live';
-    else if (action === 'changes' && listing.status === 'submitted') to = 'changes_requested';
-    else if (action === 'pause' && listing.status === 'live') to = 'paused';
+    const transition = ADMIN_LISTING_TRANSITIONS[action];
+    const to = transition?.from.includes(listing.status) ? transition.to : null;
     if (!to) { failed.push({ id, error: `can't ${body.action} from ${listing.status}` }); continue; }
 
     // Publishing and selling are deliberately separate. Approved work appears in

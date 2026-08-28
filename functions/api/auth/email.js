@@ -1,5 +1,5 @@
 import { makeSession, sessionCookie, publicUser, json } from '../../lib/session.js';
-import { checkInvite, redeemInvite, stampTos, tooMany, clientIp, safeEqual } from '../../lib/invites.js';
+import { checkInvite, redeemInvite, tooMany, clientIp, safeEqual } from '../../lib/invites.js';
 
 // Email sign-in for artists who don't use Google.
 //
@@ -168,11 +168,20 @@ export async function onRequestPost(context) {
   }
   const given = String(body.code || '').trim();
   if (!safeEqual(await hashCode(given, env.SESSION_SECRET), row.code_hash)) {
-    await env.DB.prepare('UPDATE email_codes SET tries = tries + 1 WHERE email = ?').bind(email).run();
+    const bumped = await env.DB.prepare(
+      'UPDATE email_codes SET tries = tries + 1 WHERE email = ? AND tries < ?')
+      .bind(email, MAX_TRIES).run();
+    if (!bumped.meta?.changes) {
+      await env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(email).run();
+      return json({ error: 'too many wrong tries, ask for a new code' }, 400);
+    }
     return json({ error: 'that code didn’t match' }, 400);
   }
-  // Correct: burn it immediately so it cannot be replayed.
-  await env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(email).run();
+  // Correct: only the request that atomically burns this exact code proceeds.
+  const burned = await env.DB.prepare(
+    'DELETE FROM email_codes WHERE email = ? AND code_hash = ?')
+    .bind(email, row.code_hash).run();
+  if (!burned.meta?.changes) return json({ error: 'that code was already used' }, 400);
 
   let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
   if (!user) {
@@ -186,8 +195,11 @@ export async function onRequestPost(context) {
       .bind(id, email, email.split('@')[0], invite.invite?.role === 'buyer' ? 'buyer' : '', Date.now())
       .run();
     user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
-    await redeemInvite(env, invite, user, request.cf?.country || '');
-    await stampTos(env, user.id);
+    if (!await redeemInvite(env, invite, user, request.cf?.country || '')) {
+      await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+      return json({ error: 'invite_used',
+        message: 'that invitation was just used; ask for a new one' }, 409);
+    }
     user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
   }
 

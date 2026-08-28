@@ -1,5 +1,5 @@
 import { artistCard, json } from '../lib/session.js';
-import { PUB_BLOCKS, pubShows } from '../../js/pub-sections.js';
+import { pubShows } from '../../js/pub-sections.js';
 
 // Explore rail + single-artist detail (?id=). Public sections (likes,
 // following) appear only when that artist opted in via privacy settings.
@@ -34,21 +34,6 @@ export async function onRequestGet(context) {
     let pub = {};
     try { pub = JSON.parse(u.pub_sections || '{}'); } catch { /* none */ }
     const detail = { artist: artistCard(u, u.fc), sections: {} };
-    // Applied HERE rather than in the template, so a hidden link never leaves
-    // the database. Default is SHOWN: someone who typed their instagram in
-    // meant it to be found, and a default of hidden is how the old version
-    // managed to collect them and display them nowhere.
-    //
-    // `hidden` travels with the card so the owner's own page can show the
-    // switches in the right positions without a second request, and so a
-    // visitor's copy carries the same list with nothing in it to reveal.
-    const hidden = PUB_BLOCKS.filter((k) => !pubShows(pub, k));
-    for (const k of hidden) {
-      if (k === 'tags') detail.artist.tags = [];
-      else if (k === 'practice') detail.artist.practice = {};
-      else detail.artist[k] = '';
-    }
-    detail.artist.hidden = hidden;
     // Counts are public even where the lists are private — the storefront head
     // shows both numbers to everyone, signed in or not.
     detail.artist.followers = Number(u.fc || 0);
@@ -58,7 +43,8 @@ export async function onRequestGet(context) {
     if (pub.follows) {
       const { results } = await env.DB.prepare(
         `SELECT COALESCE(NULLIF(x.artist_display, ''), x.name) AS n FROM follows f
-         JOIN users x ON x.id = f.artist_id WHERE f.follower_id = ? LIMIT 12`).bind(id).all();
+         JOIN users x ON x.id = f.artist_id
+         WHERE f.follower_id = ? AND x.public_profile != 0 LIMIT 12`).bind(id).all();
       detail.sections.following = results.map((r) => r.n);
     }
     if (pub.likes) {
@@ -106,5 +92,5 @@ export async function onRequestGet(context) {
      FROM users u
      WHERE u.roles LIKE '%artist%' AND u.public_profile != 0 AND u.avatar != ''
      ORDER BY u.created_at DESC LIMIT 48`).all();
-  return json({ artists: results.map((u) => artistCard(u, u.fc)) });
+  return json({ artists: results.map((u) => artistCard(u, u.fc)).filter(Boolean) });
 }

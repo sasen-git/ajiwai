@@ -1,6 +1,8 @@
 import { analyzeImage, makeColor, colorName } from './color.js?v=8';
 import { TERMS_VERSION, TERMS_CLAUSES } from './terms-text.js?v=1';
 import { pubShows } from './pub-sections.js?v=1';
+import { ROOM_POOL_CONSENT_TEXT, ROOM_POOL_CONSENT_VERSION } from './room-consent.js?v=1';
+import { LISTING_STATUS_LABEL, MODERATION_FEEDBACK_ITEMS as FEEDBACK_LABEL } from './listing-rules.js?v=1';
 import {
   scoreArtwork, frameSpec, resolveVibe, deriveStyles,
   WOOD_TYPES, WOOD_TONES, woodGenre,
@@ -211,7 +213,7 @@ function handleRoomFile(file, isDemo = false) {
   const reader = new FileReader();
   reader.onload = () => {
     const img = new Image();
-    img.onload = () => { startRoomSession(img, isDemo); if (!isDemo) askRoomConsent(); };
+    img.onload = () => { startRoomSession(img, isDemo); if (!isDemo) askRoomConsent(img); };
     img.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -219,7 +221,8 @@ function handleRoomFile(file, isDemo = false) {
 
 // On a real room upload, ask (opt-in) whether Ajiwai may use the photo for the
 // Tastemaker comparison pool. Default is no — never contribute without a yes.
-function askRoomConsent() {
+function askRoomConsent(roomImage) {
+  document.querySelector('.consent-pop')?.remove();
   const el = document.createElement('div');
   el.className = 'consent-pop';
   el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);'
@@ -227,9 +230,7 @@ function askRoomConsent() {
     + 'border-radius:12px;padding:16px 18px;box-shadow:0 12px 34px rgba(0,0,0,.2);'
     + 'z-index:9999;font-size:.9rem;line-height:1.5;color:#333';
   el.innerHTML = `
-    <p style="margin:0 0 12px">Can Ajiwai use this room to help others see how art looks in a real
-      space? It would join the <b>Tastemaker</b> comparison pool. Your saved arrangement stays private
-      either way.</p>
+    <p style="margin:0 0 12px">${esc(ROOM_POOL_CONSENT_TEXT)}</p>
     <div style="display:flex;gap:.6rem;justify-content:flex-end">
       <button type="button" class="ghost-btn" data-c="no">No thanks</button>
       <button type="button" class="btn small solid go" data-c="yes">Sure, use it</button>
@@ -240,15 +241,14 @@ function askRoomConsent() {
     state.roomConsent = yes;
     el.remove();
     showFlash(yes ? 'Thank you, this may help others find art they love. ♥' : 'Understood. Your room stays private.');
-    if (yes) submitRoomToPool();
+    if (yes) submitRoomToPool(roomImage);
   }));
 }
 
 // On a yes, ship a downscaled copy to the pool. Fire-and-forget: a failure
 // here must never interrupt the matching flow the user came for.
-function submitRoomToPool() {
+function submitRoomToPool(img) {
   try {
-    const img = state.room?.img;
     if (!img) return;
     const scale = Math.min(1, 1600 / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
     const c = document.createElement('canvas');
@@ -257,7 +257,13 @@ function submitRoomToPool() {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     c.toBlob((blob) => {
       if (!blob) return;
-      fetch('/api/room-pool', { method: 'POST', body: blob }).catch(() => {});
+      fetch('/api/room-pool', {
+        method: 'POST', body: blob,
+        headers: {
+          'x-ajiwai-room-consent': 'yes',
+          'x-ajiwai-room-consent-version': ROOM_POOL_CONSENT_VERSION,
+        },
+      }).catch(() => {});
     }, 'image/jpeg', 0.85);
   } catch { /* pool is best-effort */ }
 }
@@ -2602,40 +2608,53 @@ const VIS_SELECT = (id, val) => `
 function detailsPanel(card, p) {
   const langs = splitList(card.languages);
   const links = splitList(card.links).map(normaliseLink).filter((r) => r.url).slice(0, LINK_MAX);
-  const community = (card.identity ?? []).slice(0, 4);
-  const practice = [
-    (p.types ?? []).slice(0, 2).join(' and '), p.training, p.years,
-  ].filter(Boolean).map(esc).join(' · ');
 
-  // Languages and the public relationship counts stay visible as part of the
-  // introduction. Practice and external links are supporting detail, so they
-  // live behind the disclosure below.
+  // Languages and the relationship counts stay in the introduction. Everything
+  // that describes the PRACTICE moves into the panel, laid out as two tracks:
+  // the artist's own words on the left, the checkable facts on the right.
+  // Following design_handoff_artist_details option 1b, in this site's own type
+  // and wall colours rather than the prototype's palette.
   const always = [
     langs.length
-      ? `<p class="av-langs" data-vis="languages">speaks ${esc(langs.join(' · '))}</p>` : '',
+      ? `<p class="av-langs" data-vis="languages">${esc(langs.join(' · '))}</p>` : '',
     `<p class="av-counts"><b>${Number(card.followers ?? 0)}</b> followers · <b>${Number(card.following ?? 0)}</b> following</p>`,
   ].filter(Boolean).join('');
 
-  // Behind the expand: practice first, then the artist's own destinations,
-  // followed by the quieter background and community details.
-  const more = [
-    practice ? `<p class="av-more-line" data-vis="practice">${practice}</p>` : '',
+  // A field with no data hides its label rather than rendering an empty row.
+  const field = (label, value, vis) => (String(value ?? '').trim()
+    ? `<div class="ad-field"${vis ? ` data-vis="${vis}"` : ''}>
+         <span class="ad-label">${esc(label)}</span>
+         <span class="ad-value">${esc(value)}</span>
+       </div>`
+    : '');
+
+  // left track: what they wrote
+  const narrative = [
+    field('statement', p.themes, 'themes'),
+    field('inspiration', p.inspiration, 'inspiration'),
     links.length
       ? `<p class="av-links" data-vis="links">${links.map((r) =>
         `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(r.host)}</a>`).join('')}</p>`
       : '',
-    [p.stage, p.materials].filter(Boolean).length
-      ? `<p class="av-more-line">${esc([p.stage, p.materials].filter(Boolean).join(' · '))}</p>` : '',
-    p.themes ? `<p class="av-more-line">${esc(p.themes)}</p>` : '',
-    community.length ? `<p class="av-more-line">${esc(community.join(' · '))}</p>` : '',
-    card.age ? `<p class="av-more-line">${esc(card.age)}</p>` : '',
   ].filter(Boolean).join('');
 
-  if (!more) return always;
+  // right track: the facts, label and value, in the handoff's order
+  const facts = [
+    field('medium', (p.types ?? []).join(' · '), 'medium'),
+    field('training', p.training, 'training'),
+    field('experience', p.years, 'experience'),
+    field('materials', p.materials, 'materials'),
+    field('generation', card.age ? String(card.age).replace(/^Born in (the )?/, '') : '', 'generation'),
+  ].filter(Boolean).join('');
+
+  if (!narrative && !facts) return always;
   return `${always}
     <details class="av-more">
-      <summary><span class="av-more-mark" aria-hidden="true"></span><span>artist details</span></summary>
-      <div class="av-more-body">${more}</div>
+      <summary><span>artist details</span><span class="av-more-mark" aria-hidden="true"></span></summary>
+      <div class="ad-grid">
+        ${narrative ? `<div class="ad-track ad-narrative">${narrative}</div>` : '<div></div>'}
+        ${facts ? `<div class="ad-track ad-facts">${facts}</div>` : ''}
+      </div>
     </details>`;
 }
 
@@ -2652,8 +2671,10 @@ function detailsPanel(card, p) {
 // every block with a checkbox, which also answers a question the hover version
 // could not: what CAN be hidden. You had to find each one by sweeping the page.
 const VIS_LABEL = {
-  bio: 'Bio', links: 'Links', languages: 'Languages',
-  tags: 'Tags', practice: 'Practice line',
+  bio: 'Bio', tags: 'Tags', languages: 'Languages', links: 'Links',
+  themes: 'Statement', inspiration: 'Inspiration', medium: 'Medium',
+  training: 'Training', experience: 'Experience', materials: 'Materials',
+  generation: 'Generation',
 };
 
 function wireStorefrontVisibility(av, card) {
@@ -2662,7 +2683,9 @@ function wireStorefrontVisibility(av, card) {
   // not be reached without first opening something unrelated.
   const panel = av.querySelector('.av-more');
   const hidden = new Set(card.hidden ?? []);
-  const keys = ['bio', 'tags', 'practice', 'languages', 'links'];
+  // the panel's own order, so the list reads like the page it controls
+  const keys = ['bio', 'tags', 'languages', 'links',
+    'themes', 'inspiration', 'medium', 'training', 'experience', 'materials', 'generation'];
 
   // fade what is hidden, so the owner can see what a visitor cannot
   const paintBlocks = () => {
@@ -2681,7 +2704,9 @@ function wireStorefrontVisibility(av, card) {
       shown on your page <span class="vis-caret" aria-hidden="true">\u2304</span></button>
     <div class="vis-pop" hidden>
       <p class="vis-head">Visitors see what is ticked.</p>
-      ${keys.map((k) => `<label class="vis-item"><input type="checkbox" data-k="${k}"
+      <p class="vis-group">Introduction</p>
+      ${keys.map((k, i) => `${i === 4 ? '<p class="vis-group">Artist details</p>' : ''}
+        <label class="vis-item"><input type="checkbox" data-k="${k}"
         ${hidden.has(k) ? '' : 'checked'}> ${esc(VIS_LABEL[k])}</label>`).join('')}
       <p class="vis-foot" hidden>saved</p>
     </div>`;
@@ -3184,10 +3209,11 @@ function wizardSteps(role) {
             placeholder="oil, film photography, linocut…" value="${esc(p.materials)}"></div>
         <div class="fld"><label>how would you describe your work? *</label>
           ${chipRow('wz-styles', OPTS.styles, p.styles ?? [])}</div>
-        <div class="fld"><label>themes you explore *</label>
-          <input id="wz-themes" maxlength="240" value="${esc(p.themes)}"></div>
+        <div class="fld"><label>themes you explore *
+          <span class="opt">this becomes the statement on your storefront</span></label>
+          <textarea id="wz-themes" class="wz-sentence" rows="3" maxlength="240">${esc(p.themes)}</textarea></div>
         <div class="fld"><label>where do you find inspiration?</label>
-          <input id="wz-inspo" maxlength="240" value="${esc(p.inspiration)}"></div>
+          <textarea id="wz-inspo" class="wz-sentence" rows="2" maxlength="240">${esc(p.inspiration)}</textarea></div>
         <div class="fld-row">
           <div class="fld"><label>training *</label>${selectRow('wz-training', OPTS.training, p.training)}</div>
           <div class="fld"><label>where you are * <span class="opt">in your practice</span></label>${selectRow('wz-stage', OPTS.stage, p.stage)}</div>
@@ -5211,7 +5237,6 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
   ].filter(Boolean).join(' · ')}</button></p>` : ''}
         <p id="pf-tags" data-vis="tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
         ${card.bio ? `<p id="pf-bio" data-vis="bio">${esc(card.bio)}</p>` : ''}
-        ${detailsPanel(card, p)}
         ${studio.listening || playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
     ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening || 'in the studio')}</a>`
     : esc(studio.listening || 'in the studio')}${playerSrc
@@ -5227,6 +5252,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
       : '<button type="button" class="btn small" id="av-follow">follow</button>'}
         <button type="button" class="share-btn" id="av-share" title="Copy a link to this page">
           ${SHARE_SVG}<span class="share-label">${own && !asVisitor ? 'share your page' : 'share'}</span></button>
+        ${detailsPanel(card, p)}
       </div>
     </div>
     ${featuredList.map((f, k) => `
@@ -5553,26 +5579,6 @@ function exploreItemsAll() {
 }
 
 // --- artist studio ------------------------------------------------------------------
-
-const LISTING_STATUS_LABEL = {
-  draft: 'draft', submitted: 'in review', changes_requested: 'needs a little more',
-  live: 'live', paused: 'paused', sold: 'sold', archived: 'archived',
-};
-
-// Mirrors FEEDBACK_ITEMS in functions/api/admin.js. A listing sent back carries
-// the keys of what it is still missing, so the artist gets a checklist rather
-// than a verdict.
-const FEEDBACK_LABEL = {
-  photos: 'a clearer photo of the work',
-  dims: 'the size (width × height)',
-  price: 'a price',
-  medium: 'the medium and materials',
-  year: 'the year it was made',
-  description: 'a short description',
-  shipping: 'where it ships from',
-  attestation: 'the originality attestation',
-  edition: 'edition details',
-};
 
 function feedbackList(l) {
   let flags = [];
@@ -6548,7 +6554,7 @@ async function renderStudio() {
   await banner.catch((e) => console.error('payout banner failed', e?.message));
   $('studio-stats').textContent =
     `${by('live')} live · ${by('submitted')} in review · ${by('draft') + by('changes_requested')} drafts · ${by('sold')} sold`
-    + ` · you keep ${ARTIST_SHARE_PCT}% of every sale`;
+    + (Number.isFinite(ARTIST_SHARE_PCT) ? ` · you keep ${ARTIST_SHARE_PCT}% of every sale` : '');
   $('studio-list').replaceChildren(...(listings.length ? listings.map((l) => {
     const card = document.createElement('div');
     card.className = 'listing-card clickable';
@@ -6739,7 +6745,7 @@ function openSalePop(o) {
   // Prefer the exact per-sale net from the API; fall back to the cached rate.
   const share = o.netCents != null
     ? `$${(o.netCents / 100).toLocaleString('en-US')}`
-    : (o.paymentStatus === 'paid'
+    : (o.paymentStatus === 'paid' && Number.isFinite(ARTIST_SHARE_PCT)
       ? `$${(Math.round(o.priceCents * ARTIST_SHARE_PCT / 100) / 100).toLocaleString('en-US')}` : '');
   const payout = payoutInfo(o);
   openWorkPop({
@@ -6775,9 +6781,10 @@ function openSalePop(o) {
   });
 }
 
-// Each artist's take-home percentage, cached from /api/connect. Standard is 87
-// (13% commission); a per-artist fee_bps override could differ (dormant for now).
-let ARTIST_SHARE_PCT = 87;
+// Each artist's effective take-home percentage comes from /api/connect, which
+// owns the default and any per-artist override. Null is safer than showing a
+// stale hard-coded percentage when that request is unavailable.
+let ARTIST_SHARE_PCT = null;
 
 // Payout readiness banner in the Studio. Stripe collects and verifies bank
 // details — Ajiwai never sees them. An artist must be payout-ready before a
@@ -6869,6 +6876,7 @@ function renderSettingsBody() {
     <label class="mini-toggle"><input type="checkbox" id="pv-purch"${pubShows(priv, 'purchases') ? ' checked' : ''}> show my purchases</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-links"${pubShows(priv, 'links') ? ' checked' : ''}> show my website &amp; social links</label>
     <label class="mini-toggle"><input type="checkbox" id="pv-langs"${pubShows(priv, 'languages') ? ' checked' : ''}> show the languages I speak</label>
+    <label class="mini-toggle"><input type="checkbox" id="pv-promo"${account.consentPromo ? ' checked' : ''}> allow Ajiwai to feature my work, with credit</label>
     <label class="mini-toggle" title="on this device"><input type="checkbox" id="pv-music"${musicPlayersOff() ? '' : ' checked'}> play music players on artists' pages</label>`;
   $('pv-music').addEventListener('change', () => {
     try {
@@ -6877,7 +6885,7 @@ function renderSettingsBody() {
     } catch { /* private mode: the default stands */ }
   });
   for (const pid of ['pv-public', 'pv-likes', 'pv-follows', 'pv-followers', 'pv-purch',
-    'pv-links', 'pv-langs']) {
+    'pv-links', 'pv-langs', 'pv-promo']) {
     $(pid).addEventListener('change', async () => {
       if (account.demo) { $(pid).checked = !$(pid).checked; openAuthPop(); return; } // demo: sign in to change
       // Only the switch that moved. This list does not know about the
@@ -6891,6 +6899,8 @@ function renderSettingsBody() {
       };
       const patch = pid === 'pv-public'
         ? { publicProfile: $('pv-public').checked }
+        : pid === 'pv-promo'
+          ? { consentPromo: $('pv-promo').checked }
         : { [KEY_OF[pid]]: $(pid).checked };
       const r = await fetch('/api/profile', {
         method: 'POST', headers: { 'content-type': 'application/json' },
@@ -7575,7 +7585,9 @@ function openListingWizard(existing) {
     },
     {
       title: 'Price & shipping',
-      sub: `You set the price buyers pay. Ajiwai keeps a ${100 - ARTIST_SHARE_PCT}% commission; you receive ${ARTIST_SHARE_PCT}%.`,
+      sub: Number.isFinite(ARTIST_SHARE_PCT)
+        ? `You set the price buyers pay. Ajiwai keeps a ${100 - ARTIST_SHARE_PCT}% commission; you receive ${ARTIST_SHARE_PCT}%.`
+        : 'You set the price buyers pay. Your exact commission appears once payout settings load.',
       html: `
         <div class="fld-row">
           <div class="fld"><label>price (USD) *</label><input id="lw-price" type="number" min="1" value="${esc(draft.fields.price)}"></div>

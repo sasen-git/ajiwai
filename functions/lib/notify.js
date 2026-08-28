@@ -109,9 +109,9 @@ async function getUser(db, id) {
 
 /**
  * A piece has been paid for. Tell the artist, and give the buyer a receipt.
- * Called from the one branch of confirmOrderPayment that wins the atomic
- * claim, so it runs exactly once per order however many times the webhook and
- * the success-return both fire.
+ * Called by the one caller that commits the durable confirming -> paid order
+ * transition, so it runs exactly once per order however many times the webhook
+ * and the success-return both fire.
  */
 export async function notifySale(env, db, order) {
   let snap = {};

@@ -1,6 +1,8 @@
 import { currentUser, json } from '../lib/session.js';
 import { createCheckoutSession, StripeError } from '../lib/stripe.js';
 import { estimateMaxCents } from '../lib/shipping-estimate.js';
+import { tooMany, clientIp } from '../lib/invites.js';
+import { effectiveFeeBps } from '../lib/fees.js';
 
 // Single-item checkout for a one-of-one artwork. The reservation + partial
 // unique index guarantee two buyers can't both purchase the same original.
@@ -10,7 +12,39 @@ const RESERVATION_MINUTES = 15;
 // merchant of record and pays the processing fee out of this). A per-artist
 // override lives on connected_accounts.fee_bps (dormant — a manual hook for a
 // future perk); NULL falls back to this default, which every artist takes today.
-const DEFAULT_FEE_BPS = 1300;
+
+// Claim one of three database-enforced buyer slots. Exported so the concurrency
+// invariant can be regression-tested without constructing a Stripe checkout.
+export async function claimCheckoutReservation(db, {
+  reservationId, artworkId, userId, now, expiresAt,
+}) {
+  // Holds created by the immediately previous deploy do not have a numbered
+  // slot. They expire in 15 minutes, but still consume capacity during that
+  // compatibility window. New code never creates another NULL-slot hold.
+  const legacy = await db.prepare(
+    `SELECT COUNT(*) AS n FROM checkout_reservations
+     WHERE user_id = ? AND status = 'active' AND user_slot IS NULL`)
+    .bind(userId).first();
+  const firstSlot = Math.min(4, Number(legacy?.n || 0) + 1);
+  if (firstSlot > 3) return 'user_limit';
+
+  for (let slot = firstSlot; slot <= 3; slot++) {
+    try {
+      await db.prepare(
+        `INSERT INTO checkout_reservations
+           (id, artwork_id, user_id, status, expires_at, created_at, user_slot)
+         VALUES (?,?,?,?,?,?,?)`)
+        .bind(reservationId, artworkId, userId, 'active', expiresAt, now, slot).run();
+      return 'reserved';
+    } catch { /* try another user slot; artwork conflicts are classified below */ }
+  }
+
+  const artworkHeld = await db.prepare(
+    `SELECT 1 AS held FROM checkout_reservations
+     WHERE artwork_id = ? AND status = 'active' LIMIT 1`)
+    .bind(artworkId).first();
+  return artworkHeld ? 'artwork_held' : 'user_limit';
+}
 
 export async function onRequestPost(context) {
   const user = await currentUser(context);
@@ -20,6 +54,10 @@ export async function onRequestPost(context) {
   const db = context.env.DB;
   const now = Date.now();
   const origin = new URL(context.request.url).origin;
+  if (await tooMany(context.env, `checkout:${user.id}`, 10, 15 * 60 * 1000)
+      || await tooMany(context.env, `checkout-ip:${clientIp(context.request)}`, 30, 15 * 60 * 1000)) {
+    return json({ error: 'too_many', message: 'too many checkout attempts; try again shortly' }, 429);
+  }
 
   const art = await db.prepare(
     `SELECT a.*, u.artist_display AS artist_name FROM artworks a
@@ -68,22 +106,27 @@ export async function onRequestPost(context) {
     `UPDATE checkout_reservations SET status = 'expired'
      WHERE artwork_id = ? AND status = 'active' AND expires_at < ?`)
     .bind(art.id, now).run();
+  await db.prepare(
+    `UPDATE checkout_reservations SET status = 'expired'
+     WHERE user_id = ? AND status = 'active' AND expires_at < ?`)
+    .bind(user.id, now).run();
   const reservationId = crypto.randomUUID();
-  try {
-    await db.prepare(
-      `INSERT INTO checkout_reservations (id, artwork_id, user_id, status, expires_at, created_at)
-       VALUES (?,?,?,?,?,?)`)
-      .bind(reservationId, art.id, user.id, 'active',
-        now + RESERVATION_MINUTES * 60 * 1000, now).run();
-  } catch {
+  const reservationResult = await claimCheckoutReservation(db, {
+    reservationId, artworkId: art.id, userId: user.id, now,
+    expiresAt: now + RESERVATION_MINUTES * 60 * 1000,
+  });
+  if (reservationResult === 'user_limit') {
+    return json({ error: 'too_many_reservations',
+      message: 'finish or release one of your current checkouts before starting another' }, 429);
+  }
+  if (reservationResult === 'artwork_held') {
     return json({ error: 'someone else is checking out this piece, try again shortly' }, 409);
   }
 
   // Create the order up front so the webhook has an id to confirm against.
   const orderId = crypto.randomUUID();
   // Per-artist rate wins (founding cohort = 1000); else the env override; else default.
-  const feeBps = (ca.fee_bps != null ? Number(ca.fee_bps) : 0)
-    || Number(context.env.PLATFORM_FEE_BPS) || DEFAULT_FEE_BPS;
+  const feeBps = effectiveFeeBps(context.env, ca);
   const feeCents = Math.round((art.price_cents * feeBps) / 10000);
   const snapshot = JSON.stringify({
     title: art.title, price_cents: art.price_cents, currency: art.currency,

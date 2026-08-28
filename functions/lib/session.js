@@ -1,3 +1,5 @@
+import { PUB_BLOCKS, pubShows } from '../../js/pub-sections.js';
+
 // Session = HMAC-signed token in an httpOnly cookie. Stateless: nothing to
 // store or leak server-side beyond the users row itself.
 
@@ -108,8 +110,10 @@ const AGE_LABEL = (dob, mode) => {
   return '';
 };
 
-// What everyone else sees: honours every visibility choice.
+// What everyone else sees. This is the one public artist serializer: every API
+// path gets the same public-profile gate and the same per-block defaults.
 export function artistCard(u, followerCount = 0) {
+  if (!u || u.public_profile === 0) return null;
   const identity = parse(u.identity, {});
   const shownIdentity = [];
   for (const key of ['ethnicity', 'gender', 'communities']) {
@@ -122,7 +126,7 @@ export function artistCard(u, followerCount = 0) {
   const location = u.show_city !== 0 && u.city
     ? [u.city, u.country].filter(Boolean).join(', ')
     : u.country || '';
-  return {
+  const card = {
     id: u.id,
     name: u.artist_display || u.name,
     fullName: u.show_full_name ? u.full_name : '',
@@ -138,6 +142,15 @@ export function artistCard(u, followerCount = 0) {
     practice: parse(u.practice, {}),
     followers: followerCount,
   };
+  const pub = parse(u.pub_sections, {});
+  const hidden = PUB_BLOCKS.filter((key) => !pubShows(pub, key));
+  for (const key of hidden) {
+    if (key === 'tags') card.tags = [];
+    else if (key === 'practice') card.practice = {};
+    else card[key] = '';
+  }
+  card.hidden = hidden;
+  return card;
 }
 
 export async function currentUser({ request, env }) {
