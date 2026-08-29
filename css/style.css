@@ -344,6 +344,7 @@ main {
   width: 108px; height: 108px; border-radius: 50%;
   object-fit: cover; background: var(--line); flex: none;
 }
+.pf-avatar-blank { width: 108px; height: 108px; }
 #pf-id { flex: 1 1 auto; min-width: 0; }
 .av-name-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; }
 #pf-id h2 { font-size: 2rem; line-height: 1.1; font-weight: normal; margin: 0; }
@@ -3432,6 +3433,140 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .av-counts b { color: var(--ink); font-weight: 600; }
 #artist-view .av-counts { color: var(--wall-muted); }
 #artist-view .av-counts b { color: var(--wall-ink); }
+
+/* ---- owner storefront header: design_handoff_owner_header_2b -------------
+   The owner arrives backstage, on a quiet paper surface rather than their
+   dressed visitor wall. The single outlined head keeps management chrome
+   distinct from the gallery without changing the visitor storefront. */
+#artist-view.owner-view {
+  --owner-page: #f7f6f2;
+  --owner-card: #fbfaf7;
+  --owner-ink: #17150f;
+  --owner-body: #1f1d18;
+  --owner-secondary: #6f6c63;
+  --owner-muted: #8b877c;
+  --owner-dot: #b3aea1;
+  --owner-line: #e6e3da;
+  --owner-pill-line: #d8d4c9;
+  --owner-divider: #e0dcd2;
+  --owner-inner-line: #efece4;
+  --wall: var(--owner-page);
+  --wall-ink: var(--owner-body);
+  --wall-muted: var(--owner-muted);
+  --wall-line: var(--owner-line);
+}
+#artist-view #profile-head.av-owner-head {
+  gap: 26px;
+  margin: 1.35rem 0 3rem;
+  padding: 34px 38px 30px;
+  background: var(--owner-card);
+  border: 1px solid var(--owner-line);
+  border-radius: 6px;
+  color: var(--owner-body);
+}
+#artist-view .av-owner-head #pf-avatar,
+#artist-view .av-owner-head > .ac-blank {
+  width: 104px;
+  height: 104px;
+}
+.av-owner-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+.av-owner-identity {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+.av-owner-identity > * { margin-top: 0; margin-bottom: 0; }
+.av-owner-identity #pf-tags:empty { display: none; }
+#artist-view .av-owner-head #pf-id h2 {
+  color: var(--owner-ink);
+  font-size: 34px;
+  line-height: 1.05;
+}
+#artist-view .av-owner-head #pf-line {
+  gap: 14px;
+  color: var(--owner-secondary);
+  font-size: 17px;
+  line-height: 1.3;
+}
+#artist-view .av-owner-head #pf-line i {
+  color: var(--owner-muted);
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+#artist-view .av-owner-head .av-meta-dot {
+  background: var(--owner-dot);
+  opacity: 1;
+  transform: translateY(-4px);
+}
+#artist-view .av-owner-head #pf-bio {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--owner-ink);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+#artist-view .av-owner-head .av-listening {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--owner-secondary);
+  font-size: 16px;
+  font-style: normal;
+  line-height: 1.4;
+  margin: 0;
+}
+#artist-view .av-owner-head #pf-tags { margin: 0; }
+#artist-view .av-owner-head .av-listening a,
+#artist-view .av-owner-head .av-listening em { color: var(--owner-ink); font-style: italic; }
+#artist-view .av-owner-head #av-play {
+  padding: 0;
+  color: var(--owner-secondary);
+  font-size: 16px;
+}
+#artist-view .av-owner-head #av-play:hover { color: var(--owner-ink); }
+.av-owner-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+#artist-view.owner-view .av-owner-tools .btn {
+  padding: 9px 18px;
+  border-color: var(--owner-ink);
+  background: transparent;
+  color: var(--owner-ink);
+  font-size: 15px;
+  line-height: 1;
+}
+#artist-view.owner-view .av-owner-tools .btn:hover {
+  border-color: var(--owner-ink);
+  background: var(--owner-ink);
+  color: var(--owner-card);
+}
+#artist-view.owner-view .av-controls { margin-top: 8px; }
+#artist-view.owner-view .av-actions-row { gap: 14px; }
+#artist-view.owner-view .av-counts { color: var(--owner-muted); font-size: 15px; line-height: 1; }
+#artist-view.owner-view .av-counts b { color: var(--owner-ink); font-weight: 600; }
+#artist-view.owner-view .av-action-divider { height: 20px; background: var(--owner-divider); }
+#artist-view.owner-view .av-owner-divider { margin: 0 6px; }
+#artist-view.owner-view .share-btn,
+#artist-view.owner-view #av-asvisitor {
+  color: var(--owner-muted);
+  font-size: 15px;
+  line-height: 1;
+}
+#artist-view.owner-view .share-btn:hover,
+#artist-view.owner-view #av-asvisitor:hover { color: var(--owner-ink); }
 #av-exit-visitor {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 1.2rem; z-index: 30;
   border: 1px solid var(--line); background: var(--card); color: var(--ink);
@@ -4013,7 +4148,7 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
   font: inherit; font-size: 0.74rem; color: var(--muted); cursor: pointer;
   background: none; border: 1px solid var(--line); border-radius: 999px;
   padding: 0.16rem 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem;
-  transition: color 0.15s, border-color 0.15s;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
 .vis-menu .vis-open:hover,
 .vis-menu .vis-open[aria-expanded='true'] {
@@ -4037,6 +4172,30 @@ body.room-full .site-footer a:hover { color: var(--room-ink); }
   margin: 0.4rem 0 0; font-size: 0.68rem; color: var(--go-green, #2b6b3f);
 }
 body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var(--room-line); }
+
+#artist-view.owner-view .ad-visibility-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--owner-inner-line);
+}
+#artist-view.owner-view .vis-menu .vis-open {
+  gap: 8px;
+  padding: 8px 14px;
+  border-color: var(--owner-ink);
+  background: transparent;
+  color: var(--owner-ink);
+  font-size: 15px;
+  line-height: 1;
+}
+#artist-view.owner-view .vis-menu .vis-open:hover,
+#artist-view.owner-view .vis-menu .vis-open[aria-expanded='true'] {
+  border-color: var(--owner-ink);
+  background: var(--owner-ink);
+  color: var(--owner-card);
+}
+#artist-view.owner-view .vis-menu .vis-caret { font-size: 11px; }
 
 /* ---- artist details: two tracks behind one expand ----
    design_handoff_artist_details option 1b, in this site's own type and wall
@@ -4107,6 +4266,65 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 #artist-view .av-more .ad-value { color: var(--wall-ink); }
 #artist-view .av-more .ad-grid { border-top-color: var(--wall-line); }
 
+/* In the owner header the details and their visibility setting form one
+   bordered body. The public version keeps the established plain wall layout. */
+#artist-view.owner-view .av-more .ad-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--owner-line);
+}
+#artist-view.owner-view .av-more .ad-grid {
+  grid-template-columns: minmax(280px, 1.15fr) minmax(300px, 1fr);
+  gap: 36px 48px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+}
+#artist-view.owner-view .av-more .ad-track { gap: 9px; }
+#artist-view.owner-view .av-more .ad-narrative .ad-field + .ad-field { margin-top: 14px; }
+#artist-view.owner-view .av-more .ad-label {
+  color: var(--owner-muted);
+  font-size: 12px;
+  line-height: 1.2;
+}
+#artist-view.owner-view .av-more .ad-value {
+  color: var(--owner-ink);
+  font-size: 17px;
+  line-height: 1.35;
+}
+#artist-view.owner-view .av-more .av-links { gap: 8px; margin-top: 10px; }
+#artist-view.owner-view .av-more .av-links a {
+  padding: 8px 14px;
+  border-color: var(--owner-pill-line);
+  color: var(--owner-ink);
+  font-size: 15px;
+  line-height: 1;
+}
+#artist-view.owner-view .av-more .av-links a:hover {
+  border-color: var(--owner-ink);
+  color: var(--owner-ink);
+}
+#artist-view.owner-view .av-more > summary {
+  gap: 8px;
+  top: 0.55rem;
+  color: var(--owner-secondary);
+  font-size: 16px;
+  line-height: 1;
+}
+#artist-view.owner-view .av-more > summary:hover { color: var(--owner-ink); }
+#artist-view.owner-view .av-more .av-more-mark {
+  width: 16px;
+  height: 16px;
+  border-color: var(--owner-dot);
+  opacity: 1;
+}
+#artist-view.owner-view .av-more .ad-facts { gap: 12px; }
+#artist-view.owner-view .av-more .ad-facts .ad-field { column-gap: 28px; }
+
 /* one column on a phone, and the fact rail stays stacked so a long value has
    the full width instead of a 7rem label eating a third of it */
 @media (max-width: 820px) {
@@ -4130,10 +4348,16 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 
 @media (max-width: 720px) {
   #profile-head { gap: 1rem; margin: 1rem 0 2.4rem; }
-  #pf-avatar { width: 82px; height: 82px; }
+  #pf-avatar, .pf-avatar-blank { width: 82px; height: 82px; }
   #pf-id h2 { font-size: 1.7rem; }
   .av-name-row { gap: 0.1rem 0.65rem; }
   #pf-line { font-size: 0.88rem; }
+}
+
+@media (max-width: 900px) {
+  .av-owner-top { flex-direction: column; }
+  .av-owner-tools { flex-wrap: wrap; }
+  #artist-view.owner-view .av-more .ad-grid { grid-template-columns: 1fr; gap: 36px; }
 }
 
 @media (max-width: 620px) {
@@ -4145,16 +4369,21 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   .av-more .ad-grid { margin-top: 0.95rem; }
   .av-action-divider { display: none; }
   .av-controls.is-owner .av-primary-actions { flex-basis: 100%; }
+  #artist-view #profile-head.av-owner-head { padding: 24px 22px 22px; }
+  #artist-view.owner-view .av-more .ad-details-body { margin-top: 16px; padding-top: 20px; }
 }
 
 @media (max-width: 460px) {
   #profile-head { gap: 0.8rem; }
-  #pf-avatar { width: 68px; height: 68px; }
+  #pf-avatar, .pf-avatar-blank { width: 68px; height: 68px; }
   #pf-line { flex-basis: 100%; }
   #pf-tags { margin-top: 0.55rem; }
   .av-primary-actions .btn { flex: 1 1 auto; text-align: center; }
   .av-controls.is-owner .av-primary-actions .ghost-btn { flex-basis: 100%; }
   .vis-menu .vis-pop { right: auto; left: 0; }
+  #artist-view #profile-head.av-owner-head { flex-direction: column; gap: 18px; }
+  #artist-view.owner-view .av-owner-tools { width: 100%; }
+  #artist-view.owner-view .av-owner-tools .btn { flex: 1 1 auto; text-align: center; }
 }
 
 /* ---- the house rules, agreed once ----

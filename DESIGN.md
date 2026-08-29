@@ -62,7 +62,7 @@ A quiet gallery wall with the artist's handwritten context set beside museum-lab
 - **Memorable signature:** An artist-selectable wall and hang turn a conventional profile into a small personal exhibition.
 - **Restraint:** Forms, monetary actions, privacy controls, and status feedback use direct labels and conventional interaction patterns.
 - **Anti-references:** No SaaS dashboard card grid on storefronts, no glossy gradients layered over artist walls, and no ornamental motion that competes with artwork.
-- **Token ownership/runtime mapping:** This file documents the system. Runtime tokens in [`css/style.css`](css/style.css) and the resolved `--wall-*` variables are canonical; changes must be verified in both light and dark wall modes.
+- **Token ownership/runtime mapping:** This file documents the system. Runtime tokens in [`css/style.css`](css/style.css), the resolved `--wall-*` variables, and the owner header's scoped `--owner-*` paper tokens are canonical; changes must be verified in both light and dark wall modes.
 
 ## Colors
 
@@ -74,7 +74,7 @@ Georgia is the dependable product and editorial face. Display moments that alrea
 
 ## Layout
 
-The application content width is 66.25rem with 2rem desktop gutters. Storefront headers use a fixed avatar rail and a fluid information rail. Identity, voice, and actions form three readable bands. Expanded artist details use a narrative track and a fact rail above 820px, then stack without horizontal scrolling. Actions wrap by semantic group; primary actions never separate from their labels.
+The application content width is 66.25rem with 2rem desktop gutters. Storefront headers use a fixed avatar rail and a fluid information rail. Identity, voice, and actions form three readable bands. Expanded public artist details use a narrative track and a fact rail above 820px; the roomier owner header stacks that grid below 900px. Actions wrap by semantic group; primary actions never separate from their labels.
 
 ## Elevation & Depth
 
@@ -118,5 +118,5 @@ The voice is plain, warm, and curatorial. Use the artist's own words without rew
 
 - **Do:** Let the selected wall tokens govern all storefront foregrounds and rules.
 - **Do:** Group controls by job and preserve a clear reading order when they wrap.
-- **Don't:** Box profile content into a generic dashboard card or add a second competing surface.
-- **Don't:** hide owner visibility controls behind the content disclosure they govern.
+- **Don't:** Box public profile content into a generic dashboard card or add a second competing surface. The owner storefront may use its single outlined header surface to separate management chrome from the gallery wall.
+- **Do:** Keep owner visibility controls adjacent to the fields they govern. In the owner storefront, `shown in artist details` is the final row of the expanded artist-details disclosure.

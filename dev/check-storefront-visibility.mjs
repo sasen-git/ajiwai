@@ -46,12 +46,20 @@ const menu = await page.evaluate(() => {
   const items = [...document.querySelectorAll('.vis-menu .vis-item input')].map((i) => i.dataset.k);
   return { present: !!open, label: open?.textContent.trim(), items,
     popHidden: document.querySelector('.vis-menu .vis-pop')?.hidden,
-    blocks: document.querySelectorAll('#artist-view [data-vis]').length };
+    blocks: document.querySelectorAll('#artist-view [data-vis]').length,
+    insideDetails: !!open?.closest('.ad-visibility-row'),
+    ownerToolsAtTop: !!document.querySelector('.av-owner-top .av-owner-tools #av-customize')
+      && !!document.querySelector('.av-owner-top .av-owner-tools #av-manage'),
+    detailsOpen: document.querySelector('.av-more')?.open };
 });
 console.log('  ' + JSON.stringify(menu));
 ok(menu.present, 'there is one control, not a switch per block');
+ok(menu.label.startsWith('shown in artist details'), 'the control uses the option 2b label');
+ok(menu.insideDetails, 'the visibility control is the last row of artist details');
+ok(menu.ownerToolsAtTop, 'the owner tools sit in the top identity band');
+ok(!menu.detailsOpen, 'artist details keep the production default (closed)');
 // Every field the artist-details panel can show, each its own switch. It was
-// five when the panel showed five things; it is eleven now that statement,
+// five when the panel showed five things; it is eleven now that themes,
 // inspiration, medium, training, experience, materials and generation each
 // render separately and an artist may want one without the others.
 const WANT = ['bio', 'tags', 'languages', 'links', 'themes', 'inspiration',
@@ -60,6 +68,8 @@ ok(menu.items.join(',') === WANT.join(','),
   `it lists everything hideable, in panel order (${menu.items.length} of ${WANT.length})`);
 ok(menu.popHidden, 'and it starts closed');
 
+// Artist details owns this control in option 2b, so open the disclosure first.
+await page.locator('.av-more > summary').click();
 // it opens by clicking, and stays open while you reach into it
 await page.locator('.vis-menu .vis-open').click();
 await page.waitForTimeout(250);
@@ -114,6 +124,7 @@ await page.locator('#av-exit-visitor').click();
 await page.waitForTimeout(2400);
 const backOwn = await page.evaluate(() => !!document.querySelector('#artist-view [data-vis="bio"]'));
 ok(backOwn, 'the owner can still see it, so it can be brought back');
+await page.locator('.av-more > summary').click();
 await page.locator('.vis-menu .vis-open').click();
 await page.waitForTimeout(250);
 await page.locator('.vis-menu input[data-k="bio"]').check();
@@ -121,7 +132,7 @@ await page.waitForTimeout(1500);
 ok(!(await page.evaluate(() => document.querySelector('#artist-view [data-vis="bio"]').classList.contains('vis-off'))),
   'and bringing it back works');
 await page.screenshot({ path: process.argv[3] + '/storefront-vis.png' });
-// the menu is still open over the owner buttons; shut it before reaching past
+// the menu is still open over the detail fields; shut it before reaching past
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
 

@@ -2599,13 +2599,11 @@ const VIS_SELECT = (id, val) => `
 // The facts about an artist: the same plain lines they always were, with the
 // longer half behind a small expand.
 //
-// A previous version boxed all of this into a card. It was wrong twice over: on
-// a dressed room the card drew its own background and the text inside stopped
-// inheriting the room's ink, so it went dark on dark; and a bordered bubble
-// under the bio reads as a widget on a page whose whole manner is plain lines.
-// The formatting here is the original formatting. The only new thing is the
-// toggle.
-function detailsPanel(card, p) {
+// Public details stay unboxed: on a dressed room a second card would stop
+// inheriting the room's ink and could go dark on dark. The owner's plain-paper
+// header is the deliberate exception, with this disclosure inside its one
+// management surface rather than layered over an artist-selected wall.
+function detailsPanel(card, p, { owner = false } = {}) {
   const langs = splitList(card.languages);
   const links = splitList(card.links).map(normaliseLink).filter((r) => r.url).slice(0, LINK_MAX);
 
@@ -2627,7 +2625,7 @@ function detailsPanel(card, p) {
 
   // left track: what they wrote
   const narrative = [
-    field('statement', p.themes, 'themes'),
+    field('themes explored', p.themes, 'themes'),
     field('inspiration', p.inspiration, 'inspiration'),
     links.length
       ? `<p class="av-links" data-vis="links">${links.map((r) =>
@@ -2644,14 +2642,20 @@ function detailsPanel(card, p) {
     field('generation', card.age ? String(card.age).replace(/^Born in (the )?/, '') : '', 'generation'),
   ].filter(Boolean).join('');
 
-  if (!narrative && !facts) return { intro, disclosure: '' };
+  // Owners always keep the disclosure available because its last row contains
+  // the existing visibility menu. A sparse profile still needs a way to bring
+  // a hidden field back; visitors do not get an empty disclosure.
+  if (!narrative && !facts && !owner) return { intro, disclosure: '' };
   return {
     intro,
     disclosure: `<details class="av-more">
       <summary><span>artist details</span><span class="av-more-mark" aria-hidden="true"></span></summary>
-      <div class="ad-grid">
-        ${narrative ? `<div class="ad-track ad-narrative">${narrative}</div>` : '<div></div>'}
-        ${facts ? `<div class="ad-track ad-facts">${facts}</div>` : ''}
+      <div class="ad-details-body">
+        <div class="ad-grid">
+          ${narrative ? `<div class="ad-track ad-narrative">${narrative}</div>` : '<div></div>'}
+          ${facts ? `<div class="ad-track ad-facts">${facts}</div>` : ''}
+        </div>
+        ${owner ? '<div class="ad-visibility-row"><span class="av-visibility-slot"></span></div>' : ''}
       </div>
     </details>`,
   };
@@ -2677,9 +2681,9 @@ const VIS_LABEL = {
 };
 
 function wireStorefrontVisibility(av, card) {
-  // Beside the expand, never inside it. Appending into <details> put the only
-  // control for what your page shows behind a collapsed section, so it could
-  // not be reached without first opening something unrelated.
+  // Option 2b keeps the owner control with the artist-detail fields it governs.
+  // The owner can still see every hidden field at reduced opacity while this
+  // disclosure is open, and the persisted visibility behavior is unchanged.
   const panel = av.querySelector('.av-more');
   const hidden = new Set(card.hidden ?? []);
   // the panel's own order, so the list reads like the page it controls
@@ -2698,7 +2702,7 @@ function wireStorefrontVisibility(av, card) {
   wrap.className = 'vis-menu';
   wrap.innerHTML = `
     <button type="button" class="vis-open" aria-expanded="false">
-      shown on your page <span class="vis-caret" aria-hidden="true">\u2304</span></button>
+      shown in artist details <span class="vis-caret" aria-hidden="true">\u2304</span></button>
     <div class="vis-pop" hidden>
       <p class="vis-head">Visitors see what is ticked.</p>
       <p class="vis-group">Introduction</p>
@@ -2707,10 +2711,8 @@ function wireStorefrontVisibility(av, card) {
         ${hidden.has(k) ? '' : 'checked'}> ${esc(VIS_LABEL[k])}</label>`).join('')}
       <p class="vis-foot" hidden>saved</p>
     </div>`;
-  // Owner mode has a dedicated place in the shared action rail. It keeps this
-  // page-level control beside the other page tools instead of dropping it onto
-  // a fourth line below the disclosure. Older markup still gets the safe
-  // after-panel fallback.
+  // Owner mode has a dedicated full-width row at the foot of artist details.
+  // Older markup still gets the safe after-panel fallback.
   const slot = av.querySelector('.av-visibility-slot');
   if (slot) slot.appendChild(wrap);
   else if (panel) panel.insertAdjacentElement('afterend', wrap);
@@ -5024,6 +5026,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
   // (workMeta reads account live, later, in the template) but no owner strip.
   await accountReady;
   const own = !!account && !account.demo && account.id === artistId && !isDemo;
+  const ownerView = own && !asVisitor;
   let card = null;
   let sections = {};
   let studio = {};
@@ -5096,7 +5099,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
     card.location ? `<span>${esc(card.location)}</span>` : '',
     card.pronouns ? `<i>${esc(card.pronouns)}</i>` : '',
   ].filter(Boolean).join('<span class="av-meta-dot" aria-hidden="true"></span>');
-  const profileDetails = detailsPanel(card, p);
+  const profileDetails = detailsPanel(card, p, { owner: ownerView });
   const chips = [...card.identity, ...card.tags].slice(0, 6);
   // The room this storefront hangs in. Validated again here because the page
   // renders whatever the API sends, and an unknown wall must fall back to the
@@ -5177,6 +5180,7 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
       w.commentCount ? `${w.commentCount} note${w.commentCount === 1 ? '' : 's'}` : '',
     ].filter(Boolean).join(' \u00b7 '));
   const av = $('artist-view');
+  av.classList.toggle('owner-view', ownerView);
   av.dataset.wall = wall;
   // The header is not inside the room, so it cannot read --wall-ink. It reads
   // body[data-chrome] instead, which tintChrome resolves to light or dark.
@@ -5232,44 +5236,49 @@ async function openArtistView(artistId, { asVisitor = false, arrive = true,
     ${dressed && studio.banner ? `<div class="av-banner-frame"><img class="av-banner" src="/api/media/${esc(studio.banner)}" alt="" loading="lazy"
       style="opacity:${(Math.min(100, Math.max(5, Number(studio.bannerAlpha) || 50)) / 100).toFixed(2)}"></div>` : ''}`
     + `
-    <div id="profile-head">
-      ${card.avatar ? `<img id="pf-avatar" src="${esc(card.avatar)}" alt="">` : '<div class="ac-blank" style="width:108px;height:108px"></div>'}
+    <div id="profile-head"${ownerView ? ' class="av-owner-head"' : ''}>
+      ${card.avatar ? `<img id="pf-avatar" src="${esc(card.avatar)}" alt="">` : '<div class="ac-blank pf-avatar-blank"></div>'}
       <div id="pf-id">
-        <div class="av-name-row">
-          <h2>${esc(card.name)}</h2>
-          ${profileMeta ? `<p id="pf-line">${profileMeta}</p>` : ''}
-        </div>
-        ${card.fullName ? `<p class="ac-full">${esc(card.fullName)}</p>` : ''}
-        ${soldAll.length || collected?.length ? `<p class="av-stars"><button type="button" id="av-sales-link"
-          title="the pieces that found homes, and the ones they took in">${asSeller.count
+        <div${ownerView ? ' class="av-owner-top"' : ''}>
+          <div${ownerView ? ' class="av-owner-identity"' : ''}>
+            <div class="av-name-row">
+              <h2>${esc(card.name)}</h2>
+              ${profileMeta ? `<p id="pf-line">${profileMeta}</p>` : ''}
+            </div>
+            ${card.fullName ? `<p class="ac-full">${esc(card.fullName)}</p>` : ''}
+            ${soldAll.length || collected?.length ? `<p class="av-stars"><button type="button" id="av-sales-link"
+              title="the pieces that found homes, and the ones they took in">${asSeller.count
     ? `<span class="stars" aria-hidden="true">${starRow(Math.round(asSeller.average))}</span> ${asSeller.average.toFixed(1)} · `
     : ''}${[
     soldAll.length ? `${soldAll.length} sale${soldAll.length === 1 ? '' : 's'}` : '',
     collected?.length ? `${collected.length} collected` : '',
   ].filter(Boolean).join(' · ')}</button></p>` : ''}
-        <p id="pf-tags" data-vis="tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
-        ${card.bio ? `<p id="pf-bio" data-vis="bio">${esc(card.bio)}</p>` : ''}
-        ${studio.listening || playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
+            <p id="pf-tags" data-vis="tags">${chips.map((t) => `<i>${esc(t)}</i>`).join('')}</p>
+            ${card.bio ? `<p id="pf-bio" data-vis="bio">${esc(card.bio)}</p>` : ''}
+            ${studio.listening || playerSrc ? `<p class="av-listening">\u266a ${studio.listeningUrl
     ? `<a href="${esc(studio.listeningUrl)}" target="_blank" rel="noopener noreferrer nofollow">${esc(studio.listening || 'in the studio')}</a>`
-    : esc(studio.listening || 'in the studio')}${playerSrc
+    : `<em>${esc(studio.listening || 'in the studio')}</em>`}${playerSrc
     ? ' <button type="button" id="av-play" title="play it here">\u25b8 play</button>' : ''}</p>
-        <div id="av-player-slot"></div>` : ''}
-        ${profileDetails.intro}
-        ${isDemo ? '<p class="av-demo">a demonstration room · museum classics, not for sale · dress it yourself from the studio</p>' : ''}
+            <div id="av-player-slot"></div>` : ''}
+            ${profileDetails.intro}
+            ${isDemo ? '<p class="av-demo">a demonstration room · museum classics, not for sale · dress it yourself from the studio</p>' : ''}
+          </div>
+          ${ownerView ? `<div class="av-owner-tools">
+            <button type="button" class="btn small" id="av-customize">\u2726 customize storefront</button>
+            <button type="button" class="btn small" id="av-manage">manage in studio</button>
+          </div>` : ''}
+        </div>
         <div class="av-controls${own && !asVisitor ? ' is-owner' : ''}${profileDetails.disclosure ? ' has-details' : ''}">
           <div class="av-actions-row">
             <div class="av-primary-actions">
-              ${isDemo ? '' : own && !asVisitor
-    ? `<button type="button" class="btn small" id="av-customize">\u2726 customize storefront</button>
-                <button type="button" class="btn small" id="av-manage">manage in studio</button>
-                <button type="button" class="ghost-btn" id="av-asvisitor">view as visitor</button>`
-    : '<button type="button" class="btn small" id="av-follow">follow</button>'}
+              ${isDemo || ownerView ? '' : '<button type="button" class="btn small" id="av-follow">follow</button>'}
             </div>
             <p class="av-counts"><b>${Number(card.followers ?? 0)}</b> followers · <b>${Number(card.following ?? 0)}</b> following</p>
             <span class="av-action-divider" aria-hidden="true"></span>
             <button type="button" class="share-btn" id="av-share" title="Copy a link to this page">
               ${SHARE_SVG}<span class="share-label">${own && !asVisitor ? 'share your page' : 'share'}</span></button>
-            ${own && !asVisitor ? '<span class="av-visibility-slot"></span>' : ''}
+            ${ownerView ? `<span class="av-action-divider av-owner-divider" aria-hidden="true"></span>
+              <button type="button" class="ghost-btn" id="av-asvisitor">view as visitor</button>` : ''}
           </div>
           ${profileDetails.disclosure}
         </div>
