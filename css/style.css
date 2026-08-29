@@ -3485,18 +3485,15 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .av-owner-identity #pf-tags:empty { display: none; }
 #artist-view .av-owner-head #pf-id h2 {
   color: var(--owner-ink);
-  font-size: 34px;
   line-height: 1.05;
 }
 #artist-view .av-owner-head #pf-line {
   gap: 14px;
   color: var(--owner-secondary);
-  font-size: 17px;
   line-height: 1.3;
 }
 #artist-view .av-owner-head #pf-line i {
   color: var(--owner-muted);
-  font-size: 16px;
   line-height: 1.3;
   letter-spacing: 0.01em;
 }
@@ -3509,7 +3506,6 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   margin: 0;
   max-width: 62ch;
   color: var(--owner-ink);
-  font-size: 18px;
   font-weight: 500;
   line-height: 1.4;
 }
@@ -3519,7 +3515,6 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   align-items: baseline;
   gap: 10px;
   color: var(--owner-secondary);
-  font-size: 16px;
   font-style: normal;
   line-height: 1.4;
   margin: 0;
@@ -3530,7 +3525,6 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 #artist-view .av-owner-head #av-play {
   padding: 0;
   color: var(--owner-secondary);
-  font-size: 16px;
 }
 #artist-view .av-owner-head #av-play:hover { color: var(--owner-ink); }
 .av-owner-tools {
@@ -3545,7 +3539,6 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   border-color: var(--owner-ink);
   background: transparent;
   color: var(--owner-ink);
-  font-size: 15px;
   line-height: 1;
 }
 #artist-view.owner-view .av-owner-tools .btn:hover {
@@ -3555,14 +3548,13 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 }
 #artist-view.owner-view .av-controls { margin-top: 8px; }
 #artist-view.owner-view .av-actions-row { gap: 14px; }
-#artist-view.owner-view .av-counts { color: var(--owner-muted); font-size: 15px; line-height: 1; }
+#artist-view.owner-view .av-counts { color: var(--owner-muted); line-height: 1; }
 #artist-view.owner-view .av-counts b { color: var(--owner-ink); font-weight: 600; }
 #artist-view.owner-view .av-action-divider { height: 20px; background: var(--owner-divider); }
 #artist-view.owner-view .av-owner-divider { margin: 0 6px; }
 #artist-view.owner-view .share-btn,
 #artist-view.owner-view #av-asvisitor {
   color: var(--owner-muted);
-  font-size: 15px;
   line-height: 1;
 }
 #artist-view.owner-view .share-btn:hover,
@@ -4186,7 +4178,6 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   border-color: var(--owner-ink);
   background: transparent;
   color: var(--owner-ink);
-  font-size: 15px;
   line-height: 1;
 }
 #artist-view.owner-view .vis-menu .vis-open:hover,
@@ -4288,12 +4279,10 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 #artist-view.owner-view .av-more .ad-narrative .ad-field + .ad-field { margin-top: 14px; }
 #artist-view.owner-view .av-more .ad-label {
   color: var(--owner-muted);
-  font-size: 12px;
   line-height: 1.2;
 }
 #artist-view.owner-view .av-more .ad-value {
   color: var(--owner-ink);
-  font-size: 17px;
   line-height: 1.35;
 }
 #artist-view.owner-view .av-more .av-links { gap: 8px; margin-top: 10px; }
@@ -4301,7 +4290,6 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   padding: 8px 14px;
   border-color: var(--owner-pill-line);
   color: var(--owner-ink);
-  font-size: 15px;
   line-height: 1;
 }
 #artist-view.owner-view .av-more .av-links a:hover {
@@ -4312,7 +4300,6 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   gap: 8px;
   top: 0.55rem;
   color: var(--owner-secondary);
-  font-size: 16px;
   line-height: 1;
 }
 #artist-view.owner-view .av-more > summary:hover { color: var(--owner-ink); }
