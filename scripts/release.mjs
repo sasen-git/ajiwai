@@ -31,6 +31,7 @@ const TESTS = [
   'test:app-shell',
   'test:auth',
   'test:room',
+  'test:profile',
   'test:filter',
   'test:taxonomy',
   'test:payments',
