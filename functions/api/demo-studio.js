@@ -30,6 +30,7 @@ export async function onRequestPost(context) {
   const WALLS = ['gesso', 'bone', 'dove', 'slate', 'charcoal', 'viridian', 'oxblood', 'prussian'];
   const HANGS = ['gallery', 'eyeline', 'salon'];
   const CHROMES = ['auto', 'light', 'dark'];
+  const LOGO_COLORS = ['auto', 'cobalt', 'black', 'white', 'brown', 'green'];
   for (const [label, text] of [['wall text', raw.note], ['listening', raw.listening]]) {
     const t = String(text ?? '').trim();
     if (!t) continue;
@@ -105,7 +106,10 @@ export async function onRequestPost(context) {
     bannerAlpha: Math.min(100, Math.max(5, Math.round(Number(raw.bannerAlpha)) || 50)),
     bannerCrop,
     reveal: raw.reveal !== false,
+    // Preserve the original dressed-room appearance for older saved canon.
+    goldCord: raw.goldCord !== false,
     chrome: CHROMES.includes(raw.chrome) ? raw.chrome : 'auto',
+    logoColor: LOGO_COLORS.includes(raw.logoColor) ? raw.logoColor : 'auto',
     frames,
   };
   await env.DB.prepare(

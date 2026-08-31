@@ -11,6 +11,10 @@ colors:
   line: "#e1e1e1"
   accent: "#646464"
   logo: "#0000f6"
+  logo-black: "#1a1a1a"
+  logo-white: "#f9f9f9"
+  logo-brown: "#3b2a22"
+  logo-green: "#2a7f00"
   success: "#2a7f00"
   wall-bone: "#f4efe4"
   wall-dove: "#e7e4de"
@@ -66,7 +70,7 @@ A quiet gallery wall with the artist's handwritten context set beside museum-lab
 
 ## Colors
 
-The neutral application shell uses background, ink, muted, card, and line tokens. Blue is a sparse product accent; green communicates success. Storefront content inherits `--wall`, `--wall-ink`, `--wall-muted`, and `--wall-line`, resolved from the selected wall. Never hard-code foreground colors inside a storefront component when a wall token expresses the same role.
+The neutral application shell uses background, ink, muted, card, and line tokens. Blue is a sparse product accent; green communicates success. The storefront wordmark may follow the readable header ink or use the artist-selected cobalt, black, white, deep brown, or product green variant; navigation remains governed by header contrast. Storefront content inherits `--wall`, `--wall-ink`, `--wall-muted`, and `--wall-line`, resolved from the selected wall. Never hard-code foreground colors inside a storefront component when a wall token expresses the same role.
 
 ## Typography
 
@@ -74,7 +78,7 @@ Georgia is the dependable product and editorial face. Display moments that alrea
 
 ## Layout
 
-The application content width is 66.25rem with 2rem desktop gutters. Storefront headers use a fixed avatar rail and a fluid information rail. Identity, voice, and actions form three readable bands. Expanded public artist details use a narrative track and a fact rail above 820px; the roomier owner header stacks that grid below 900px. Actions wrap by semantic group; primary actions never separate from their labels.
+The application content width is 66.25rem with 2rem desktop gutters. Storefront headers use a fixed avatar rail and a fluid information rail. Identity, voice, and actions form three readable bands. Expanded public artist details use a narrative track and a fact rail above 820px; the roomier artist-facing header stacks that grid below 900px. An artist opening their own storefront sees the quiet white management surface without visitor wall, banner, header contrast, or arrival treatment; “view as visitor” is the explicit transition into the dressed room. The signed-in demo enters Van Gogh’s visitor view first, then uses the same plain Studio layout when that preview is exited. Demo-only differences remain fixture data and permissions, never parallel layout markup. Actions wrap by semantic group; primary actions never separate from their labels.
 
 ## Elevation & Depth
 
@@ -118,5 +122,7 @@ The voice is plain, warm, and curatorial. Use the artist's own words without rew
 
 - **Do:** Let the selected wall tokens govern all storefront foregrounds and rules.
 - **Do:** Group controls by job and preserve a clear reading order when they wrap.
+- **Do:** Keep artist-facing storefronts on the neutral white management surface and reserve walls, banners, header contrast, and arrival motion for visitor view.
+- **Do:** Start the signed-in demo in the shared Van Gogh visitor view; when it exits, render the same plain Studio layout owner used by real artists without granting owner authority.
 - **Don't:** Box public profile content into a generic dashboard card or add a second competing surface. The owner storefront may use its single outlined header surface to separate management chrome from the gallery wall.
 - **Do:** Keep owner visibility controls adjacent to the fields they govern. In the owner storefront, `shown in artist details` is the final row of the expanded artist-details disclosure.

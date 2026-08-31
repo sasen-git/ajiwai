@@ -18,8 +18,13 @@
   --line: #e1e1e1;
   --accent: #646464;
   --accent-ink: #505050;
-  --logo-blue: #0000f6;
+  --logo-cobalt: #0000f6;
+  --logo-blue: var(--logo-cobalt);
+  --logo-black: #1a1a1a;
+  --logo-white: #f9f9f9;
+  --logo-brown: #3b2a22;
   --go-green: #2a7f00;
+  --logo-green: var(--go-green);
 }
 
 @font-face {
@@ -635,23 +640,91 @@ main {
 .studio-head .btn.solid { background: var(--go-green); border-color: var(--go-green); }
 
 #storefront {
-  display: flex;
-  gap: 1.2rem;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 1.6rem;
+  align-items: start;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--card);
-  padding: 1.1rem 1.4rem;
-  margin: 0.6rem 0 1rem;
+  padding: 1.7rem 2rem 1.45rem;
+  margin: 0.8rem 0 1.25rem;
 }
 
 #storefront img, .sf-blank {
-  width: 84px; height: 84px; border-radius: 50%;
+  width: 104px; height: 104px; border-radius: 50%;
   object-fit: cover; background: var(--line); flex: none;
 }
 
-.sf-body b { font-size: 1.15rem; font-weight: normal; display: block; margin-bottom: 0.2rem; }
-.sf-body p { margin: 0 0 0.4rem; font-size: 0.92rem; max-width: 60ch; }
+.sf-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.sf-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.8rem;
+}
+.sf-name {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: normal;
+  line-height: 1.1;
+}
+.sf-demo-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.1rem 0.62rem;
+  color: var(--muted);
+  font-size: 0.67rem;
+  font-style: normal;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+#storefront .sf-bio {
+  max-width: 62ch;
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+#storefront .sf-tags { margin: 0.05rem 0 0; }
+.sf-utility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+}
+#storefront .sf-follow,
+#storefront .sf-actions,
+#storefront .sf-edits { margin: 0; }
+#storefront .sf-actions:empty,
+#storefront .sf-edits:empty { display: none; }
+#storefront .sf-edits {
+  padding-top: 0.15rem;
+  color: var(--muted);
+}
+
+@media (max-width: 620px) {
+  #storefront {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+  #storefront img, #storefront .sf-blank { width: 76px; height: 76px; }
+  .sf-name { font-size: 1.35rem; }
+  .sf-utility { align-items: flex-start; flex-direction: column; }
+}
 
 #studio-list {
   display: grid;
@@ -2966,7 +3039,8 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink);
 }
 .rw-field input:focus { outline: none; border-color: var(--accent); }
-.rw-reveal input { flex: none; }
+.rw-wall-toggle input { flex: none; }
+.rw-wall-toggle input:focus-visible { outline: 2px solid var(--logo-blue); outline-offset: 2px; }
 
 .rw-swatches { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; }
 .rw-swatch {
@@ -3125,24 +3199,29 @@ main > section[id$="-view"].view-settling { opacity: 0; }
    directly would scale its mask with it and the dissolve would stop landing
    where the name begins, which is the whole point of the measurement. */
 .av-banner-frame {
-  display: block; width: 100vw; margin: -0.6rem calc(50% - 50vw) 0;
+  position: relative; display: block; width: 100vw; margin: -0.6rem calc(50% - 50vw) 0;
   /* the fade owns the lower ~35%: the frame pulls the header up over its
      dissolving tail (negative bottom margin), so the point where it reaches
      zero is where the artist's name begins */
-  --av-banner-h: clamp(200px, 30vw, 320px);
+  /* Together with the header height added in room-full, this makes the whole
+     photograph treatment roughly 70% of its former desktop height. */
+  --av-banner-h: clamp(140px, 18vw, 200px);
   height: var(--av-banner-h); overflow: hidden;
   margin-bottom: clamp(-104px, -10vw, -52px);
   -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent 99%);
   mask-image: linear-gradient(to bottom, #000 65%, transparent 99%);
 }
-/* --bz is the zoom and --bx/--by are the pan, both written by the room editor
-   and defaulted here so a banner saved before any of this existed renders
-   exactly as it did: centred, unzoomed, cover. translate is listed first so it
-   is NOT multiplied by the scale, which keeps the pan arithmetic in the editor
-   honest: the pannable range is (z - 1) / 2 in each direction, full stop. */
+/* The whole cover-fitted photograph moves inside the frame. --cover-w/h retain
+   the source material that object-fit used to clip before dragging began;
+   --bx/--by can therefore reach the natural top, bottom, left and right even at
+   100% zoom. Older banners briefly use the centred object-fit fallback until
+   their intrinsic dimensions load. */
 .av-banner {
-  display: block; width: 100%; height: 100%; object-fit: cover;
-  transform: translate(var(--bx, 0%), var(--by, 0%)) scale(var(--bz, 1));
+  position: absolute; display: block;
+  width: calc(var(--cover-w, 1) * 100%); height: calc(var(--cover-h, 1) * 100%);
+  max-width: none; left: calc(50% + var(--bx, 0%)); top: calc(50% + var(--by, 0%));
+  object-fit: cover;
+  transform: translate(-50%, -50%) scale(var(--bz, 1));
   transform-origin: center;
 }
 /* A phone met the banner at very nearly its desktop height, so the walk from
@@ -3151,7 +3230,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
    390px-wide device, and pulls a little harder underneath. */
 @media (max-width: 720px) {
   .av-banner-frame {
-    --av-banner-h: clamp(132px, 30vw, 190px);
+    --av-banner-h: clamp(92px, 21vw, 133px);
     margin-bottom: clamp(-96px, -15vw, -56px);
   }
 }
@@ -3164,12 +3243,15 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   position: relative; overflow: hidden; width: 100%;
   border-radius: 8px; border: 1px solid var(--line);
   background: var(--card); cursor: grab; touch-action: none;
-  aspect-ratio: var(--crop-aspect, 1200 / 320);
+  aspect-ratio: var(--crop-aspect, 1200 / 312);
 }
 .rw-crop.dragging { cursor: grabbing; }
 .rw-crop img {
-  display: block; width: 100%; height: 100%; object-fit: cover;
-  transform: translate(var(--bx, 0%), var(--by, 0%)) scale(var(--bz, 1));
+  position: absolute; display: block;
+  width: calc(var(--cover-w, 1) * 100%); height: calc(var(--cover-h, 1) * 100%);
+  max-width: none; left: calc(50% + var(--bx, 0%)); top: calc(50% + var(--by, 0%));
+  object-fit: cover;
+  transform: translate(-50%, -50%) scale(var(--bz, 1));
   transform-origin: center; user-select: none; -webkit-user-drag: none; pointer-events: none;
 }
 /* the same dissolve the room applies, so the artist is judging the real thing */
@@ -3181,7 +3263,8 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .rw-zoom { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
 .rw-zoom input[type='range'] { flex: 1 1 auto; min-width: 0; }
 .rw-zoom em { font-style: normal; font-size: 0.78rem; color: var(--muted); min-width: 3.2em; text-align: right; }
-.rw-crop-tabs { display: flex; gap: 0.4rem; margin-top: 0.55rem; flex-wrap: wrap; align-items: center; }
+.rw-crop-tabs { display: flex; gap: 0.4rem; margin: 0.55rem 0 0.75rem; flex-wrap: wrap; align-items: center; }
+.rw-crop:focus-visible { outline: 2px solid var(--logo-blue); outline-offset: 3px; }
 
 /* the head rides up into the faded tail; being later in flow it paints above */
 #artist-view #profile-head { position: relative; }
@@ -3207,9 +3290,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
   background-image: var(--drape);
 }
 #artist-view {
-  --drape:
-    /* hem shadow: the cloth pools at the floor */
-    linear-gradient(to bottom, transparent 82%, rgba(0, 0, 0, 0.16) 97%, rgba(0, 0, 0, 0.22) 100%),
+  --drape-cord:
     /* knots on the cord, the ornament from the reference photo */
     radial-gradient(circle 6px at calc(100% - 5.02rem) 150px,
       rgba(238, 205, 122, 0.95) 0 3px, rgba(150, 104, 32, 0.9) 3px 5px, transparent 6px),
@@ -3220,7 +3301,11 @@ main > section[id$="-view"].view-settling { opacity: 0; }
     /* the gold cord, hung a hand's width from the right edge */
     linear-gradient(90deg, transparent calc(100% - 5.2rem),
       rgba(122, 84, 22, 0.5) calc(100% - 5.15rem), rgba(238, 205, 122, 0.65) calc(100% - 5.05rem),
-      rgba(184, 137, 47, 0.55) calc(100% - 4.95rem), transparent calc(100% - 4.9rem)),
+      rgba(184, 137, 47, 0.55) calc(100% - 4.95rem), transparent calc(100% - 4.9rem));
+  --drape:
+    /* hem shadow: the cloth pools at the floor */
+    linear-gradient(to bottom, transparent 82%, rgba(0, 0, 0, 0.16) 97%, rgba(0, 0, 0, 0.22) 100%),
+    var(--drape-cord),
     /* large uneven folds: shadows and sheens, none the same width or depth */
     linear-gradient(93deg, transparent 0%, rgba(0, 0, 0, 0.10) 6%, transparent 13%),
     linear-gradient(88deg, transparent 15%, rgba(255, 255, 255, 0.055) 21%, transparent 26%),
@@ -3230,6 +3315,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
     linear-gradient(91deg, transparent 72%, rgba(0, 0, 0, 0.12) 80%, transparent 84%),
     linear-gradient(89deg, transparent 85%, rgba(255, 255, 255, 0.05) 90%, transparent 96%);
 }
+#artist-view[data-gold-cord='off'] { --drape-cord: none; }
 
 /* During the arrival the section itself stays bare — the descending curtain
    carries the cloth. Folds painted on the section from t=0 would ghost through
@@ -3327,7 +3413,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .sf-actions .share-btn { margin: 0; }
 
 /* editor round two: the reveal toggle, the banner row, the search menu */
-.rw-reveal { display: flex; gap: 0.45rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted); }
+.rw-wall-toggle { display: flex; gap: 0.45rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted); }
 .rw-banner { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
 .rw-banner img { width: 132px; height: 44px; object-fit: cover; border-radius: 6px; display: block; }
 .rw-banner-note { display: block; margin-top: 0.3rem; font-size: 0.74rem; color: var(--muted); font-style: normal; }
@@ -3777,7 +3863,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 /* The header sits outside #artist-view, so it cannot see --wall-ink, and when
    a banner is present it is not standing on the wall at all: it is standing on
    the artist's photograph. So the chrome's ink is resolved to one of two
-   values by tintChrome() in js/app.js, which reads the banner's own top strip
+   values by tintChrome() in js/storefront-room.js, which reads the banner's own top strip
    when there is one and falls back to the wall when there is not. CSS keys off
    that single answer rather than trying to infer it twice. */
 body.room-full[data-chrome='light'] {
@@ -3791,6 +3877,16 @@ body.room-full[data-chrome='dark'] {
   --room-scrim: rgba(255, 255, 255, 0.5);
 }
 
+/* Navigation always follows the legibility choice above. The artist's colour
+   preference is deliberately scoped to the wordmark so a cobalt or brown logo
+   cannot also recolour account controls and notification states. */
+body.room-full { --room-logo: var(--room-ink); }
+body.room-full[data-logo-color='cobalt'] { --room-logo: var(--logo-cobalt); }
+body.room-full[data-logo-color='black'] { --room-logo: var(--logo-black); }
+body.room-full[data-logo-color='white'] { --room-logo: var(--logo-white); }
+body.room-full[data-logo-color='brown'] { --room-logo: var(--logo-brown); }
+body.room-full[data-logo-color='green'] { --room-logo: var(--logo-green); }
+
 body.room-full .site-header {
   position: absolute; top: 0; left: 0; right: 0; z-index: 6;
   background: none;
@@ -3800,6 +3896,7 @@ body.room-full .site-header {
      here turns the wordmark and the link together and nothing needs naming */
   --logo-blue: var(--room-ink);
 }
+body.room-full .site-header #site-logo { color: var(--room-logo); }
 /* the nav is 55% opaque until you reach for it, which is enough over the site
    background and not enough over a photograph */
 body.room-full .site-header .header-right { opacity: 0.9; }
@@ -3845,8 +3942,18 @@ body.room-full .av-banner-frame {
 
 /* the header's ink: three chips under the wall, the same quiet dress the
    wizard's chips already wear */
-.rw-chrome { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.55rem; }
-.rw-chrome-label { font-size: 0.8rem; color: var(--muted); margin-right: 0.15rem; }
+.rw-appearance {
+  display: grid; gap: 0.8rem; margin-top: 0.85rem; padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+.rw-appearance-group { display: grid; gap: 0.32rem; }
+.rw-appearance-label { font-size: 0.8rem; color: var(--ink); }
+.rw-appearance-note,
+.rw-field-note {
+  display: block; margin: 0; max-width: 58ch; color: var(--muted);
+  font-size: 0.74rem; font-style: italic; line-height: 1.45;
+}
+.rw-chrome { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .rw-chip {
   border: 1px solid var(--line); border-radius: 999px;
   background: var(--card); color: var(--muted);
@@ -3855,6 +3962,35 @@ body.room-full .av-banner-frame {
 }
 .rw-chip:hover { border-color: var(--accent); color: var(--ink); }
 .rw-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.rw-chip:focus-visible,
+.rw-logo-choice:focus-visible { outline: 2px solid var(--logo-blue); outline-offset: 2px; }
+
+.rw-logo-options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rw-logo-choice {
+  display: inline-flex; align-items: center; gap: 0.38rem;
+  min-height: 30px; padding: 0.24rem 0.62rem;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--muted); cursor: pointer;
+  font: inherit; font-size: 0.74rem;
+  transition: border-color 0.12s, color 0.12s, box-shadow 0.12s;
+}
+.rw-logo-choice:hover { border-color: var(--accent); color: var(--ink); }
+.rw-logo-choice.on {
+  border-color: var(--ink); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.rw-logo-dot {
+  width: 13px; height: 13px; flex: none; border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+}
+.rw-logo-choice[data-logo-color='auto'] .rw-logo-dot {
+  background: linear-gradient(135deg, var(--logo-black) 0 49%, var(--logo-white) 51% 100%);
+}
+.rw-logo-choice[data-logo-color='cobalt'] .rw-logo-dot { background: var(--logo-cobalt); }
+.rw-logo-choice[data-logo-color='black'] .rw-logo-dot { background: var(--logo-black); }
+.rw-logo-choice[data-logo-color='white'] .rw-logo-dot { background: var(--logo-white); }
+.rw-logo-choice[data-logo-color='brown'] .rw-logo-dot { background: var(--logo-brown); }
+.rw-logo-choice[data-logo-color='green'] .rw-logo-dot { background: var(--logo-green); }
 
 /* ---- the room's grids: a rule, pages, and a continuous base ---------------- */
 /* "selling" is gone as a word but its rule stays: it is what separates the

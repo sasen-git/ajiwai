@@ -63,6 +63,22 @@ ok(st.editorOpen, 'the editor opens');
 ok(st.liveBanner, 'the live room behind it now has its banner (the dead preview)');
 ok(st.wall !== 'gesso', `and its wall (${st.wall})`);
 ok(st.ownerControls && !st.visitorMode, 'the artist keeps their own controls, not the visitor view');
+ok(await page.locator('#rw-gold-cord').isChecked(), 'the existing-room default keeps the gold cord');
+const appearance = await page.evaluate(() => {
+  const banner = document.getElementById('rw-banner-box')?.closest('.rw-field');
+  const hang = [...document.querySelectorAll('.rw-field > span')]
+    .find((el) => el.textContent.trim() === 'The hang')?.parentElement;
+  return {
+    bannerBeforeHang: !!banner && !!hang
+      && !!(banner.compareDocumentPosition(hang) & Node.DOCUMENT_POSITION_FOLLOWING),
+    explainer: document.querySelector('.rw-appearance-note')?.textContent || '',
+    logos: [...document.querySelectorAll('.rw-logo-choice')].map((el) => el.dataset.logoColor),
+  };
+});
+ok(appearance.bannerBeforeHang, 'the banner upload sits directly with the header appearance controls');
+ok(appearance.explainer.includes('navigation and account links'), 'header text auto/light/dark explains what it controls');
+ok(appearance.logos.join(',') === 'auto,cobalt,black,white,brown,green',
+  'the wordmark offers the restrained six-choice palette');
 
 // the actual thing: changing the framing must move the room behind.
 // Zoom first: the pan handler returns early at z <= 1, correctly, because a
@@ -93,6 +109,33 @@ const after = await page.evaluate(() => {
 console.log('    before:', before, '\n    after: ', after);
 ok(zoomed && after && zoomed !== after, `and dragging pans it (${zoomed} -> ${after})`);
 await page.screenshot({ path: process.argv[3] + '/editor-live.png' });
+
+// The cord is an ornament, not the wall. Turning it off in the editor must be
+// visible in the unsaved preview, while the folds and wall remain dressed.
+await page.locator('#rw-gold-cord').uncheck();
+await page.locator('.rw-logo-choice[data-logo-color="green"]').click();
+await page.locator('#rw-view').click();
+await page.waitForTimeout(1200);
+const withoutCord = await page.evaluate(() => {
+  const room = document.getElementById('artist-view');
+  const bg = getComputedStyle(room).backgroundImage;
+  return {
+    setting: room?.dataset.goldCord,
+    goldLayer: bg.includes('238, 205, 122'),
+    dressed: bg !== 'none',
+    logoSetting: document.body.dataset.logoColor,
+    logoInk: getComputedStyle(document.getElementById('site-logo')).color,
+  };
+});
+ok(withoutCord.setting === 'off', 'the preview carries the unsaved cord choice');
+ok(!withoutCord.goldLayer, 'the gold cord and knots are absent');
+ok(withoutCord.dressed, 'the wall keeps its drape and folds');
+ok(withoutCord.logoSetting === 'green' && withoutCord.logoInk === 'rgb(42, 127, 0)',
+  'the unsaved preview applies the selected wordmark colour without recolouring navigation');
+await page.screenshot({ path: process.argv[3] + '/room-no-cord.png' });
+await page.locator('#rw-preview-back').click();
+ok(!(await page.locator('#rw-gold-cord').isChecked()),
+  'returning from preview preserves the unsaved choice');
 await b.close();
 console.log(fail.length ? `\n${fail.length} FAILED` : '\nall passed');
 process.exit(fail.length ? 1 : 0);

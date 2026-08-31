@@ -249,6 +249,7 @@ export async function onRequestPost(context) {
     const HANGS = ['gallery', 'eyeline', 'salon'];
     // the ink the wordmark and tabs take over the room; auto reads the banner
     const CHROMES = ['auto', 'light', 'dark'];
+    const LOGO_COLORS = ['auto', 'cobalt', 'black', 'white', 'brown', 'green'];
     const raw = body.studio ?? {};
 
     // Wall text and the listening line are public artist copy, so they pass
@@ -346,7 +347,10 @@ export async function onRequestPost(context) {
       bannerCrop,
       // the arrival reveal is on unless the artist turns it off
       reveal: raw.reveal !== false,
+      // Older rooms predate the ornament switch and retain the original cord.
+      goldCord: raw.goldCord !== false,
       chrome: CHROMES.includes(raw.chrome) ? raw.chrome : 'auto',
+      logoColor: LOGO_COLORS.includes(raw.logoColor) ? raw.logoColor : 'auto',
       frames,
     };
     await db.prepare('UPDATE users SET studio = ? WHERE id = ?')
