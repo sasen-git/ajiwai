@@ -26,6 +26,7 @@ import { createAnalyticsController } from './analytics-controller.js?v=1';
 import {
   VIEWS, desktopOnlyMessage, initialRoute, isNarrowWidth, isRoomFull, nextRouteUrl,
 } from './app-shell.js?v=1';
+import { createAuthController } from './auth-controller.js?v=1';
 
 // The storefront is large enough to own its rendering and room editor, but the
 // application shell still decides when those flows open. These bindings are
@@ -2221,297 +2222,12 @@ function drawOcclusion(ctx, W, H) {
 }
 
 // --- accounts ------------------------------------------------------------------------
-// "Continue with Google" → /api verifies the token, sets an httpOnly session
-// cookie, and first-time users answer buyer / artist / both.
-
-const GOOGLE_CLIENT_ID =
-  '261059103696-ful2f25e1g4aht1mvamauhacnug8jknd.apps.googleusercontent.com';
-
+// Account state, every sign-in path, the auth modal and the hand-off into
+// onboarding live in js/auth-controller.js now. The controller owns the only
+// writable copy; this is a read-only mirror it keeps in step through
+// onAccountChange, so the ~130 reads of `account` in this file are unchanged.
+// Never assign to it here: call setAccount() and let the callback do it.
 let account = null;
-
-// Replace the signed-in account from an /api response. isAdmin is decided
-// server-side from the email allowlist; if a response ever comes back without
-// it (a plain profile shape), keep the flag we already hold rather than
-// silently demoting ourselves and hiding the backstage tab until a reload.
-// /api/me is fetched once at boot, and every account-gated view waits on this
-// before deciding whether someone is signed in. Without it, landing straight on
-// /app?tab=saved raced the fetch: account was still null, so the view bounced
-// away and threw the sign-in modal at someone already signed in. The header on
-// /about, /faq and /privacy links to exactly those deep tabs, so the race was
-// the normal way in, not an edge case.
-let markAccountReady;
-const accountReady = new Promise((resolve) => { markAccountReady = resolve; });
-
-function setAccount(user) {
-  if (user && account?.id === user.id && user.isAdmin === undefined) {
-    user.isAdmin = account.isAdmin;
-  }
-  account = user;
-  if (user && !user.demo) {
-    try { sessionStorage.removeItem('ajw_demo'); sessionStorage.removeItem('ajw_demo_studio'); } catch { /* ok */ }
-  }
-  return account;
-}
-
-function requireReal() {
-  if (account?.demo) { openAuthPop(); return false; }
-  return true;
-}
-
-function renderAccount() {
-  $('signin-btn').hidden = !!account;
-  $('account-name').hidden = !account;
-  $('signout-btn').hidden = !account;
-  $('studio-btn').hidden = !account?.roles.includes('artist');
-
-  $('admin-btn').hidden = !account?.isAdmin;
-  // These three are also decided by paintButtons in js/header.js, which is what
-  // every other page uses. This function runs last on /app (module vs classic
-  // script) so it wins here. Same predicates, written two ways; keep them in
-  // step or a rule changed in one place silently applies on four pages and not
-  // this one, which is exactly how the hero page's gear went wrong.
-  $('saved-btn').hidden = true; // saves live in the Studio / profile now
-  $('orders-btn').hidden = !account || !!account.demo;
-  // Real artists find settings inside the Studio; the header gear is for
-  // buyers and the demo (view-only there).
-  // The gear is for buyers. Artists find settings inside the Studio, and the
-  // demo account is an artist, so it does not get one either: it used to,
-  // because this asked "not demo AND artist" rather than "a buyer".
-  // MUST MATCH js/header.js paintButtons; see the note on window.ajwHdr.
-  $('settings-btn').hidden = !account || account.demo || account.roles.includes('artist');
-  if (account) $('signin-hint')?.classList.remove('show'); // signed in — nudge no longer needed
-  if (account) $('account-name').textContent = account.name || account.email;
-  // keep the pre-paint header cache current, so the next page load renders
-  // this exact row before first paint instead of assembling it afterwards
-  window.ajwHdr?.sync(account, !!account?.demo);
-  loadNotifications();
-  renderSavedRooms();
-}
-
-let authCloseTimer = null;
-
-// #auth-pop fades in on the .open class. Clearing `hidden` alone leaves a
-// full-screen overlay sitting at opacity 0 that still swallows every click,
-// which reads as the whole page freezing — and that is exactly what "edit
-// basics" did. Every caller goes through here so none can half-reveal it.
-function showAuthPop() {
-  clearTimeout(authCloseTimer);          // reopening mid-fade must not re-hide
-  // The demo nudge points AT the sign-in button, so once the card it opens is
-  // on screen the nudge has done its job and is only in the way: on a phone it
-  // sat on top of the card. It does not come back when the card closes; a
-  // second showing would be nagging, and the timer below only ever fires once.
-  $('signin-hint')?.classList.remove('show');
-  $('auth-pop').hidden = false;
-  // next frame, so the browser has a painted "closed" state to animate from
-  requestAnimationFrame(() => $('auth-pop').classList.add('open'));
-  document.body.classList.add('modal-open');
-}
-
-function openAuthPop() {
-  showAuthPop();
-  const real = account && !account.demo; // a demo account still needs to sign in for real
-  const needsOnboard = real && !account.roles.length;
-  $('auth-signin').hidden = real;
-  if (needsOnboard) startWizard('onboard');
-  else $('wizard').hidden = true;
-  if (!real) mountGoogleButton();
-}
-
-function closeAuthPop() {
-  const pop = $('auth-pop');
-  pop.classList.remove('open');
-  document.body.classList.remove('modal-open');
-  clearTimeout(authCloseTimer);
-  authCloseTimer = setTimeout(() => {
-    pop.hidden = true;
-    $('wizard').hidden = true;
-  }, 200);                                // matches the CSS fade
-}
-
-let inviteCode = sessionStorage.getItem('ajw_invite') || '';
-
-// Email sign-in: a 6-digit code, for artists who don't use Google. The invite
-// code still gates account creation, so this cannot be used to mail strangers.
-function wireEmailSignIn() {
-  const err = (m) => { $('email-error').textContent = m || ''; };
-  const post = async (payload) => {
-    const r = await fetch('/api/auth/email', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...payload, inviteCode: currentInvite() }),
-    });
-    return { ok: r.ok, data: await r.json().catch(() => ({})) };
-  };
-
-  $('email-go').addEventListener('click', async () => {
-    const email = $('email-input').value.trim();
-    if (!email) return err('enter your email address');
-    err('');
-    $('email-go').disabled = true;
-    $('email-go').textContent = 'sending…';
-    const { ok, data } = await post({ step: 'send', email });
-    $('email-go').disabled = false;
-    $('email-go').textContent = 'email me a code';
-    if (!ok) return err(data.message || data.error || 'could not send that code');
-    $('email-step-send').hidden = true;
-    $('email-step-verify').hidden = false;
-    $('email-sent-note').textContent = data.devCode
-      ? `dev mode: your code is ${data.devCode}`
-      : `we sent a 6-digit code to ${email}`;
-    $('email-code').focus();
-  });
-
-  $('email-verify').addEventListener('click', async () => {
-    const email = $('email-input').value.trim();
-    const code = $('email-code').value.trim();
-    if (!code) return err('enter the code from your email');
-    err('');
-    $('email-verify').disabled = true;
-    const { ok, data } = await post({ step: 'verify', email, code });
-    $('email-verify').disabled = false;
-    if (!ok) return err(data.message || data.error || 'that code didn’t work');
-    try { sessionStorage.removeItem('ajw_invite'); } catch { /* ok */ }
-    finishSignIn(data.user);
-  });
-
-  $('email-restart').addEventListener('click', () => {
-    $('email-step-verify').hidden = true;
-    $('email-step-send').hidden = false;
-    $('email-code').value = '';
-    err('');
-  });
-
-  for (const id of ['email-input', 'email-code']) {
-    $(id).addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      $(id === 'email-input' ? 'email-go' : 'email-verify').click();
-    });
-  }
-}
-
-// The invite code gates ACCOUNT CREATION on the server, not sign-in. Returning
-// users have no code to type (theirs was single-use and already spent), so the
-// sign-in buttons are always available and the code field is a quiet extra step
-// for newcomers. Hiding the buttons until a code was entered locked out every
-// existing artist.
-function applyInviteGate() {
-  $('gsi-button').style.display = 'flex';
-  const alt = $('email-alt');
-  if (alt) alt.hidden = false;
-  const ok = $('invite-ok');
-  if (ok) {
-    ok.hidden = !inviteCode;
-    ok.textContent = inviteCode ? `code ${inviteCode} applied` : '';
-  }
-}
-
-// Whatever the user has typed, even if they never pressed "apply".
-const currentInvite = () => inviteCode || ($('invite-input')?.value || '').trim();
-
-// Google's identity script is `async defer`, so whether its button can be drawn
-// the instant the card opens is a race with the network. initialize() is the
-// half that does not need the card, so it is done as soon as the script lands
-// and the open path is left with renderButton alone, which is synchronous.
-// That is the difference between a card that opens complete and one that opens
-// with a gap and fills it a moment later.
-let gsiReady = false;
-function initGoogle() {
-  if (gsiReady) return true;
-  const g = window.google?.accounts?.id;
-  if (!g) return false;
-  g.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential });
-  gsiReady = true;
-  return true;
-}
-
-// Poll for the script from page load rather than from the tap. Backs off, and
-// gives up after ~20s: past that the script is not coming, and the email path
-// below is a complete way in on its own.
-function warmGoogle(waited = 0) {
-  if (initGoogle() || waited > 20000) return;
-  const step = waited < 2000 ? 60 : 400;
-  setTimeout(() => warmGoogle(waited + step), step);
-}
-
-function mountGoogleButton() {
-  if ($('auth-pop').hidden) return; // stop retrying once the modal closes
-  applyInviteGate();
-  if (mountGoogleButton._mounted) return;
-  if (!initGoogle()) { setTimeout(mountGoogleButton, 60); return; } // still loading
-  // The CSS fades in whatever this injects, so a late script still arrives
-  // gently and the button is never dependent on JS to become visible.
-  window.google.accounts.id.renderButton($('gsi-button'),
-    { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with' });
-  mountGoogleButton._mounted = true;
-}
-
-async function onGoogleCredential(resp) {
-  // Google has signed the person in by this point; everything below is our own
-  // exchange. It used to fail silently, which looked exactly like the button
-  // doing nothing — on a static dev server there is no /api at all.
-  const err = $('invite-error');
-  let r;
-  try {
-    r = await fetch('/api/auth/google', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ credential: resp.credential, inviteCode: currentInvite() }),
-    });
-  } catch {
-    err.textContent = 'could not reach ajiwai to finish signing in. check your connection';
-    return;
-  }
-  if (!r.ok) {
-    const d = await r.json().catch(() => ({}));
-    if (d.error === 'invite_required') {
-      sessionStorage.removeItem('ajw_invite');
-      inviteCode = '';
-      applyInviteGate();
-      err.textContent = d.message || 'that code didn’t work, check it and try again';
-      $('invite-input')?.focus();
-      return;
-    }
-    err.textContent = d.message || d.error
-      || `signing in failed (${r.status}). please try again`;
-    return;
-  }
-  err.textContent = '';
-  finishSignIn((await r.json()).user);
-}
-
-// Shared by Google and email sign-in: adopt the account, then either send a
-// brand-new user into onboarding or just close the modal.
-function finishSignIn(user) {
-  setAccount(user);
-  renderAccount();
-  loadLikes();
-  if (account && !account.roles.length) {
-    $('auth-signin').hidden = true;
-    startWizard('onboard');
-  } else {
-    closeAuthPop();
-  }
-}
-
-// Local-only dev sign-in via DEV_FAKE_AUTH (never set in production, so the
-// server ignores devEmail there). No real email or invite code is embedded here.
-async function devLogin(email) {
-  const r = await fetch('/api/auth/google', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ devEmail: email }),
-  }).catch(() => null);
-  if (!r || !r.ok) return false;
-  setAccount((await r.json()).user);
-  renderAccount();
-  loadLikes();
-  if (account && !account.roles.length) {
-    $('auth-signin').hidden = true;
-    startWizard('onboard');
-  } else {
-    closeAuthPop();
-  }
-  return true;
-}
 
 function crownAvatar() {
   const c = document.createElement('canvas');
@@ -2526,52 +2242,6 @@ function crownAvatar() {
   return c.toDataURL('image/png');
 }
 
-function enterDemo(restore = false) {
-  account = demoAccount();
-  try { sessionStorage.setItem('ajw_demo', '1'); } catch { /* private mode */ }
-  likedSet.clear();
-  DEMO_LIKES.forEach((id) => likedSet.add(id));
-  document.querySelectorAll('.tab, #saved-btn, #account-name')
-    .forEach((t) => { t.title = 'demo view'; });
-  renderAccount();
-  if (!restore) {
-    closeAuthPop();
-    // The demo is a tour of the public room first. The shared storefront mode
-    // defaults Van Gogh to visitor view and provides the same exit used by a
-    // real artist previewing their own page.
-    void openArtistView('demo-vangogh');
-  }
-}
-
-function demoAccount() {
-  return {
-    demo: true,
-    id: 'demo-vangogh',
-    name: 'Vincent van Gogh',
-    artistDisplay: 'Vincent van Gogh',
-    email: 'demo@ajiw.ai',
-    roles: ['buyer', 'artist'],
-    avatar: 'demo-art/vg-avatar.webp',
-    pronouns: 'he/him',
-    city: 'Arles', showCity: true, country: 'France',
-    bio: 'I want to touch people with my art. I want them to say \u2018he feels deeply, he feels tenderly\u2019.',
-    tags: ['Post-Impressionist', 'Thick impasto', 'Complementary colour', 'Japonisme',
-      'Night skies', 'Peasant life', 'Cypresses & wheatfields', 'Ten years of painting'],
-    identity: {},
-    practice: { years: 'Painting since 1880', commissions: false },
-    prefs: {}, publicProfile: true,
-    pubSections: { likes: true, follows: true },
-  };
-}
-
-// What he liked, and what it says about him: Rembrandt (his measure of depth),
-// a vanitas skull and a dusk landscape (the melancholy he painted through),
-// Gethsemane and a Madonna (the preacher he was before he was a painter),
-// a mother by the sea and a cradle (the family he never had), two Japanese
-// landscapes (the prints he collected by the hundred), Gauguin (nine weeks in
-// the yellow house), Courbet's sea, flowers, and labour under the moon.
-const DEMO_LIKES = ['437397', '435904', '442488', '437175', '438954',
-  '11981', '13223', '49079', '72416', '437999', '436021', '436293', '39557'];
 
 // data/vangogh.json - his storefront and the artists he really followed
 let vgDemo = null;
@@ -2610,142 +2280,6 @@ function openDemoWork(w) {
   });
 }
 
-async function initAccount() {
-  try {
-    const r = await fetch('/api/me');
-    if (!r.ok) throw new Error('no api');
-    setAccount((await r.json()).user);
-  } catch { /* static dev server or offline — fall through */ }
-  if (!account && sessionStorage.getItem('ajw_demo') === '1') {
-    enterDemo(true); // demo view survives navigation and reloads
-    markAccountReady();
-    const boot = new URLSearchParams(location.search).get('tab');
-    if (boot) switchTab(boot); // re-render the requested view as the demo user
-    return;
-  }
-  markAccountReady();   // signed in or genuinely signed out: either is an answer
-  if (!account) { renderAccount(); return; }
-  // Everyone who joined before the rules existed has still not agreed to them,
-  // and they will never walk through onboarding again to be asked. So they are
-  // asked once, here, on the next visit. Not the demo account: it is a tour,
-  // not a person, and it cannot agree to anything.
-  //
-  // A wizard opened from init cannot be dismissed into a half-signed state,
-  // because the step refuses to advance until the three are ticked and there is
-  // nothing behind it to do instead.
-  if (!account.demo && !account.termsAt) {
-    startWizard('terms');
-  }
-  if (account.prefs?.pins) {
-    adoptPins(account.prefs.pins);
-    try { localStorage.setItem('ajw_pins', JSON.stringify(account.prefs.pins)); } catch { /* fine */ }
-  } else {
-    try { adoptPins(JSON.parse(localStorage.getItem('ajw_pins') || 'null')); } catch { /* none */ }
-  }
-  // The account's saved Explore filter outranks the device's, so the selection
-  // follows the person to a new machine rather than the machine's last visitor.
-  if (account.prefs?.explore?.mediums && adoptMediumSel(account.prefs.explore.mediums)) {
-    try { localStorage.setItem('ajw_mediums',
-      JSON.stringify(account.prefs.explore.mediums)); } catch { /* fine */ }
-    renderExplore();
-  }
-  // Warm the slow one now, in the background, so the Studio opens instantly
-  // later. Returning from Stripe onboarding always asks again.
-  if (account.roles?.includes('artist')) {
-    loadConnect({ fresh: new URLSearchParams(location.search).has('connect') });
-  }
-  try {
-    renderAccount();
-    await loadLikes();
-    if (state.catalog.length) renderGallery(); // hearts reflect loaded likes
-    // Signed in but never answered buyer/artist. The comment always said
-    // "once" but this ran on EVERY page load, so a user without a role got the
-    // modal thrown at them on every refresh. Ask once per browser session; the
-    // sign-in button and profile still lead back to it any time.
-    if (account && !account.roles.length) {
-      // Keyed to the account and kept in localStorage, so it survives closing
-      // the tab. sessionStorage only lasted the tab, and if storage throws
-      // (Safari private browsing) we now assume ALREADY ASKED rather than
-      // showing the modal on every single load, which is the failure the old
-      // code had. Sign-in and profile still lead back here whenever they want.
-      const key = `ajw_role_asked_${account.id}`;
-      let asked = true;
-      try { asked = localStorage.getItem(key) === '1'; } catch { /* keep true */ }
-      if (!asked) {
-        try { localStorage.setItem(key, '1'); } catch { /* ignore */ }
-        openAuthPop();
-      }
-    }
-    // returning from Stripe payout onboarding — drop them back in the Studio
-    if (pendingStudioReturn && account?.roles?.includes('artist')) {
-      pendingStudioReturn = false;
-      switchTab('studio');
-    }
-    // returning from a completed checkout — show their orders
-    if (pendingOrdersReturn && account) {
-      pendingOrdersReturn = false;
-      switchTab('orders');
-    }
-  } catch { /* offline — ignore */ }
-}
-
-function initAuthUi() {
-  $('signin-btn').addEventListener('click', openAuthPop);
-  $('invite-go').addEventListener('click', async () => {
-    const code = $('invite-input').value.trim();
-    if (!code) return;
-    // Local-only dev sign-in: on localhost, enter an email to fake-auth as it.
-    // Ships no real email/invite code; the server honours devEmail only when
-    // DEV_FAKE_AUTH=1 (never in production), so this is inert on the live site.
-    if (['localhost', '127.0.0.1'].includes(location.hostname) && code.includes('@')) {
-      $('invite-error').textContent = '';
-      if (!(await devLogin(code))) $('invite-error').textContent = 'dev login unavailable here';
-      return;
-    }
-    inviteCode = code.toUpperCase();
-    sessionStorage.setItem('ajw_invite', inviteCode);
-    $('invite-error').textContent = '';
-    applyInviteGate();
-  });
-  $('invite-input').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') $('invite-go').click();
-  });
-  wireEmailSignIn();
-  $('demo-view-btn').addEventListener('click', () => enterDemo());
-  $('auth-close').addEventListener('click', closeAuthPop);
-  $('signout-btn').addEventListener('click', async () => {
-    if (account?.demo) {
-      account = null;
-      try { sessionStorage.removeItem('ajw_demo'); sessionStorage.removeItem('ajw_demo_studio'); } catch { /* ok */ }
-      likedSet.clear();
-      document.querySelectorAll('.tab, #saved-btn, #account-name')
-        .forEach((t) => { t.title = ''; });
-      renderAccount();
-      switchTab('match');
-      return;
-    }
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    account = null;
-    likedSet.clear();
-    renderAccount();
-    switchTab('match');
-  });
-  // The pre-paint preview (js/header.js) has already painted the header from
-  // the last known state. Eagerly repainting signed-out here clobbered it: on
-  // every signed-in load the tabs took three positions in ~150ms — preview,
-  // this signed-out paint, then the resolved account. initAccount repaints as
-  // soon as /api/me settles either way; the eager call remains only for a page
-  // that somehow loads without header.js, where it is still the gating.
-  if (!window.ajwHdr) renderAccount();
-  $('account-name').addEventListener('click', () => switchTab('profile'));
-  // The nudge's pill looks like a button, so it is one: clicking it opens the
-  // same card the arrow points at. Without this it would be the one thing on
-  // the page that looks pressable and is not.
-  document.querySelector('#signin-hint .sh-text')
-    ?.addEventListener('click', () => openAuthPop());
-  warmGoogle();   // so the sign-in card opens complete rather than filling in
-  initAccount();
-}
 
 // --- profile wizard -------------------------------------------------------------------
 // Onboarding in gentle chunks: Basics → About your practice → Identity &
@@ -10517,6 +10051,50 @@ function positionSigninHint() {
   hint.style.right = `${Math.max(8, rightPx)}px`;
   hint.style.top = `${r.bottom + 2}px`;
 }
+
+// Account and authentication. Created before the storefront controller, which
+// receives accountReady, demoAccount, openAuthPop, requireReal and setAccount
+// from it.
+const {
+  accountReady,
+  closeAuthPop,
+  demoAccount,
+  initAuthUi,
+  onAccountChange,
+  openAuthPop,
+  renderAccount,
+  requireReal,
+  setAccount,
+  showAuthPop,
+} = createAuthController({
+  $,
+  switchTab,
+  startWizard,
+  likedSet,
+  loadLikes,
+  adoptMediumSel,
+  renderExplore,
+  renderGallery,
+  adoptPins,
+  loadNotifications,
+  renderSavedRooms,
+  loadConnect,
+  state,
+  // The storefront assigns openArtistView below, after this call, so it is
+  // reached through a thunk rather than captured here as undefined.
+  openArtistView: (id) => openArtistView(id),
+  // The Stripe/checkout return flags stay owned by this file; the controller
+  // reads and clears them when the account finally lands.
+  pendingReturns: {
+    get studio() { return pendingStudioReturn; },
+    set studio(v) { pendingStudioReturn = v; },
+    get orders() { return pendingOrdersReturn; },
+    set orders(v) { pendingOrdersReturn = v; },
+  },
+});
+
+// The mirror the rest of this file reads.
+onAccountChange((next) => { account = next; });
 
 ({
   closeFollowPop,

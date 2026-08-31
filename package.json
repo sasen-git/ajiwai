@@ -13,6 +13,7 @@
     "test:release": "node scripts/test-release.mjs",
     "test:analytics": "node scripts/test-analytics-controller.mjs",
     "test:app-shell": "node scripts/test-app-shell.mjs",
+    "test:auth": "node scripts/test-auth-controller.mjs",
     "test:filter": "node scripts/test-contact-filter.mjs",
     "test:taxonomy": "node scripts/test-taxonomy.mjs",
     "test:storefront-room": "node scripts/test-storefront-room.mjs",

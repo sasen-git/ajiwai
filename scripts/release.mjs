@@ -29,6 +29,7 @@ const TESTS = [
   'test:storefront-room',
   'test:analytics',
   'test:app-shell',
+  'test:auth',
   'test:filter',
   'test:taxonomy',
   'test:payments',
