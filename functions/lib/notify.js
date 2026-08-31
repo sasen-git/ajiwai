@@ -271,6 +271,27 @@ export async function notifyCommentLike(env, db, { comment, liker, workId }) {
  * report the admin files themselves. This is a decision with an expiry, not a
  * rule; the trigger is the artist invite drive going out.
  */
+/**
+ * A photograph added to a live listing has been looked at. The listing never
+ * left Explore, so this bell is the only way the artist finds out either way,
+ * and "approved" is as worth saying as "not this one".
+ */
+export async function notifyPhotoReview(db, { artistId, workId, title, approved, note = '' }) {
+  const name = title || 'your listing';
+  await push(db, {
+    userId: artistId,
+    kind: approved ? 'photo_approved' : 'photo_declined',
+    subjectId: workId,
+    title: approved
+      ? `New photo added to ${name}`
+      : `A new photo on ${name} was not added`,
+    body: approved
+      ? 'It is live now, alongside the others.'
+      : (note || 'The listing is unchanged and still live.'),
+    href: `/app?tab=studio&work=${workId}`,
+  });
+}
+
 export async function notifyAdminsOfReport(env, db, report) {
   try {
     const emails = String(env?.ADMIN_EMAILS || '').split(',')

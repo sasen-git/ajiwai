@@ -89,7 +89,7 @@ export async function onRequestGet(context) {
           'pxW', COALESCE(m.px_w, mu.px_w), 'pxH', COALESCE(m.px_h, mu.px_h)))
        FROM artwork_media m
        LEFT JOIN media_uploads mu ON mu.r2_key = m.r2_key
-      WHERE m.artwork_id = a.id) AS media
+      WHERE m.artwork_id = a.id AND COALESCE(m.status, 'approved') = 'approved') AS media
     FROM artworks a JOIN users u ON u.id = a.artist_id`;
 
   if (id) {

@@ -33,10 +33,20 @@ export async function onRequestGet(context) {
 function shapeOwn(a) {
   let media = [];
   try { media = JSON.parse(a.media || '[]').sort((x, y) => x.sort - y.sort); } catch { /* none */ }
+  // An approved photograph that a pending one is waiting to take over from. It
+  // is still the public picture, so it must not vanish from the artist's view
+  // or from what their next save sends back, but it is not the photograph they
+  // are looking at in the slot either.
+  const supersededIds = new Set(media
+    .filter((m) => m.status === 'pending' && m.replacesId)
+    .map((m) => m.replacesId));
+  const approved = media.filter((m) => (m.status || 'approved') === 'approved');
   return {
     ...a,
-    media: media.map((m) => `/api/media/${m.key}`),
-    mediaKeys: media.map((m) => m.key),
+    // `media` and `mediaKeys` are the public-facing shape and mean "what a
+    // buyer sees", so they stay approved-only even here.
+    media: approved.map((m) => `/api/media/${m.key}`),
+    mediaKeys: approved.map((m) => m.key),
     // the wizard round-trips the full shape so roles and crops survive an edit
     photos: media.map((m) => ({
       key: m.key,
@@ -44,20 +54,57 @@ function shapeOwn(a) {
       origKey: m.orig || '',
       role: m.role || 'front',
       crop: m.crop || '',
+      // 'pending' while a photo added to a live listing waits for review. The
+      // artist sees it; Explore does not, which is what lets the listing stay
+      // live and buyable while one of its photographs is being looked at.
+      status: m.status || 'approved',
+      // identity, which survives a re-crop, is what a replacement names
+      identity: m.orig || m.key,
+      replaces: m.replacesId
+        ? (media.find((x) => x.id === m.replacesId) || {}).orig
+          || (media.find((x) => x.id === m.replacesId) || {}).key || ''
+        : '',
+      superseded: supersededIds.has(m.id),
       url: `/api/media/${m.key}`,
       thumbUrl: `/api/media/${m.thumb || m.key}`,
     })),
+    pendingPhotos: media.filter((m) => (m.status || 'approved') === 'pending').length,
+    rejectedPhotos: media.filter((m) => m.status === 'rejected').length,
+    approvedPhotos: approved.length,
   };
 }
 
+// The artist's own view of their media: every photo, whatever its review
+// state, because "which of my photographs is still waiting" is a question only
+// this view can answer.
 const MEDIA_SELECT =
   `(SELECT json_group_array(json_object(
-       'key', m.r2_key, 'sort', m.sort, 'role', m.role,
-       'thumb', m.thumb_key, 'orig', m.orig_key, 'crop', m.crop))
-      FROM artwork_media m WHERE m.artwork_id = a.id) AS media`;
+       'id', m.id, 'key', m.r2_key, 'sort', m.sort, 'role', m.role,
+       'thumb', m.thumb_key, 'orig', m.orig_key, 'crop', m.crop,
+       'status', COALESCE(m.status, 'approved'),
+       'replacesId', COALESCE(m.replaces_id, '')))
+      FROM artwork_media m
+     WHERE m.artwork_id = a.id
+       AND COALESCE(m.status, 'approved') != 'retired') AS media`;
 
 const ROLES = ['front', 'angle', 'detail', 'scale', 'back', 'other'];
 const KEY_RE = /^(?:[odt]_)?[a-f0-9-]{36}$/;
+
+// A listing can be edited after it goes live. `live` and `paused` are included
+// deliberately; `submitted` is not, because editing a listing while a moderator
+// is looking at it means they approve something the artist has already changed.
+const EDITABLE = ['draft', 'changes_requested', 'live', 'paused'];
+// Published states, where an edit has to keep faith with what buyers can
+// already see: new photographs wait for review, everything else takes effect.
+const PUBLISHED = ['live', 'paused'];
+
+// A photograph's identity is its ORIGINAL. Cropping re-derives the display and
+// thumbnail from that same original, so it changes two keys out of three while
+// the picture is unchanged — judging by the display key would send every crop
+// back for review, which is the thing this is built to avoid. Photos uploaded
+// before v11 have no original recorded, so their display key is the best
+// identity available.
+const photoIdentity = (p) => p.origKey || p.orig_key || p.key || p.r2_key || '';
 
 function attestedState(listing, media = []) {
   return JSON.stringify({
@@ -122,7 +169,7 @@ export async function onRequestPost(context) {
     if (id) {
       existing = await ownListing(db, user, id);
       if (!existing) return json({ error: 'not your listing' }, 403);
-      if (!['draft', 'changes_requested'].includes(existing.status)) {
+      if (!EDITABLE.includes(existing.status)) {
         return json({ error: `can't edit a ${existing.status} listing, pause or archive it first` }, 400);
       }
     } else {
@@ -181,35 +228,215 @@ export async function onRequestPost(context) {
     if (photos) {
       const owned = await ownedKeys(db, user.id,
         photos.flatMap((p) => [p?.key, p?.thumbKey, p?.origKey]).filter(Boolean));
-      const keep = photos.filter((p) => p?.key && owned.has(p.key)).slice(0, 8);
+      // Sanitised FIRST, and everything downstream reads this rather than the
+      // body. A key the artist does not own is dropped on the way into the
+      // database, so a rule that judged the incoming payload would be judging
+      // values that are about to change: an unowned origKey is stored as '',
+      // and the photo's identity would then differ between the row just written
+      // and the row read back, which reads as "this is a new photograph" on
+      // every subsequent save and sends an untouched picture for review again.
+      const keep = photos.filter((p) => p?.key && owned.has(p.key)).slice(0, 8)
+        .map((p, i) => ({
+          key: p.key,
+          thumbKey: owned.has(p.thumbKey) ? p.thumbKey : '',
+          origKey: owned.has(p.origKey) ? p.origKey : '',
+          role: ROLES.includes(p.role) ? p.role : (i === 0 ? 'front' : 'other'),
+          crop: typeof p.crop === 'string' ? clip(p.crop, 200) : '',
+          // The identity of the photograph this one is offered as a replacement
+          // for. Sent by the browser, believed only after it resolves to an
+          // approved row on THIS listing (see `replacedTarget`).
+          replaces: typeof p.replaces === 'string' ? clip(p.replaces, 60) : '',
+        }));
       // Detach first, then delete the R2 objects that are no longer referenced.
       const before = await db.prepare(
+        `SELECT id, r2_key, thumb_key, orig_key, role, crop, sort, status, replaces_id
+           FROM artwork_media WHERE artwork_id = ?`).bind(id).all();
+
+      // What review state each photo comes back with. On an unpublished listing
+      // the whole thing is reviewed at submit, so every photo is simply
+      // approved. On a live one, a photograph already approved keeps its
+      // approval through a re-crop or a reorder (its ORIGINAL is unchanged),
+      // and a photograph whose original was never approved here waits.
+      const publishedEdit = PUBLISHED.includes(existing?.status);
+      const knownState = new Map();
+      for (const row of before.results || []) {
+        knownState.set(photoIdentity(row), row.status || 'approved');
+      }
+      const isNew = (p) => publishedEdit && !knownState.has(photoIdentity(p));
+      const stateFor = (p) => {
+        if (!publishedEdit) return 'approved';
+        return knownState.get(photoIdentity(p)) ?? 'pending';
+      };
+      // Existing rows by identity, so a photograph can be recognised across a
+      // re-crop (which changes two of its three keys but not its original).
+      const rowsBefore = (before.results || []).filter((r) => (r.status || 'approved') !== 'retired');
+      const byIdentity = new Map(rowsBefore.map((r) => [photoIdentity(r), r]));
+      // A replacement claim is believed only if it names an APPROVED row of
+      // this listing. An unresolvable one is REFUSED rather than quietly
+      // demoted to an ordinary addition: the two mean different things to the
+      // artist, and the difference only becomes visible at approval, when the
+      // photograph they meant to retire is still there beside the new one. A
+      // claim naming a stale key, another listing's photo, or a row that is
+      // itself still pending is a client that has lost track of what it is
+      // editing, and the honest answer is to say so.
+      const replacedTarget = (p) => {
+        if (!publishedEdit || !p.replaces) return null;
+        const row = byIdentity.get(p.replaces);
+        return row && (row.status || 'approved') === 'approved' ? row : null;
+      };
+      const unresolvedClaims = !publishedEdit ? [] : keep.filter(
+        (p) => p.replaces && !byIdentity.has(photoIdentity(p)) && !replacedTarget(p));
+      // Two different counts, and conflating them was a bug worth naming. A
+      // photograph THIS save introduces needs a fresh attestation. A photograph
+      // that was already waiting from an earlier save is pending too, but the
+      // artist attested to it when they added it — demanding it again would
+      // mean that while anything is in review, no crop and no typo fix could be
+      // saved at all without stepping back through Review.
+      const introduced = keep.filter(isNew).length;
+      const nowPending = keep.filter((p) => stateFor(p) === 'pending').length;
+
+      // Refused before any MEDIA write, so no photograph moves and nothing a
+      // buyer can see changes. Not a rollback of the whole request: the text
+      // fields above have already been written, exactly as they are on the
+      // attestation refusal below. That is deliberate — those fields are valid
+      // and the refusal is about the photograph — but it is worth saying
+      // plainly, because "before writing anything" would be wrong.
+      if (unresolvedClaims.length) {
+        return json({
+          error: 'that photograph says it replaces one this listing does not have approved; '
+            + 'reopen the listing and try again',
+          reason: 'unknown_replacement',
+        }, 400);
+      }
+
+      // The tick is asked for in the browser and enforced here, for the same
+      // reason listing at all is: a gate that only exists in a page the visitor
+      // controls is a curtain. Refused BEFORE the batch, so a listing cannot
+      // gain an unattested photograph even for an instant.
+      if (publishedEdit && introduced
+          && !(body.aiConfirmFresh === true && f.aiConfirm === true)) {
+        return json({
+          error: 'confirm this is your own work before adding a photograph',
+          reason: 'attestation_required',
+        }, 422);
+      }
+
+      // The rows this save takes off the listing. R2 objects are deleted from
+      // this list and no other: on a published listing most rows survive the
+      // save untouched, and the old "everything that was here before" reading
+      // would delete the objects of photographs that are still on the page.
+      let detached = [];
+      const mediaWrites = [];
+      const claim = (p) => db.prepare(
+        'UPDATE media_uploads SET artwork_id = ? WHERE r2_key IN (?,?,?)')
+        .bind(id, p.key, p.thumbKey || '', p.origKey || '');
+
+      if (!publishedEdit) {
+        // Nothing here is public yet, so the whole set can be replaced. This is
+        // the original path and it stays as it was.
+        mediaWrites.push(db.prepare('DELETE FROM artwork_media WHERE artwork_id = ?').bind(id));
+        for (let i = 0; i < keep.length; i++) {
+          const p = keep[i];
+          mediaWrites.push(db.prepare(
+            `INSERT INTO artwork_media
+               (id, artwork_id, r2_key, sort, role, thumb_key, orig_key, crop, status, created_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?)`)
+            .bind(crypto.randomUUID(), id, p.key, i, p.role,
+              p.thumbKey, p.origKey, p.crop, 'approved', now));
+          mediaWrites.push(claim(p));
+        }
+        detached = rowsBefore;
+      } else {
+        // A LIVE listing is edited in place. Deleting the set and writing it
+        // back was what took the public photograph down the moment a
+        // replacement was uploaded: for the length of the review the piece was
+        // live, buyable, and blank. Approved rows are therefore never touched
+        // by a save; they are updated, kept, or explicitly removed.
+        const matchedRowIds = new Set();
+        for (let i = 0; i < keep.length; i++) {
+          const p = keep[i];
+          const row = byIdentity.get(photoIdentity(p));
+          if (row) {
+            // The same photograph, possibly re-cropped or moved. Its review
+            // state is not up for reconsideration.
+            matchedRowIds.add(row.id);
+            mediaWrites.push(db.prepare(
+              `UPDATE artwork_media SET r2_key = ?, thumb_key = ?, orig_key = ?,
+                 role = ?, crop = ?, sort = ? WHERE id = ?`)
+              .bind(p.key, p.thumbKey, p.origKey, p.role, p.crop, i, row.id));
+          } else {
+            const target = replacedTarget(p);
+            if (target) matchedRowIds.add(target.id);   // kept, not removed
+            mediaWrites.push(db.prepare(
+              `INSERT INTO artwork_media
+                 (id, artwork_id, r2_key, sort, role, thumb_key, orig_key, crop,
+                  status, replaces_id, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+              // it inherits the position of what it stands to replace, so
+              // promoting it later puts it exactly where the old one was
+              .bind(crypto.randomUUID(), id, p.key, target ? target.sort : i, p.role,
+                p.thumbKey, p.origKey, p.crop, 'pending', target ? target.id : '', now));
+          }
+          mediaWrites.push(claim(p));
+        }
+
+        // Rows the artist did not send back. An approved one is a deliberate
+        // removal; a pending or rejected one is a withdrawal.
+        const dropped = rowsBefore.filter((r) => !matchedRowIds.has(r.id));
+        const approvedAfter = rowsBefore.filter((r) => (r.status || 'approved') === 'approved'
+          && !dropped.some((d) => d.id === r.id)).length;
+        // THE INVARIANT: a live listing always has a photograph. A pending
+        // replacement is not one yet, which is the whole reason it is pending,
+        // so removing the last approved photograph is refused rather than
+        // leaving a buyable piece with nothing to look at.
+        if (!approvedAfter) {
+          return json({
+            error: 'a live listing needs at least one approved photograph; '
+              + 'add a replacement and wait for it to be approved before removing this one',
+            reason: 'last_approved_photo',
+          }, 409);
+        }
+        for (const r of dropped) {
+          mediaWrites.push(db.prepare('DELETE FROM artwork_media WHERE id = ?').bind(r.id));
+        }
+        detached = dropped;
+      }
+      // D1 batch is transactional: either every write lands or none does. R2
+      // cleanup happens only after this commits.
+      await db.batch(mediaWrites);
+
+      // One open case per listing, not per photo: backstage reviews "the new
+      // photographs on this piece" in one go, and a second save while the first
+      // is still waiting must not queue the same listing twice.
+      if (nowPending) {
+        const open = await db.prepare(
+          `SELECT id FROM moderation_cases
+            WHERE kind = 'listing_media' AND subject_id = ? AND status = 'open'`).bind(id).first();
+        if (!open) {
+          await db.prepare(
+            'INSERT INTO moderation_cases (id, kind, subject_id, status, created_at) VALUES (?,?,?,?,?)')
+            .bind(crypto.randomUUID(), 'listing_media', id, 'open', now).run();
+        }
+      } else {
+        // Every pending photo was withdrawn again before anyone looked. Nothing
+        // left to review, so the case should not sit in the queue forever.
+        await db.prepare(
+          `UPDATE moderation_cases SET status = 'resolved', actor = 'artist', resolved_at = ?
+            WHERE kind = 'listing_media' AND subject_id = ? AND status = 'open'`)
+          .bind(now, id).run();
+      }
+      // Still referenced by SOMETHING on this listing: the incoming set, or a
+      // row that stayed behind (an approved photograph waiting to be replaced,
+      // or a pending one waiting to be looked at). Both must keep their files.
+      const stillHeld = await db.prepare(
         'SELECT r2_key, thumb_key, orig_key FROM artwork_media WHERE artwork_id = ?')
         .bind(id).all();
-      const mediaWrites = [
-        db.prepare('DELETE FROM artwork_media WHERE artwork_id = ?').bind(id),
-      ];
-      for (let i = 0; i < keep.length; i++) {
-        const p = keep[i];
-        mediaWrites.push(db.prepare(
-          `INSERT INTO artwork_media
-             (id, artwork_id, r2_key, sort, role, thumb_key, orig_key, crop, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?)`)
-          .bind(crypto.randomUUID(), id, p.key, i,
-            ROLES.includes(p.role) ? p.role : (i === 0 ? 'front' : 'other'),
-            owned.has(p.thumbKey) ? p.thumbKey : '',
-            owned.has(p.origKey) ? p.origKey : '',
-            typeof p.crop === 'string' ? clip(p.crop, 200) : '', now));
-        mediaWrites.push(db.prepare(
-          'UPDATE media_uploads SET artwork_id = ? WHERE r2_key IN (?,?,?)')
-          .bind(id, p.key, p.thumbKey || '', p.origKey || ''));
-      }
-      // D1 batch is transactional: either the old set is replaced completely,
-      // or it remains attached. R2 cleanup happens only after this commits.
-      await db.batch(mediaWrites);
-      const kept = new Set(keep.flatMap((p) => [p.key, p.thumbKey, p.origKey]).filter(Boolean));
+      const kept = new Set([
+        ...keep.flatMap((p) => [p.key, p.thumbKey, p.origKey]),
+        ...(stillHeld.results || []).flatMap((r) => [r.r2_key, r.thumb_key, r.orig_key]),
+      ].filter(Boolean));
       const removed = new Set();
-      for (const row of before.results || []) {
+      for (const row of detached) {
         for (const k of [row.r2_key, row.thumb_key, row.orig_key]) {
           if (!k || kept.has(k) || removed.has(k)) continue;
           removed.add(k);
@@ -231,6 +458,11 @@ export async function onRequestPost(context) {
       await db.prepare(
         'UPDATE artworks SET ai_confirm_version = ?, ai_confirm_at = ? WHERE id = ?')
         .bind(AI_CONFIRM_VERSION, now, id).run();
+    } else if (PUBLISHED.includes(existing?.status)) {
+      // A live listing keeps the attestation it was published on. Clearing it
+      // here would mean a re-crop, or fixing a typo in the description, quietly
+      // erasing the record that the artist ever attested to this work — and the
+      // check above has already refused the one edit that would need a new one.
     } else if (f.aiConfirm === false || materialChanged) {
       // A stale client may carry `aiConfirm:true` from an older read. It cannot
       // preserve an attestation across new materials or media without the new
@@ -268,5 +500,14 @@ export async function onRequestPost(context) {
   }
   await db.prepare('UPDATE artworks SET status = ?, updated_at = ? WHERE id = ?')
     .bind(t.to, Date.now(), listing.id).run();
+  // Archiving withdraws the piece, and with it any photograph of it that was
+  // still waiting to be looked at. Backstage filters the queue by status
+  // anyway, so this is about not leaving an open case with nothing behind it.
+  if (t.to === 'archived') {
+    await db.prepare(
+      `UPDATE moderation_cases SET status = 'resolved', actor = 'artist', resolved_at = ?
+        WHERE kind = 'listing_media' AND subject_id = ? AND status = 'open'`)
+      .bind(Date.now(), listing.id).run();
+  }
   return json({ ok: true, status: t.to });
 }

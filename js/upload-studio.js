@@ -19,6 +19,7 @@ import {
   locationHtml, wireLocation, readLocation,
 } from './art-taxonomy.js?v=2';
 import { parseTags, tagLine, tagHint } from './tags.js?v=1';
+import { createSaveQueue } from './save-queue.js?v=1';
 
 export const DISPLAY_EDGE = 2000;
 export const THUMB_EDGE = 600;
@@ -130,6 +131,81 @@ export async function putMedia(blob, kind, w, h) {
   return d.key;
 }
 
+/* ---------------------------------------------------- replacement rules -- */
+/** A photograph's identity: its ORIGINAL, which survives a re-crop. */
+export const photoIdentity = (p) => (p && (p.origKey || p.key)) || '';
+
+/**
+ * What putting a new photograph into an occupied slot means on a live listing.
+ *
+ * The case this exists for is the second replacement in a row. A replaces the
+ * approved photograph; before anyone has looked at it, B replaces A. The naive
+ * reading treats B as an ordinary addition, because the thing it displaced was
+ * only pending — and the link back to the approved photograph, which is still
+ * the public one, is lost. Approving B would then leave BOTH of them approved
+ * in the same slot: the picture the artist meant to retire never goes away.
+ *
+ * So a replacement inherits the claim of the replacement it supersedes. The
+ * predecessor named is always the approved photograph at the bottom of the
+ * chain, however many times the artist changes their mind before it is looked
+ * at.
+ *
+ * @returns {{replaces: string, supersede: boolean}} `supersede` marks the
+ *   existing photo as kept-but-hidden; it is only ever true for an approved
+ *   one, because only an approved photograph is still on the public listing.
+ */
+export function replacementClaim(existing, { published } = {}) {
+  if (!existing || !published) return { replaces: '', supersede: false };
+  if (existing.persisted && existing.review === 'approved') {
+    return { replaces: photoIdentity(existing), supersede: true };
+  }
+  // Withdrawing a replacement that had not been looked at yet. Whatever it was
+  // standing in for, this one now stands in for.
+  return { replaces: existing.replaces || '', supersede: false };
+}
+
+/**
+ * Finishing: the deliberate, photo-carrying save, and the decision about
+ * whether the studio may close afterwards.
+ *
+ * Extracted from the click handler because the bug it guards against lives in
+ * the CALLER, not in the queue. The queue was already right to keep an edit
+ * made mid-request marked dirty; the studio then closed anyway, and closing
+ * cancels the pending autosave, so the edit went with it. Two defences, in
+ * order:
+ *
+ *   1. freeze the controls the moment Finish begins, so no edit can be made
+ *      during the request in the first place;
+ *   2. if one arrives anyway — a control the freeze missed, a stray programmatic
+ *      change — REFUSE TO CLOSE and say so, rather than discarding it.
+ *
+ * The second is the one that fails closed, and it is the reason this returns
+ * whether it closed rather than assuming it did.
+ */
+export async function runFinish({
+  published, queue, save, submit, freeze, close, onSaved, fallback = null,
+  onStillDirty = () => {},
+}) {
+  freeze(true);
+  let result;
+  try {
+    result = published
+      ? await queue.exclusive(() => save())
+      : await queue.exclusive(async () => submit(await save()));
+  } catch (error) {
+    freeze(false);      // let them try again, or leave with their work intact
+    throw error;
+  }
+  if (queue.dirty) {
+    freeze(false);
+    onStillDirty();
+    return { closed: false, result };
+  }
+  onSaved(result || fallback);
+  close();
+  return { closed: true, result };
+}
+
 /* ------------------------------------------------------------------ main -- */
 export function openUploadStudio({ listing = null, onSaved = () => {}, homeCities = [] } = {}) {
   const state = {
@@ -139,6 +215,16 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
       key: p.key, thumbKey: p.thumbKey, origKey: p.origKey,
       role: p.role || 'front', url: p.url, thumbUrl: p.thumbUrl || p.url,
       crop: p.crop ? safeParse(p.crop) : null, uploaded: true,
+      // already attached to the listing, so its R2 objects belong to the
+      // listing rather than to this editing session: see dropPhoto
+      persisted: true,
+      review: p.status || 'approved',
+      // What this one is offered in place of, and whether something is waiting
+      // to take over from it. A superseded photograph is still the public one,
+      // so it is carried through this session and sent back untouched; it is
+      // simply not the photograph shown in the slot.
+      replaces: p.replaces || '',
+      superseded: !!p.superseded,
     })),
     fields: {
       title: listing?.title || '',
@@ -162,7 +248,14 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     aiConfirmFresh: false,
     busy: false,
     error: '',
+    dirty: false,
+    savedAt: 0,
   };
+
+  // Editing something buyers can already see is a different act from writing a
+  // new listing: the details take effect at once, and a photograph that was
+  // never reviewed waits for review while the piece stays live.
+  const published = ['live', 'paused'].includes(listing?.status || '');
 
   function safeParse(s) { try { return JSON.parse(s); } catch { return null; } }
 
@@ -170,16 +263,19 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   const root = document.createElement('div');
   root.className = 'us-backdrop';
   root.innerHTML = `
-    <div class="us-modal" role="dialog" aria-modal="true" aria-label="Add artwork">
+    <div class="us-modal" role="dialog" aria-modal="true"
+      aria-label="${published ? 'Edit listing' : 'Add artwork'}">
       <button class="us-close" type="button" aria-label="Close">&times;</button>
       <header class="us-head">
-        <h2 id="us-title">Add a work</h2>
+        <h2 id="us-title">${published ? 'Edit this listing' : 'Add a work'}</h2>
         <ol class="us-steps" id="us-steps"></ol>
       </header>
       <div class="us-body" id="us-body"></div>
       <footer class="us-foot">
         <p class="us-error" id="us-error" role="alert"></p>
         <div class="us-actions">
+          <span class="us-savestate" id="us-savestate"></span>
+          <button class="ghost-btn" type="button" id="us-save">${published ? 'save changes' : 'save draft'}</button>
           <button class="btn small" type="button" id="us-back">back</button>
           <button class="btn small solid" type="button" id="us-next">next</button>
         </div>
@@ -190,14 +286,51 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
 
   const $ = (id) => root.querySelector(`#${id}`);
   const close = () => {
+    clearTimeout(autoTimer);
     document.body.style.overflow = '';
     root.remove();
     document.removeEventListener('keydown', onKey);
   };
-  const onKey = (e) => { if (e.key === 'Escape' && !state.busy) close(); };
+
+  // Closing is the moment most work used to be lost: nothing read the Details
+  // fields except the "next" button, so anything typed and then closed — or
+  // typed and then backed out of — was never in `state` at all, let alone sent.
+  // Every exit now goes through here.
+  let discardOnNextClose = false;
+  async function requestClose() {
+    if (state.busy) return;
+    captureStep();
+    if (state.dirty && canPersist() && !discardOnNextClose) {
+      try {
+        setBusy(true);
+        saveState('saving');
+        await persist();
+        // Everything else is saved by now, so this is the whole truth about
+        // what is not: a photograph cannot be added in passing, and leaving
+        // without saying so would look exactly like adding one.
+        if (hasUnsentPhoto()) {
+          discardOnNextClose = true;
+          setBusy(false);
+          return setError('your new photograph has not been added yet; step through to '
+            + 'Review to send it for approval, or press close again to leave it out');
+        }
+      } catch (err) {
+        // Never trap someone in a dialog they are trying to leave. The first
+        // failure explains itself and keeps the work on screen; a second press
+        // takes them at their word.
+        discardOnNextClose = true;
+        return setError(`could not save: ${err.message || 'unknown error'}; press close again to discard these changes`);
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (state.id) onSaved(lastSaved);
+    close();
+  }
+  const onKey = (e) => { if (e.key === 'Escape') requestClose(); };
   document.addEventListener('keydown', onKey);
-  root.querySelector('.us-close').addEventListener('click', () => { if (!state.busy) close(); });
-  root.addEventListener('click', (e) => { if (e.target === root && !state.busy) close(); });
+  root.querySelector('.us-close').addEventListener('click', requestClose);
+  root.addEventListener('click', (e) => { if (e.target === root) requestClose(); });
 
   const STEPS = ['Photos', 'Crop', 'Details', 'Review'];
 
@@ -210,6 +343,20 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     $('us-back').disabled = v;
   }
 
+  // Freeze everything in the body that a person can change. Finish is the one
+  // action after which the studio closes, and closing cancels the pending
+  // autosave: an edit made while the request is in the air would go with it.
+  // The queue refuses to call such an edit saved, which is right but not
+  // enough on its own, because by then the dialog is already gone.
+  function freezeBody(on) {
+    $('us-body').classList.toggle('us-frozen', !!on);
+    $('us-body').querySelectorAll('input, select, textarea, button, label[for]')
+      .forEach((el) => {
+        if (on) el.setAttribute('disabled', 'disabled');
+        else el.removeAttribute('disabled');
+      });
+  }
+
   function setError(msg) {
     state.error = msg || '';
     $('us-error').textContent = state.error;
@@ -219,13 +366,20 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     $('us-steps').innerHTML = STEPS.map((s, i) =>
       `<li class="${i === state.step ? 'on' : i < state.step ? 'done' : ''}">${esc(s)}</li>`).join('');
     $('us-back').textContent = state.step === 0 ? 'cancel' : 'back';
-    $('us-next').textContent = state.step === STEPS.length - 1 ? 'save & submit' : 'next';
+    $('us-next').textContent = state.step === STEPS.length - 1
+      ? (published ? 'save changes' : 'save & submit') : 'next';
     setError('');
     ({ 0: renderPhotos, 1: renderCrop, 2: renderDetails, 3: renderReview })[state.step]();
   }
 
   /* -------------------------------------------------------- step 1: photos -- */
-  function photoFor(role) { return state.photos.find((p) => p.role === role); }
+  // The photograph the artist is working with in this slot. A superseded one is
+  // deliberately skipped: the replacement standing in front of it is what they
+  // just uploaded and what they expect to see.
+  function photoFor(role) { return state.photos.find((p) => p.role === role && !p.superseded); }
+  const identityOf = photoIdentity;
+  const visiblePhotos = () => state.photos.filter((p) => !p.superseded);
+  const approvedPhotos = () => state.photos.filter((p) => p.review === 'approved');
 
   function renderPhotos() {
     $('us-body').innerHTML = `
@@ -242,6 +396,12 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
             </div>
             <div class="us-slot-txt">
               <strong>${esc(s.label)}${s.required ? '' : ' <em>optional</em>'}</strong>
+              ${p && p.review === 'pending' && p.replaces ? '<span class="us-review-tag">in review; your current photo stays on the listing until this is approved</span>'
+                : p && p.review === 'pending' ? '<span class="us-review-tag">in review; buyers see the others meanwhile</span>'
+                : p && p.review === 'rejected' ? '<span class="us-review-tag bad">not approved; replace it or remove it</span>'
+                : p && p.review === 'new' && p.replaces ? '<span class="us-review-tag">replacement; the photo it replaces stays live until this is approved</span>'
+                : p && p.review === 'new' ? '<span class="us-review-tag">new, so it is reviewed before buyers see it</span>'
+                : ''}
               <span>${esc(s.hint)}</span>
               <div class="us-slot-btns">
                 <label class="btn small" for="us-file-${s.role}">${p ? 'replace' : 'add photo'}</label>
@@ -286,7 +446,7 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
       return setError('JPEG, PNG or WebP only');
     }
-    if (state.photos.length >= MAX_PHOTOS && !photoFor(role)) {
+    if (visiblePhotos().length >= MAX_PHOTOS && !photoFor(role)) {
       return setError(`${MAX_PHOTOS} photos is the maximum`);
     }
     setError('');
@@ -305,12 +465,32 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
       const thumbKey = await putMedia(thumb.blob, 'thumb', thumb.w, thumb.h);
 
       const existing = photoFor(role);
-      if (existing) await dropPhoto(existing);
+      const claim = replacementClaim(existing, { published });
+      const replaces = claim.replaces;
+      if (existing) {
+        if (claim.supersede) {
+          // REPLACING a photograph buyers can see. The old one is not removed:
+          // it stays public, and stays in what this session sends back, until
+          // the new one has been approved. Dropping it here is what used to
+          // leave a live listing with nothing on it for the length of a review.
+          existing.superseded = true;
+        } else {
+          // A draft photo, or a replacement being withdrawn before anyone saw
+          // it. Its claim, if it had one, has already been inherited above.
+          state.photos = state.photos.filter((x) => x !== existing);
+          await dropPhoto(existing);
+        }
+      }
       state.photos.push({
         key, thumbKey, origKey, role, crop: null, uploaded: true,
+        persisted: false, replaces, superseded: false,
+        // A photograph on a live listing is only seen by buyers once it has
+        // been reviewed. Shown here so the artist knows that before they add it.
+        review: published ? 'new' : 'approved',
         url: `/api/media/${key}`, thumbUrl: `/api/media/${thumbKey}`,
         naturalW: img.naturalWidth, naturalH: img.naturalHeight,
       });
+      markDirty();
       renderPhotos();
     } catch (err) {
       status(role, '');
@@ -320,7 +500,13 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     }
   }
 
+  // Only ever deletes objects THIS session uploaded and then abandoned. A photo
+  // already attached to the listing is left alone: on a live listing it is what
+  // buyers can see, and removing it here would break the page the moment the
+  // artist changed their mind and closed without saving. /api/listings deletes
+  // what a save actually detaches, after that save has committed.
   async function dropPhoto(p) {
+    if (p.persisted) return;
     for (const k of [p.key, p.thumbKey, p.origKey]) {
       if (k) await fetch(`/api/media?key=${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(() => {});
     }
@@ -329,7 +515,20 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   async function removePhoto(role) {
     const p = photoFor(role);
     if (!p) return;
+    // Taking back a replacement puts the photograph it was standing in for
+    // back on screen, rather than leaving the slot empty over a picture that
+    // is still the public one.
+    if (p.replaces) {
+      const predecessor = state.photos.find((x) => x.superseded && identityOf(x) === p.replaces);
+      if (predecessor) predecessor.superseded = false;
+    } else if (published && p.review === 'approved' && approvedPhotos().length <= 1) {
+      // The server refuses this too. Saying so here means the artist finds out
+      // while they can still change their mind, rather than at save time.
+      return setError('a live listing needs at least one approved photograph; '
+        + 'replace this one instead of removing it');
+    }
     state.photos = state.photos.filter((x) => x !== p);
+    markDirty();
     renderPhotos();
     await dropPhoto(p);
   }
@@ -338,6 +537,9 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   // Drag the handles so the frame sits exactly on the artwork's edges. The crop
   // is stored normalized and re-applied to the ORIGINAL, so nothing is lost.
   let cropRect = null;
+  let cropOnOriginal = true;   // is the rectangle measured against the original?
+  const NUDGE = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
+  const WHOLE = { x: 0, y: 0, w: 1, h: 1 };
 
   function renderCrop() {
     const front = photoFor('front');
@@ -345,12 +547,31 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
       $('us-body').innerHTML = `<p class="us-lede">Add the main photograph first.</p>`;
       return;
     }
-    cropRect = front.crop || { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
+    // THE IMAGE SHOWN HERE MUST BE THE ONE THE RECTANGLE IS MEASURED AGAINST.
+    // It used to show `front.url`, the display copy — which, once a crop had
+    // been applied and the draft saved, is ALREADY CROPPED. Reopening a draft
+    // then drew the stored rectangle (measured against the original) over the
+    // cropped copy, so the frame appeared to be biting into a picture that was
+    // already trimmed. The obvious response is to drag it back out to the full
+    // frame, and that reads as crop = the whole original: the piece went live
+    // uncropped, undoing work the artist had already done and thought was kept.
+    // The original is the fixed reference the stored crop belongs to, so it is
+    // what gets shown.
+    cropOnOriginal = !!front.origKey;
+    cropRect = cropOnOriginal
+      ? (front.crop || NUDGE)
+      // A photo from before originals were kept (pre-v11) has only the display
+      // copy, and if it carries a crop that copy IS the crop. There is no
+      // uncropped image left to show, so the frame starts around all of what
+      // can be seen and any new rectangle applies to that.
+      : (front.crop ? { ...WHOLE } : NUDGE);
+    const cropSrc = cropOnOriginal ? `/api/media/${front.origKey}` : front.url;
     $('us-body').innerHTML = `
       <p class="us-lede">Drag the corners so the frame sits exactly on the edges of the
-        artwork. This is the crop buyers see, and it keeps the gallery tidy.</p>
+        artwork. This is the crop buyers see, and it keeps the gallery tidy.
+        ${front.crop ? '<em>Your saved crop is shown on the full photograph.</em>' : ''}</p>
       <div class="us-crop-wrap"><div class="us-crop" id="us-crop">
-        <img src="${esc(front.url)}" alt="" id="us-crop-img" draggable="false">
+        <img src="${esc(cropSrc)}" alt="" id="us-crop-img" draggable="false">
         <div class="us-crop-box" id="us-crop-box">
           ${['nw', 'ne', 'se', 'sw'].map((c) => `<span class="us-h ${c}" data-h="${c}"></span>`).join('')}
         </div>
@@ -419,14 +640,8 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
       window.removeEventListener('mouseup', end);
     });
 
-    $('us-crop-reset').addEventListener('click', () => {
-      cropRect = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
-      paint();
-    });
-    $('us-crop-full').addEventListener('click', () => {
-      cropRect = { x: 0, y: 0, w: 1, h: 1 };
-      paint();
-    });
+    $('us-crop-reset').addEventListener('click', () => { cropRect = { ...NUDGE }; paint(); });
+    $('us-crop-full').addEventListener('click', () => { cropRect = { ...WHOLE }; paint(); });
   }
 
   // Re-derive the display and thumb variants from the ORIGINAL through the crop,
@@ -434,11 +649,17 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   async function applyCrop() {
     const front = photoFor('front');
     if (!front || !cropRect) return;
+    const whole = cropRect.x === 0 && cropRect.y === 0 && cropRect.w === 1 && cropRect.h === 1;
     const same = front.crop
       && Math.abs(front.crop.x - cropRect.x) < 1e-4 && Math.abs(front.crop.y - cropRect.y) < 1e-4
       && Math.abs(front.crop.w - cropRect.w) < 1e-4 && Math.abs(front.crop.h - cropRect.h) < 1e-4;
     if (same) return;
-    if (cropRect.x === 0 && cropRect.y === 0 && cropRect.w === 1 && cropRect.h === 1 && !front.crop) return;
+    if (whole && !front.crop) return;
+    // A pre-v11 photo shown at its own full frame is being left alone. Its
+    // stored crop describes an image nobody can produce again, so re-deriving
+    // here would re-encode the same pixels for nothing and, worse, mint keys
+    // that make an untouched photograph look like a new one.
+    if (whole && !cropOnOriginal) return;
 
     const src = front.origKey ? `/api/media/${front.origKey}` : front.url;
     const img = await new Promise((res, rej) => {
@@ -450,15 +671,17 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     });
     const disp = await variant(img, DISPLAY_EDGE, 0.9, cropRect);
     const thumb = await variant(img, THUMB_EDGE, 0.82, cropRect);
-    const oldKeys = [front.key, front.thumbKey];
     front.key = await putMedia(disp.blob, 'display', disp.w, disp.h);
     front.thumbKey = await putMedia(thumb.blob, 'thumb', thumb.w, thumb.h);
     front.url = `/api/media/${front.key}`;
     front.thumbUrl = `/api/media/${front.thumbKey}`;
     front.crop = { ...cropRect };
-    for (const k of oldKeys) {
-      if (k) await fetch(`/api/media?key=${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(() => {});
-    }
+    // The copies this replaces are NOT deleted here. On a live listing they are
+    // what buyers are looking at right now, and a crop that is abandoned before
+    // it is saved would otherwise leave the listing pointing at objects that no
+    // longer exist. /api/listings deletes whatever the save detaches, once the
+    // save has actually committed.
+    markDirty();
   }
 
   /* ------------------------------------------------------- step 3: details -- */
@@ -583,17 +806,39 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   function reviewShots() {
     const seen = new Set();
     const inOrder = SLOTS.map((sl) => {
-      const p = photoFor(sl.role);
+      const p = photoFor(sl.role);   // superseded photographs are not shown
       if (!p) return null;
       seen.add(p);
       // caption is the short role ("angle"), full slot name is the tooltip: the
       // strip is 3.4rem wide and "From an angle" truncates to nothing useful
       return { photo: p, label: sl.role, title: sl.label };
     }).filter(Boolean);
-    for (const p of state.photos) {
+    for (const p of visiblePhotos()) {
       if (!seen.has(p)) inOrder.push({ photo: p, label: p.role || 'extra', title: p.role || 'extra' });
     }
     return inOrder;
+  }
+
+  // What pressing save is about to do, in the artist's terms. The distinction
+  // that matters to them is not "which fields changed" but whether their piece
+  // stays visible, so that is what this says.
+  function editSummary() {
+    const fresh = state.photos.filter((p) => !p.persisted).length;
+    const waiting = state.photos.filter((p) => p.review === 'pending').length;
+    const replacing = state.photos.filter((p) => p.replaces).length;
+    if (!fresh && !waiting) {
+      return 'Your listing stays live and these changes take effect straight away, '
+        + 'the crop included.';
+    }
+    const n = fresh + waiting;
+    const noun = n === 1 ? 'The new photograph is' : `The ${n} new photographs are`;
+    const swap = replacing
+      ? (replacing === 1
+        ? ' The photograph it replaces stays on the listing until then, and comes off only once the new one is approved.'
+        : ' The photographs they replace stay on the listing until then, and come off only once the new ones are approved.')
+      : ' Buyers keep seeing the ones already approved until then.';
+    return 'Your listing stays live and keeps its comments and saves. '
+      + `${noun} reviewed before appearing.${swap} Everything else takes effect straight away.`;
   }
 
   function renderReview() {
@@ -633,8 +878,8 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
         <span>I confirm this is my own work and is not primarily generated using
           generative AI.</span>
       </label>
-      <p class="us-fine">Submitting sends this to Ajiwai for review. Approved work appears
-        in Explore; it becomes purchasable once your payout details are set up. As set
+      <p class="us-fine">${published ? editSummary() : `Submitting sends this to Ajiwai for review. Approved work appears
+        in Explore; it becomes purchasable once your payout details are set up.`} As set
         out in the Terms, Ajiwai may use your images to improve its art-matching models.</p>`;
     $('f-ai').addEventListener('change', (e) => {
       state.fields.aiConfirm = e.target.checked;
@@ -667,28 +912,146 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
         tags: parseTags(f.tags),
         aiConfirm: f.aiConfirm,
       },
+      // EVERY photo, superseded ones included. A photograph left out of this
+      // list is a photograph the artist is removing, and the approved one that
+      // a replacement is waiting to take over from is not being removed: it is
+      // still what buyers see.
       photos: state.photos.map((p) => ({
         key: p.key, thumbKey: p.thumbKey, origKey: p.origKey,
         role: p.role, crop: p.crop ? JSON.stringify(p.crop) : '',
+        replaces: p.replaces || '',
       })),
     };
   }
 
-  async function save() {
+  async function save(opts = {}) {
+    const body = payload();
+    // Autosaving a LIVE listing sends the words and not the pictures. The
+    // photographs of a published piece change only through the deliberate act
+    // of finishing this flow, because adding one needs the originality tick and
+    // sends it for review; a background save must not do that on its own.
+    if (opts.photos === false) delete body.photos;
     const r = await fetch('/api/listings', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload()),
+      body: JSON.stringify(body),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'could not save');
     state.id = d.listing?.id || state.id;
+    lastSaved = d.listing || lastSaved;
     return d.listing;
   }
 
+  /* ------------------------------------------------------------- autosave -- */
+  // Three ways work reaches the server now: leaving a step (as before), a
+  // pause in typing, and pressing save. All three go through persist(), so
+  // "what gets sent" is decided once.
+  let autoTimer = null;
+  let lastSaved = listing;
+  // Revision-stamped and serialised: see js/save-queue.js for why a save that
+  // simply awaited its own reply could mark newer typing as saved.
+  const queue = createSaveQueue({
+    save: async () => {
+      captureStep();
+      // Photos ARE included for a live listing when the only change to them is
+      // a re-crop: that is the case the artist expects to take effect at once,
+      // and holding it back until Review would mean cropping, closing, and
+      // finding the old framing still there. They are held back only when there
+      // is a NEW photograph in the set, because that one needs the tick.
+      const l = await save({ photos: !hasUnsentPhoto() });
+      state.savedAt = Date.now();
+      return l;
+    },
+    // onState only ever fires from markDirty() or flush(), both of which run
+    // after this constant is bound, so reading `queue` here is safe.
+    onState: (kind, error) => {
+      state.dirty = queue.dirty;
+      if (kind === 'failed') saveState('failed', error?.message);
+      else saveState(kind);
+    },
+  });
+
+  // Never mint an empty draft. Opening the studio and closing it again should
+  // leave nothing behind; the row appears once there is something in it.
+  function canPersist() {
+    return !!state.id || state.photos.length > 0 || !!state.fields.title.trim();
+  }
+
+  function markDirty() {
+    queue.markDirty();
+    state.dirty = true;
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => { autosave(); }, 2500);
+  }
+
+  // Reads whatever the current step holds into state. Steps that are pure
+  // navigation have nothing to give back.
+  function captureStep() {
+    if (state.step === 2 && $('f-title')) readDetails();
+  }
+
+  // A photograph this session uploaded and has not yet committed to the listing.
+  // Only meaningful for a published piece, where adding one needs the tick and
+  // sends it for review.
+  const hasUnsentPhoto = () => published && state.photos.some((p) => !p.persisted);
+
+  // persist() is now just "flush the queue and keep the local mirror honest".
+  // The serialisation rules live in js/save-queue.js so they can be tested
+  // without a browser.
+  async function persist() {
+    const result = await queue.flush();
+    state.dirty = queue.dirty;
+    return result;
+  }
+
+  async function autosave() {
+    if (!queue.dirty || queue.saving || state.busy || !canPersist()) return;
+    try { await persist(); } catch { /* onState('failed') has already said so */ }
+  }
+
+  function saveState(kind, detail) {
+    const el = $('us-savestate');
+    if (!el) return;
+    el.classList.toggle('bad', kind === 'failed');
+    el.textContent = {
+      saving: 'saving…',
+      saved: published ? 'changes saved' : 'draft saved',
+      unsaved: 'unsaved changes',
+      failed: `not saved: ${detail || 'try again'}`,
+    }[kind] || '';
+  }
+
+  // Any typing anywhere in the dialog counts. One delegated listener rather
+  // than one per field, so a field added later cannot be forgotten and start
+  // silently dropping what is typed into it.
+  $('us-body').addEventListener('input', () => { captureStep(); markDirty(); });
+  $('us-body').addEventListener('change', () => { captureStep(); markDirty(); });
+
+  $('us-save').addEventListener('click', async () => {
+    if (state.busy || queue.saving) return;
+    captureStep();
+    if (!canPersist()) return setError('add a photograph or a title first');
+    setBusy(true);
+    saveState('saving');
+    try {
+      await persist();
+      setError('');
+      if (lastSaved) onSaved(lastSaved);
+    } catch (err) {
+      setError(err.message || 'could not save');
+      saveState('failed', err.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+
   $('us-back').addEventListener('click', () => {
     if (state.busy) return;
-    if (state.step === 0) return close();
+    if (state.step === 0) return requestClose();
+    // Going back used to discard the step being left: only "next" ever read the
+    // form. Read first, then move.
+    captureStep();
     state.step -= 1;
     render();
   });
@@ -703,7 +1066,7 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
           : `still needed: ${missing.map((m) => m.label.toLowerCase()).join(' and ')}`);
       }
     }
-    if (state.step === 2) readDetails();
+    captureStep();
 
     setBusy(true);
     const label = $('us-next').textContent;
@@ -717,21 +1080,47 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
         if (!state.fields.title) throw new Error('a title is required');
         if (!state.fields.widthIn || !state.fields.heightIn) throw new Error('width and height are required');
         if (!state.fields.price) throw new Error('a price is required');
-        $('us-next').textContent = 'submitting…';
-        const listing = await save();
-        const r = await fetch('/api/listings', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'submit', id: state.id }),
+        // Both finishing paths go through the queue's exclusive lane. They are
+        // the only saves that carry photographs, and they used to call save()
+        // straight past the queue: pressing Finish while a background autosave
+        // was still in the air put two writes to the same listing on the wire
+        // with no guaranteed order, and the deliberate one could land first and
+        // be overwritten by the autosave's older, photo-less payload.
+        clearTimeout(autoTimer);          // nothing new may be scheduled behind it
+        // A live listing is not resubmitted. It stays live and stays buyable:
+        // the edit lands, and any photograph it introduced waits for review on
+        // its own (see db/migrations/schema_v40.sql).
+        $('us-next').textContent = published ? 'saving…' : 'submitting…';
+        const outcome = await runFinish({
+          published,
+          queue,
+          save: () => save(),                 // photos included: the deliberate act
+          // Save and submit are one act, so they share the lane: an autosave
+          // landing between them would be a write to a listing that is already
+          // being handed to moderation.
+          submit: async (listing) => {
+            const r = await fetch('/api/listings', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'submit', id: state.id }),
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.error || (d.missing ? `still needed: ${d.missing.join(', ')}` : 'could not submit'));
+            return d.listing || listing;
+          },
+          freeze: freezeBody,
+          close,
+          onSaved,
+          fallback: lastSaved,
+          onStillDirty: () => setError('one more change arrived while that was saving; '
+            + 'press save again to send it'),
         });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || (d.missing ? `still needed: ${d.missing.join(', ')}` : 'could not submit'));
-        onSaved(d.listing || listing);
-        close();
+        state.dirty = queue.dirty;
+        if (!outcome.closed) $('us-next').textContent = label;
         return;
       }
-      // Persist a draft at every step so a closed tab never loses work.
-      if (state.step >= 1) await save();
+      // Persist at every step so a closed tab never loses work.
+      if (state.step >= 1 && canPersist()) await persist();
       state.step += 1;
       render();
     } catch (err) {

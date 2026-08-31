@@ -371,7 +371,9 @@ main {
    here to keep in step with the chip height. */
 .pf-tags-more {
   background: none; border: 0; padding: 0.12rem 0.2rem; margin: 0;
-  font: inherit; font-size: 0.72rem; color: var(--logo-blue, #0000f6);
+  font: inherit; font-size: 0.72rem;
+  color: var(--room-logo, var(--logo-blue, #0000f6));
+  font-weight: 600;
   cursor: pointer; white-space: nowrap; align-self: center;
   text-decoration: underline; text-underline-offset: 2px;
 }
@@ -1094,6 +1096,9 @@ main {
 .heart.on svg { fill: currentColor; }
 
 /* dropzone — an empty room -------------------------------------------------- */
+
+/* the touch wording is the exception, so it is the one that has to ask */
+.dz-touch { display: none; }
 
 #dropzone {
   border: 1px dashed #cacaca;
@@ -2141,6 +2146,18 @@ img[data-fade].loaded { opacity: 1; }
   margin: 1.3rem 0 0.7rem; font-size: 0.88rem; line-height: 1.5;
 }
 .us-confirm input { margin-top: 0.25rem; }
+/* The autosave line. Quiet by default: it is a reassurance, not an alert, and
+   only earns colour when a save has actually failed. */
+.us-savestate { font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
+/* While the deliberate save is in the air. A disabled control still refuses the
+   edit on its own; this is so the reason is visible rather than mysterious. */
+.us-frozen { opacity: 0.72; pointer-events: none; }
+.us-savestate.bad { color: #b3261e; }
+.us-review-tag {
+  font-size: 0.72rem; color: var(--accent); letter-spacing: 0.01em;
+}
+.us-review-tag.bad { color: #b3261e; }
+
 /* No max-width: this is the last thing read before "save & submit", and a
    62ch measure broke it over four short lines in the middle of a dialog twice
    that wide. Left aligned rather than centred, because it belongs to the
@@ -2155,7 +2172,7 @@ img[data-fade].loaded { opacity: 1; }
 }
 .us-error { margin: 0; color: #b3261e; font-size: 0.84rem; }
 .us-error.ok { color: var(--go-green); }
-.us-actions { display: flex; gap: 0.7rem; margin-left: auto; }
+.us-actions { display: flex; gap: 0.7rem; margin-left: auto; align-items: center; }
 
 @media (max-width: 720px) {
   .us-grid, .us-review { grid-template-columns: 1fr; }
@@ -3186,6 +3203,27 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .art-report-out a { color: var(--muted); }
 .art-report-out a:hover { color: var(--ink); }
 
+/* ---- new photos on a live listing ------------------------------------------ */
+/* A distinct queue from listings awaiting review, and it should not look like
+   one: the piece is already live, and the only decision is about the pictures. */
+#mod-photos { margin-bottom: 1.4rem; }
+#mod-photos-count { font-size: 0.75rem; color: var(--muted); }
+.mod-subnote { font-size: 0.78rem; color: var(--muted); margin: 0 0 0.7rem; max-width: 60ch; }
+#mod-photos-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.mod-photocard { border-left: 3px solid var(--accent); }
+.mod-photostrips { display: flex; gap: 2rem; flex-wrap: wrap; margin-top: 0.8rem; }
+.mod-photostrips h4 {
+  font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted); margin: 0 0 0.4rem; font-weight: 500;
+}
+.mod-photostrips .shot-strip { margin-bottom: 0; }
+.shot.is-new img { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shot.is-live img { opacity: 0.62; }
+/* Declined work is shown so the moderator can see what was already turned down,
+   never as part of what is live. Struck through rather than merely dimmed. */
+.shot.is-declined img { opacity: 0.45; filter: grayscale(1); }
+.shot.is-declined figcaption { text-decoration: line-through; }
+
 /* ---- seller reports in the moderation tab ---------------------------------- */
 .mod-sub { font-family: 'EBGaramond', Georgia, serif; font-weight: 500;
   font-size: 1.15rem; margin: 0.6rem 0 0.5rem; }
@@ -3910,9 +3948,9 @@ body.room-full .site-header {
   --logo-blue: var(--room-ink);
 }
 body.room-full .site-header #site-logo { color: var(--room-logo); }
-/* the nav is 55% opaque until you reach for it, which is enough over the site
-   background and not enough over a photograph */
-body.room-full .site-header .header-right { opacity: 0.9; }
+/* The navigation shares the wordmark's resolved ink at full strength; the
+   banner scrim below remains the contrast safeguard over photographs. */
+body.room-full .site-header .header-right { opacity: 1; }
 
 /* A banner is someone else's photograph and can be bright anywhere, so the
    chrome cannot rely on the wall being dark. A shallow scrim, only as tall as
@@ -4608,3 +4646,315 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   min-height: 3.2rem;
 }
 .wz-sentence:focus-visible { outline: none; border-color: var(--logo-blue, #0000f6); }
+
+/* ==================================================== Match My Room on a phone
+   Match My Room was desktop-only until this block existed: the view was gated
+   off below 820px in js/app-shell.js. Nothing here is a second implementation —
+   the canvas, the wizard, the matching and every coordinate are the desktop
+   ones. What changes is where the controls sit, how big they are, and which of
+   them stop depending on a hover that a finger never performs.
+
+   It is last in the file on purpose. Several rules below override earlier ones
+   at equal specificity (the toolbar's hover reveal, the piece bar's max-height)
+   and rely on source order, as the notes elsewhere in this file warn.
+
+   Breakpoint: 820px, the same number as NARROW_MAX_WIDTH in js/app-shell.js and
+   the shell rules above. Each owns its own copy; they answer to the same phone.
+   -------------------------------------------------------------------------- */
+
+/* ---- controls that a finger cannot reveal ----
+   Keyed on the pointer, not the width: a touch laptop is touch at 1280px, and a
+   desktop window dragged narrow still has a mouse and keeps its hover reveals. */
+@media (hover: none) {
+  /* the dropzone's two wordings — see app.html */
+  .dz-mouse { display: none; }
+  .dz-touch { display: block; }
+
+  /* The floating toolbar is the whole editor — undo, add a spot, mark the wall,
+     tuck behind objects, download, save, markings, new photo. It was revealed
+     by #work-wrap:hover, so on a phone every one of those was invisible. */
+  #workspace-actions { opacity: 1; }
+
+  /* Match cards carry the title, artist, price, % match and the "hang it on
+     your wall" affordance in an overlay that only appeared on hover, which left
+     a phone looking at twenty unlabelled pictures.
+
+     Simply showing that overlay was worse than hiding it: in a two-column grid
+     the caption is five lines of white text over a 179px-wide painting, and the
+     painting is the thing being chosen. So the caption comes OUT of the picture
+     and sits under it — the same words, the same order, now legible against the
+     page and with the whole artwork visible above them. */
+  #match-grid .card {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+  }
+  #match-grid .card-img {
+    border-radius: 8px;
+    overflow: hidden;
+    background: #ececec;
+  }
+  #match-grid .card-overlay {
+    position: static;
+    opacity: 1;
+    background: none;
+    color: var(--ink);
+    padding: 0.4rem 0.1rem 0;
+  }
+  #match-grid .card-overlay .artist,
+  #match-grid .card-overlay .dims,
+  #match-grid .card-overlay .reason { color: var(--muted); opacity: 1; }
+  #match-grid .card-overlay .cta { color: var(--accent-ink); opacity: 1; }
+  /* the match reason is the first thing to go: it is the longest line and the
+     least useful of the five once the card is a column rather than a tile */
+  #match-grid .card-overlay .reason { display: none; }
+}
+
+@media (max-width: 820px) {
+  /* #workspace animates in with `rise ... both`, and forwards fill makes the
+     last keyframe stick: transform: translateY(0). An IDENTITY transform is
+     still a transform, and a transformed element is the containing block for
+     every position: fixed descendant — so the action bar below, which asks to
+     be fixed to the SCREEN, was being fixed to the workspace and landing
+     halfway up the page, on top of the occlusion tools.
+
+     `backwards` keeps the from-state before the animation runs (the point of
+     the fill here) and drops the forwards fill, so once it finishes the element
+     goes back to its own `transform: none` and stops being a containing block.
+     Writing `to { transform: none }` instead does NOT work: interpolating a
+     transform resolves `none` to the identity matrix, so the filled value is a
+     matrix either way. Scoped to this breakpoint, so the desktop's stacking
+     contexts stay exactly as they were. */
+  #workspace { animation-fill-mode: backwards; }
+
+  /* ---- the empty room ---- */
+  /* 46vh on iOS is the LARGE viewport height — the one you only see once the
+     URL bar has scrolled away — so the dropzone was reserving space for chrome
+     that is on screen. svh is that same measure with the chrome counted in. */
+  #dropzone { min-height: 46vh; min-height: 42svh; border-radius: 12px; }
+  #dropzone p { font-size: 0.95rem; }
+  #demo-photo { min-height: 44px; display: inline-flex; align-items: center; }
+
+  #step-hint { font-size: 0.85rem; margin-bottom: 0.5rem; }
+  #workspace-tools { margin-bottom: 0.5rem; }
+  #units-toggle button { min-height: 38px; padding-inline: 0.75rem; }
+  /* The Explore bar's `.segmented { flex: 1 1 100% }` in the 820px block above
+     is unscoped, so it also stretched the units toggle across the row and threw
+     it hard left, out from under its own flex-end alignment. Overridden here
+     rather than there: narrowing that selector would restyle Explore, which is
+     not what this pass is for. */
+  #units-toggle { flex: 0 1 auto; }
+
+  /* ---- the toolbar ----
+     It was an overlay pinned to the photo's top-right corner: 13 buttons, 403px
+     of them, over a 356px-wide canvas, so undo and add-a-spot hung 42px off the
+     left edge of the picture. It comes out of the photo entirely and becomes a
+     wrapping row underneath it — which also stops it covering the wall the user
+     is trying to work on, and leaves the sub-tool popouts room to open downward
+     instead of being clipped by an overflow container. */
+  #workspace-actions {
+    /* relative, not static: it stays in the flow under the photo, but z-index
+       only means anything on a positioned element, and without it the sub-tool
+       popouts were painted UNDER the room-analysis strip that follows the
+       workspace — tappable-looking and not tappable. Being positioned also
+       makes it the containing block for those popouts, which is what we want:
+       it spans the photo's full width, so `left: 0; right: 0` below lines them
+       up with the picture. */
+    position: relative;
+    /* the desktop's top/right offsets pinned it to the photo's corner; left
+       relative they would just shove the row 12px down and 12px left of where
+       the flow already puts it */
+    inset: auto;
+    z-index: 8;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    opacity: 1;
+  }
+  /* 44px is the target size the rest of this file settled on for a thumb; the
+     desktop 34px was sized for a cursor. */
+  .tool-btn { width: 44px; height: 44px; }
+  #workspace-actions .tool-btn { flex: 0 0 auto; }
+  /* the peek fade exists so the icons yield to a CURSOR crossing the wall
+     (see updateActionPeek); there is no cursor here and app.js no longer sets
+     it on touch, but source order makes the intent explicit */
+  #work-wrap #workspace-actions.peek { opacity: 1; pointer-events: auto; }
+
+  /* Sub-tools now hang below a toolbar that is itself below the photo, so they
+     open into free page rather than off the bottom of the picture.
+
+     They also stop hanging off their own button. #mask-wrap and #dl-wrap were
+     the containing block, so a popout on a button that had wrapped to the right
+     of the row ran 13px past the edge of a 320px screen — and did so even while
+     closed, because opacity: 0 still takes up layout. Dropping the wrappers out
+     of the positioning chain hands the popouts to #work-wrap instead, where
+     they centre under the photo and cannot leave it. #work-wrap now measures
+     canvas PLUS toolbar, so 100% is still "just below the buttons". */
+  #mask-wrap, #dl-wrap { position: static; }
+  /* Stretched edge to edge and centred by justify-content, NOT by
+     left: 50% + translateX(-50%). An absolutely positioned flex row is
+     shrink-to-fit, and `left: 50%` caps that fit at half the containing block:
+     the four occlusion tools had 178px to live in, so the last one — the green
+     ✓ that closes them — collapsed to zero width and could not be tapped.
+     Two IDs deep because app.html's inline <style> sets the 50% rule and, being
+     inline, comes after this file in the cascade. */
+  #work-wrap #mask-sub,
+  #work-wrap #dl-sub {
+    top: calc(100% + 8px);
+    left: 0; right: 0;
+    transform: none;
+    justify-content: center;
+  }
+  #work-wrap #mask-size,
+  #work-wrap #wand-tol {
+    top: calc(100% + 60px);
+    left: 0; right: 0;
+    width: 160px;
+    max-width: calc(100% - 24px);
+    margin: 0 auto;
+    transform: none;
+  }
+  .dl-choice { min-height: 40px; padding: 0.4rem 1rem; font-size: 0.82rem; }
+
+  /* ---- the two primary actions ----
+     "done ✓" advances every wizard stage and closes the piece bar; "find
+     pieces" turns a drawn rectangle into matches. Both were small pills anchored
+     to the photo — the first on top of the units toggle, the second 381px wide
+     in a 390px viewport, and both able to scroll out of sight on a tall page.
+     On a phone they become one fixed bar at the bottom of the screen: always
+     reachable with a thumb, never on top of the wall being edited. They are
+     mutually exclusive in the flow (setStep hides the CTA), and if that ever
+     stops being true the CTA sits above rather than over the pill. */
+  #wall-done,
+  #find-cta {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    top: auto;
+    z-index: 30;
+    transform: none;
+    animation: none;            /* the desktop keyframes translate by -50% */
+  }
+  #wall-done { display: flex; justify-content: center; }
+  #wall-done-btn {
+    width: 100%;
+    min-height: 50px;
+    font-size: 1rem;
+    background: rgba(19, 19, 19, 0.9);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+  }
+  #wall-done-btn.ready { box-shadow: 0 6px 22px rgba(42, 127, 0, 0.45); }
+
+  #find-cta {
+    flex-wrap: wrap;            /* was nowrap, which is what overflowed */
+    justify-content: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.7rem 0.9rem;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+  }
+  #find-size { flex: 1 1 100%; text-align: center; font-size: 0.86rem; }
+  #find-go { flex: 1 1 auto; min-height: 46px; font-size: 0.95rem; }
+  #find-redraw { min-height: 46px; padding-inline: 0.9rem; }
+
+  /* the fixed bar would otherwise sit on the last of the page */
+  #match-view { padding-bottom: 76px; }
+
+  /* ...and on the footer, which lives outside #match-view, so its links —
+     about, faq, privacy — were unreachable for as long as a bar was up.
+     :has() asks whether a bar is actually showing, so the clearance exists
+     exactly when something is covering the footer and costs no whitespace on
+     any other view or at any other moment. A browser without :has() simply
+     keeps today's behaviour rather than getting a permanent gap. */
+  body:has(#wall-done:not([hidden])) .site-footer,
+  body:has(#find-cta:not([hidden])) .site-footer { padding-bottom: 5.5rem; }
+
+  /* ---- overlays that were pinned to a desktop-sized photo ---- */
+  #wand-nudge { top: 10px; right: 10px; left: 10px; text-align: center; font-size: 0.78rem; }
+  #save-toast { top: 10px; right: 10px; }
+  #line-edit { padding: 0.3rem 0.35rem 0.3rem 0.6rem; }
+  #line-edit input { width: 3.8rem; font-size: 16px; }   /* 16px stops iOS zooming */
+  #line-edit-ok { width: 34px; height: 34px; }
+  .overlay-btn { min-height: 40px; }
+
+  /* ---- the inline confirmations under the photo ---- */
+  .inline-pop { font-size: 0.85rem; line-height: 1.45; padding: 0.6rem 0.7rem; text-align: center; }
+  #room-analysis { font-size: 0.8rem; }
+
+  /* ---- the piece bar ----
+     max-height: 320px against 516px of content clipped the whole preview footer
+     — Rotate, flat and Remove — so a piece could be hung on a phone and then
+     never taken down or finished.
+
+     #piece-done stays hidden here as it is on the desktop. It was going to come
+     back, on the reasoning that the green ✓ might be off-screen; it never is,
+     because on a phone that ✓ is the fixed bar at the foot of the viewport. A
+     second Done directly above a permanently visible one is just clutter. */
+  #piece-bar.open { max-height: 1400px; padding: 0.9rem 0.9rem 0.7rem; }
+  #piece-bar .preview-controls { gap: 0.5rem 0.6rem; margin-top: 0.6rem; }
+  /* six frame families squeezed into 338px broke "ornate ✦" over two lines and
+     left the pill a different height than its neighbours; wrapping into a
+     rounded block keeps every label on one line */
+  #piece-bar .segmented { flex-wrap: wrap; border-radius: 12px; }
+  #piece-bar .segmented button { padding: 0.4rem 0.7rem; font-size: 0.8rem; }
+  #frame-slider { flex: 1 1 100%; min-width: 0; height: 28px; }
+  #frame-name { min-width: 0; flex: 1 1 100%; }
+  #mat-width { flex: 1 1 auto; width: auto; height: 28px; }
+  .preview-footer { flex-wrap: wrap; margin-top: 0.9rem; }
+  .preview-footer .btn { min-height: 44px; }
+  .footer-spacer { flex: 1 1 100%; height: 0; }
+  #piece-caption { font-size: 0.78rem; line-height: 1.45; }
+  #piece-meta a { display: inline-block; padding: 0.2rem 0; }
+
+  /* ---- results ---- */
+  .results-header { gap: 0.6rem; flex-wrap: wrap; justify-content: center; }
+  #refine-toggle { min-height: 40px; padding-inline: 0.8rem; }
+  #results-controls { gap: 1rem; padding: 0.8rem 0 0.9rem; }
+  #results-controls .control { flex: 1 1 100%; }
+  #results-controls .control input[type="range"] { width: 100%; height: 28px; }
+  #results-controls .segmented { display: flex; }
+  #results-controls .segmented button { flex: 1; min-height: 40px; }
+  /* a 28px-tall select is a coin toss with a thumb, and the row has the width
+     to spare now that each control owns a line */
+  #results-controls .control select { width: 100%; min-height: 44px; font-size: 16px; }
+
+  /* 220px minimums gave one 358px-wide card per row and a 6500px page for
+     twenty pieces. Two columns reads as a grid of options rather than a feed. */
+  #match-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .card { border-radius: 8px; }
+  /* the caption sits under a 179px-wide painting; at desktop sizes six lines of
+     it outweighed the artwork it describes */
+  .card-overlay h3 { font-size: 0.8rem; line-height: 1.25; }
+  .card-overlay .artist { font-size: 0.72rem; }
+  .card-overlay .dims { font-size: 0.7rem; margin-top: 0.1rem; }
+  .card-overlay .cta { font-size: 0.7rem; margin-top: 0.25rem; }
+
+  /* ---- saved rooms ---- */
+  #rooms-grid, .sv-rooms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+}
+
+/* 375px and below: two columns of artwork still work, but the frame and tone
+   swatch rails and the results controls need the extra millimetres. */
+@media (max-width: 380px) {
+  #match-view { padding-bottom: 72px; }
+  #piece-bar.open { padding: 0.8rem 0.7rem 0.6rem; }
+  #piece-bar .segmented button { padding: 0.38rem 0.55rem; font-size: 0.76rem; }
+  #ornate-frames button, #wood-types button, #frame-alt button { width: 42px; height: 34px; }
+  .tool-btn { width: 42px; height: 42px; }
+  #workspace-actions { gap: 6px; }
+  #find-size { font-size: 0.8rem; }
+  .card-overlay { padding: 0.55rem; }
+  .card-overlay h3 { font-size: 0.8rem; }
+}
+
+/* Two fixed things live at the foot of the screen — showFlash()'s toast and the
+   room-pool consent card — and on a phone the wizard's "done ✓" / "find pieces"
+   bar is now down there too. The consent card in particular is guaranteed to
+   collide: it appears the moment a photo is chosen, and the ✓ arrives a couple
+   of seconds later on top of it. Both are lifted over the bar rather than the
+   bar being moved, because the bar is the thing a thumb reaches for.
+   They set `bottom` inline, so this has to outrank an inline style. */
+@media (max-width: 820px) {
+  .ajw-bottom-float { bottom: calc(74px + env(safe-area-inset-bottom)) !important; }
+}

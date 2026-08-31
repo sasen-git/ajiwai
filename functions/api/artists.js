@@ -62,7 +62,8 @@ export async function onRequestGet(context) {
       // neither the list nor the count, which is why the whole block is inside
       // the gate rather than the list alone.
       const cover = `(SELECT r2_key FROM artwork_media m
-                       WHERE m.artwork_id = o.artwork_id ORDER BY sort LIMIT 1)`;
+                       WHERE m.artwork_id = o.artwork_id AND COALESCE(m.status, 'approved') = 'approved'
+                       ORDER BY sort LIMIT 1)`;
       const { results } = await env.DB.prepare(
         `SELECT o.id AS order_id, o.artwork_id, o.created_at, ${cover} AS cover,
                 a.title AS title,

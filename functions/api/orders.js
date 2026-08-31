@@ -54,10 +54,11 @@ export async function onRequestGet(context) {
   const user = await currentUser(context);
   if (!user) return json({ error: 'sign in first' }, 401);
   const db = context.env.DB;
-  const cover = `(SELECT r2_key FROM artwork_media m WHERE m.artwork_id = o.artwork_id ORDER BY sort LIMIT 1)`;
+  const cover = `(SELECT r2_key FROM artwork_media m
+     WHERE m.artwork_id = o.artwork_id AND COALESCE(m.status, 'approved') = 'approved' ORDER BY sort LIMIT 1)`;
   const media = `(SELECT json_group_array(json_object('key', m.r2_key, 'sort', m.sort,
        'role', m.role, 'thumb', m.thumb_key))
-     FROM artwork_media m WHERE m.artwork_id = o.artwork_id)`;
+     FROM artwork_media m WHERE m.artwork_id = o.artwork_id AND COALESCE(m.status, 'approved') = 'approved')`;
 
   const { results: purchases } = await db.prepare(
     `SELECT o.*, ${cover} AS cover, ${media} AS media FROM orders o

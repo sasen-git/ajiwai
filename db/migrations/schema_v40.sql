@@ -1,0 +1,54 @@
+-- v40: a photograph can be reviewed on its own, without taking the listing
+-- down with it.
+--
+-- THE PROBLEM. There was no way to edit a listing once it went live:
+-- /api/listings refuses `save` for anything but draft and changes_requested,
+-- so improving a crop or adding the detail shot you wish you had taken meant
+-- archiving the piece and starting again, which throws away its comments, its
+-- likes, and its place in Explore. Artists asked for the crop; what they were
+-- really asking for was for their work not to be frozen at the moment they
+-- first pressed submit.
+--
+-- Letting them edit re-opens the question the moderation queue exists to
+-- answer: a new photograph is a new claim about what the work looks like, and
+-- it has to be looked at. Sending the whole listing back to `submitted` would
+-- do that, and would also pull a live, buyable piece out of Explore for as long
+-- as the queue takes — a day of invisibility as the price of adding a photo.
+--
+-- So review moves down one level, from the listing to the photograph. `status`
+-- here is that state:
+--
+--   approved  visible to everyone. The default, so every row that exists today
+--             keeps working exactly as it did.
+--   pending   uploaded, stored, and shown only to its artist and to backstage.
+--             The listing stays live on the photographs already approved.
+--   rejected  looked at and not approved. Kept rather than deleted so the
+--             artist can see what happened; their next save drops the R2
+--             objects along with every other detached photo.
+--
+-- WHAT COUNTS AS NEW, and why a re-crop is not. Every photo is three R2
+-- objects: the untouched original, a 2000px display copy, and a thumbnail.
+-- Cropping re-derives the display and thumbnail FROM THAT SAME ORIGINAL, so it
+-- mints new keys for two of the three while the original is untouched. Judging
+-- newness by the display key would therefore send every crop back for review,
+-- which is exactly what this is meant to avoid. The original's key is the
+-- photograph's identity: same original means the same picture, differently
+-- framed, and it goes live immediately. A new original is a new picture and
+-- waits. (Photos uploaded before v11 have no original recorded; for those the
+-- display key is the best identity available and is used instead.)
+--
+-- Public reads filter on this column; the artist's own view and backstage do
+-- not, because both need to see what is waiting.
+--
+-- Additive: one ADD COLUMN with a default, so it can be applied ahead of the
+-- deploy that uses it, per db/migrations/README.md. Existing rows take the
+-- default and stay visible; the code that reads the column COALESCEs anyway, so
+-- both orderings are safe.
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v40.sql --local
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v40.sql
+-- Verify (column present, and every existing photo approved):
+--   SELECT COUNT(*) FROM pragma_table_info('artwork_media') WHERE name='status';
+--   SELECT status, COUNT(*) FROM artwork_media GROUP BY status;
+
+ALTER TABLE artwork_media ADD COLUMN status TEXT DEFAULT 'approved';
+    -- approved | pending | rejected

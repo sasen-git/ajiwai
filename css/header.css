@@ -80,7 +80,7 @@ html {
   display: flex;
   align-items: center;
   gap: var(--nav-group-gap);
-  opacity: 0.55;
+  opacity: 1;
   transition: opacity 0.2s;
 }
 
@@ -119,7 +119,10 @@ html {
   font: inherit;
   font-size: var(--nav-font);
   line-height: 1;
-  color: var(--muted);
+  /* Navigation follows the wordmark instead of fading into the surrounding
+     wall. In a storefront --room-logo is the same contrast-aware ink used by
+     the Ajiwai mark; everywhere else this falls back to the product cobalt. */
+  color: var(--room-logo, var(--logo-blue, var(--blue, #0000f6)));
   text-decoration: none;
   cursor: pointer;
   padding: var(--nav-pad-y) var(--nav-pad-x);
@@ -176,7 +179,11 @@ html {
 .tab:hover,
 .tabs a:hover,
 #account > *:hover,
-#acct-links > *:hover { color: var(--ink); }
+#acct-links > *:hover {
+  color: var(--room-logo, var(--logo-blue, var(--blue, #0000f6)));
+  text-decoration: underline;
+  text-underline-offset: 0.28em;
+}
 
 /* the account row is the quieter of the two */
 #account .ghost-btn,
@@ -188,7 +195,7 @@ html {
    taller than its neighbours. This tracks the text at any box height. */
 .tab.active,
 .tabs a.active {
-  color: var(--ink);
+  color: var(--room-logo, var(--logo-blue, var(--blue, #0000f6)));
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.45em;
@@ -299,8 +306,8 @@ html {
   #signout-btn { flex-basis: 100%; }
 }
 
-/* No hover on a touch screen, so a nav that reveals itself on hover would
-   stay at 55% opacity forever. */
+/* Keep touch navigation explicitly fully opaque as well; it has no hover state
+   to lean on for additional contrast. */
 @media (hover: none) {
   .header-right { opacity: 1; }
 }
@@ -465,6 +472,8 @@ body.room-full #beta-chip { color: var(--room-ink); }
   position: fixed; right: auto;      /* placeSigninHint writes top/left */
   align-items: center; gap: 0;
 }
+/* the button it points at has scrolled off; see placeSigninHint */
+#signin-hint.sh-mobile.sh-off { display: none; }
 #signin-hint.sh-mobile .sh-arrow { display: none; }
 #signin-hint.sh-mobile .sh-textwrap { margin-bottom: 0; display: flex; align-items: center; }
 #signin-hint.sh-mobile.sh-at-below { flex-direction: column; }

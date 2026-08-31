@@ -18,7 +18,8 @@ export async function onRequestGet(context) {
     `SELECT id, title, status, width_cm, height_cm, depth_cm, framed, medium,
             materials, substrate, price_cents, ships_to, ship_us_cents, ship_ca_cents,
             (SELECT COALESCE(thumb_key, r2_key) FROM artwork_media m
-              WHERE m.artwork_id = a.id ORDER BY sort LIMIT 1) AS thumb
+              WHERE m.artwork_id = a.id AND COALESCE(m.status, 'approved') = 'approved'
+              ORDER BY sort LIMIT 1) AS thumb
        FROM artworks a WHERE artist_id = ? AND status IN ${SELLABLE}
       ORDER BY created_at DESC`).bind(user.id).all();
 

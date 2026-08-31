@@ -3,6 +3,7 @@ import { TERMS_VERSION, TERMS_CLAUSES } from './terms-text.js?v=1';
 import { pubShows } from './pub-sections.js?v=1';
 import { ROOM_POOL_CONSENT_TEXT, ROOM_POOL_CONSENT_VERSION } from './room-consent.js?v=1';
 import { LISTING_STATUS_LABEL, MODERATION_FEEDBACK_ITEMS as FEEDBACK_LABEL } from './listing-rules.js?v=1';
+import { declineFromPrompt } from './photo-decision.js?v=1';
 import {
   scoreArtwork, frameSpec, resolveVibe, deriveStyles,
   WOOD_TYPES, WOOD_TONES, woodGenre,
@@ -21,6 +22,10 @@ import {
   MEDIUM_GROUPS, mediumMatches,
   locationHtml, wireLocation, readLocationParts,
 } from './art-taxonomy.js?v=2';
+import { createAnalyticsController } from './analytics-controller.js?v=1';
+import {
+  VIEWS, desktopOnlyMessage, initialRoute, isNarrowWidth, isRoomFull, nextRouteUrl,
+} from './app-shell.js?v=1';
 
 // The storefront is large enough to own its rendering and room editor, but the
 // application shell still decides when those flows open. These bindings are
@@ -225,12 +230,85 @@ async function loadCatalog() {
 
 // --- room upload -------------------------------------------------------------
 
+// The largest photo the workspace has any use for.
+//
+// Nothing downstream wants more: the spec sheet renders at 2000px, the
+// occlusion mask at 1400, the Tastemaker pool copy at 1600, the wall detector
+// at 512, and the canvas itself at 1058 at its very widest. A phone, meanwhile,
+// hands over 12 megapixels — a 4032x3024 photo is a ~48MB decoded bitmap, and
+// it was being kept as that bitmap AND as a base64 data URL AND written whole
+// into IndexedDB on save, next to a 28MB ONNX runtime. That is how a tab dies
+// on an older iPhone.
+//
+// Only photos ABOVE the cap are touched, so every image already in the product
+// — the demo room included — takes the original path unchanged.
+const MAX_ROOM_PX = 2400;
+
+// Downscale to MAX_ROOM_PX on the long edge, or hand back the original.
+//
+// Returns a data URL either way because that is what the rest of the flow
+// expects: saveProject stores state.room.img.src verbatim and photoId() hashes
+// it. Drawn in one step from the source bitmap, so the result is a plain
+// resample and not a resample of a resample.
+function fitRoomSource(img, dataUrl) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  const scale = MAX_ROOM_PX / Math.max(iw, ih);
+  if (!(scale < 1) || !iw || !ih) return dataUrl;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(iw * scale));
+  c.height = Math.max(1, Math.round(ih * scale));
+  const cx = c.getContext('2d');
+  cx.imageSmoothingQuality = 'high';
+  cx.drawImage(img, 0, 0, c.width, c.height);
+  // JPEG, not PNG: a PNG of a photograph this size is tens of megabytes, and
+  // this string is what goes into IndexedDB.
+  try { return c.toDataURL('image/jpeg', 0.92); } catch { return dataUrl; }
+}
+
+// A photo the browser cannot turn into pixels. HEIC is the live case: Safari
+// decodes it, Chrome and Firefox do not, and the iOS share sheet will hand one
+// over unconverted from the Files app. Before this the failure was silent — the
+// Image's error was unhandled, so the dropzone simply never did anything.
+function roomFileFailed(what) {
+  showFlash(what === 'read'
+    ? 'That file could not be read. Try choosing it again.'
+    : 'That photo could not be opened. If it came from an iPhone as HEIC, '
+      + 'open it in Photos and share or save it as JPEG first.');
+}
+
 function handleRoomFile(file, isDemo = false) {
-  if (!file || !file.type.startsWith('image/')) return;
+  // A HEIC picked out of the Files app can arrive with an empty type; the
+  // extension is the only thing left to go on, and an undecodable file now
+  // reports itself rather than doing nothing.
+  if (!file) return;
+  const looksLikeImage = file.type
+    ? file.type.startsWith('image/')
+    : /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp|tiff?)$/i.test(file.name || '');
+  if (!looksLikeImage) return;
+
   const reader = new FileReader();
+  reader.onerror = () => roomFileFailed('read');
   reader.onload = () => {
     const img = new Image();
-    img.onload = () => { startRoomSession(img, isDemo); if (!isDemo) askRoomConsent(img); };
+    img.onerror = () => roomFileFailed('decode');
+    img.onload = () => {
+      const fitted = fitRoomSource(img, reader.result);
+      if (fitted === reader.result) {
+        startRoomSession(img, isDemo);
+        if (!isDemo) askRoomConsent(img);
+        return;
+      }
+      // re-decode at the reduced size so state.room.img.src is the copy that
+      // gets saved, and the full-resolution bitmap is free to be collected
+      const small = new Image();
+      small.onerror = () => roomFileFailed('decode');
+      small.onload = () => {
+        startRoomSession(small, isDemo);
+        if (!isDemo) askRoomConsent(small);
+      };
+      small.src = fitted;
+    };
     img.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -241,7 +319,7 @@ function handleRoomFile(file, isDemo = false) {
 function askRoomConsent(roomImage) {
   document.querySelector('.consent-pop')?.remove();
   const el = document.createElement('div');
-  el.className = 'consent-pop';
+  el.className = 'consent-pop ajw-bottom-float';
   el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);'
     + 'max-width:360px;width:90vw;background:#fff;border:1px solid var(--line,#e4e4e4);'
     + 'border-radius:12px;padding:16px 18px;box-shadow:0 12px 34px rgba(0,0,0,.2);'
@@ -443,11 +521,48 @@ function hidePopovers() {
 
 // --- workspace canvas -------------------------------------------------------------
 
+// A finger is not a mouse: hit targets, drawn handles and the hover-only
+// affordances all key off this rather than off a width, so a touch laptop is
+// treated as touch and a narrow desktop window is not.
+const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+// Canvas hit tolerances, in canvas pixels.
+//
+// The canvas draws 1 canvas pixel per CSS pixel, so a 12px grab radius is about
+// 2.5mm — fine under a cursor whose hotspot is one pixel, hopeless under a
+// fingertip that covers closer to 9mm. Every hit test in the workspace scales
+// its radius through here rather than each growing its own touch number, so the
+// mouse geometry is byte-for-byte what it always was and there is one place to
+// argue with if a finger still misses.
+const hit = (px) => (coarsePointer() ? px * 2 : px);
+
+// The viewport height the canvas budgets against.
+//
+// On a phone window.innerHeight is not a layout constant: Safari's URL bar and
+// toolbar collapse as you scroll, moving it by 60-100px mid-gesture. Feeding
+// that straight into canvasScale() resized the room under the user's finger
+// every time the page moved. So on a touch device the height is latched and
+// only re-read when the WIDTH changes — a rotation or a real window resize —
+// which is the only kind of change that is genuinely a new layout.
+//
+// A mouse gets window.innerHeight live, exactly as before: dragging a desktop
+// window shorter should still reflow the room.
+let latchedW = 0;
+let latchedH = 0;
+function viewportHeight() {
+  if (!coarsePointer()) return window.innerHeight;
+  if (window.innerWidth !== latchedW) {
+    latchedW = window.innerWidth;
+    latchedH = window.innerHeight;
+  }
+  return latchedH || (latchedH = window.innerHeight);
+}
+
 function canvasScale() {
   const room = state.room.img;
   // fit inside a width AND height budget so tall photos never force scrolling
   const maxW = Math.min(1058, $('work-wrap').parentElement.clientWidth - 2);
-  const maxH = Math.min(736, Math.max(400, Math.round(window.innerHeight * 0.78)));
+  const maxH = Math.min(736, Math.max(400, Math.round(viewportHeight() * 0.78)));
   const s = Math.min(maxW / room.naturalWidth, maxH / room.naturalHeight);
   return {
     w: Math.max(1, Math.round(room.naturalWidth * s)),
@@ -602,12 +717,16 @@ function targetCorners(rect, W, H) {
 
 function drawHandleSquares(ctx, corners) {
   ctx.save();
+  // An 8px square is a fair picture of a 12px grab radius under a cursor and a
+  // lie under a thumb, which needs 24. The drawn handle grows with the radius
+  // so what you aim at is what you can hit.
+  const half = hit(4);
   for (const [x, y] of corners) {
     ctx.fillStyle = '#eaeaea';
     ctx.strokeStyle = 'rgba(19, 19, 19, 0.75)';
     ctx.lineWidth = 1;
-    ctx.fillRect(x - 4, y - 4, 8, 8);
-    ctx.strokeRect(x - 4.5, y - 4.5, 9, 9);
+    ctx.fillRect(x - half, y - half, half * 2, half * 2);
+    ctx.strokeRect(x - half - 0.5, y - half - 0.5, half * 2 + 1, half * 2 + 1);
   }
   ctx.restore();
 }
@@ -673,36 +792,60 @@ function drawGuideRect(ctx, cx, cy, wPx, hPx, rot, color) {
 }
 
 function drawXBadge(ctx, x, y) {
+  // Grown for a thumb, but not all the way to the 28px radius resultsHit()
+  // accepts: at that size the badge covered a quarter of the artwork it sits on.
+  // A slightly generous hit area around a smaller mark is the usual bargain.
+  const r = coarsePointer() ? 16 : 12;
+  const a = r / 3;
   ctx.save();
   ctx.fillStyle = 'rgba(19, 19, 19, 0.85)';
   ctx.beginPath();
-  ctx.arc(x, y, 12, 0, Math.PI * 2);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#eaeaea';
   ctx.lineWidth = 2;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(x - 4, y - 4);
-  ctx.lineTo(x + 4, y + 4);
-  ctx.moveTo(x + 4, y - 4);
-  ctx.lineTo(x - 4, y + 4);
+  ctx.moveTo(x - a, y - a);
+  ctx.lineTo(x + a, y + a);
+  ctx.moveTo(x + a, y - a);
+  ctx.lineTo(x - a, y + a);
   ctx.stroke();
   ctx.restore();
 }
 
-function drawPieceHover(ctx, box) {
-  ctx.save();
-  ctx.translate(box.cx, box.cy);
-  ctx.rotate((box.rot * Math.PI) / 180);
-  ctx.fillStyle = 'rgba(196, 196, 196, 0.4)';
-  ctx.fillRect(-box.outerW / 2, -box.outerH / 2, box.outerW, box.outerH);
-  ctx.restore();
+function drawPieceHover(ctx, box, wash) {
+  // The wash confirms which piece the cursor is over. A finger has no cursor,
+  // so on touch the badge is shown for the SELECTED piece instead and the wash
+  // is left off — it would otherwise sit there permanently greying out the
+  // artwork the user is trying to look at.
+  if (wash) {
+    ctx.save();
+    ctx.translate(box.cx, box.cy);
+    ctx.rotate((box.rot * Math.PI) / 180);
+    ctx.fillStyle = 'rgba(196, 196, 196, 0.4)';
+    ctx.fillRect(-box.outerW / 2, -box.outerH / 2, box.outerW, box.outerH);
+    ctx.restore();
+  }
 
   // × badge at the top-left corner removes the piece
   const bx = box.cx - box.bw / 2;
   const by = box.cy - box.bh / 2;
   drawXBadge(ctx, bx, by);
-  return { x: bx, y: by };
+  return { x: bx, y: by, i: box.i };
+}
+
+// Which piece currently offers its remove badge.
+//
+// On a mouse that is whatever is under the cursor. On touch it is the selected
+// piece — the one the piece bar is already open for. Without this a phone had
+// no way at all to take a piece down: the badge needs a hover it can never
+// perform, and the piece bar's own Remove button was clipped off the bottom of
+// the bar (see the max-height note in css/style.css).
+function chipPieceIndex() {
+  if (state.hoverPiece != null) return state.hoverPiece;
+  if (coarsePointer() && state.selected != null) return state.selected;
+  return null;
 }
 
 function normRect(a, b) {
@@ -725,8 +868,17 @@ function drawWorkspace() {
   const { w: W, h: H } = canvasScale();
   canvas.width = W;
   canvas.height = H;
-  // pin the display size so overlays anchor to the photo, not the page width
+  // Pin the display size so overlays anchor to the photo, not the page width.
+  //
+  // The height is pinned as well as the width. Only the width used to be, which
+  // left the element's height to the attribute: if anything ever squeezed the
+  // canvas narrower than canvas.width (the stylesheet's max-width: 100%, say),
+  // the picture stretched and every getBoundingClientRect hit test skewed with
+  // it, silently. Setting both makes clientWidth/canvas.width and
+  // clientHeight/canvas.height the same number by construction, which is the
+  // invariant frac() and pxPoint() are built on.
   canvas.style.width = `${W}px`;
+  canvas.style.height = `${H}px`;
   $('work-wrap').style.width = `${W}px`;
   const ctx = canvas.getContext('2d');
   ctx.drawImage(state.room.img, 0, 0, W, H);
@@ -871,9 +1023,10 @@ function drawWorkspace() {
   }
 
   state.chipBox = null;
-  if (state.hoverPiece != null) {
-    const box = state.pieceBoxes.find((b) => b.i === state.hoverPiece);
-    if (box) state.chipBox = drawPieceHover(ctx, box);
+  const chipOn = chipPieceIndex();
+  if (chipOn != null) {
+    const box = state.pieceBoxes.find((b) => b.i === chipOn);
+    if (box) state.chipBox = drawPieceHover(ctx, box, chipOn === state.hoverPiece);
   }
 
   const d = state.drag;
@@ -1073,13 +1226,29 @@ async function loadDemoAutoDetect() {
   startWallWizard(lines);
 }
 
+// The detector's progress line, with the size honest on a phone.
+//
+// walldetect.js pulls ~13MB of wasm runtime and a ~15MB model before it can say
+// anything about the wall. On a laptop that is a pause; on cellular it is a
+// real decision, and the stock copy ("fetching the wall detector (one-time,
+// ~15 MB)") names only half of it. The wait is worth announcing rather than
+// leaving someone staring at an unchanged photo for a minute.
+function detectHint(text) {
+  if (coarsePointer() && /fetching the wall detector/.test(text)) {
+    setHint('finding your wall — this first run downloads about 28 MB, '
+      + 'best on wi-fi. It is cached afterwards, and your photo never leaves this device.');
+    return;
+  }
+  setHint(text);
+}
+
 // Live detection for USER-UPLOADED rooms: SegFormer runs entirely in the
 // browser (the photo never leaves the device), then the same wizard the demo
 // uses takes over. Any failure falls back to the manual tracing flow.
 async function uploadAutoDetect() {
   try {
     const det = await Promise.race([
-      detectRoom(state.room.img, setHint),
+      detectRoom(state.room.img, detectHint),
       new Promise((_, rej) => setTimeout(() => rej(new Error('detection timed out')), 120000)),
     ]);
     if (!det || !det.lines) { manualWallPrompt(); return; }
@@ -1213,6 +1382,17 @@ function demoEyeHandoff() {
   setTimeout(() => bar.classList.remove('attn'), 6800);
 }
 
+// The eye tip is an idle hint. The moment a tool is actually opened it is
+// stale, and on a phone it is worse than stale: it sits directly over the
+// occlusion sub-tools that open under the toolbar, at a higher z-index, so it
+// covers the very buttons the user just reached for.
+function dismissEyeTip() {
+  document.querySelectorAll('.eye-tip').forEach((t) => {
+    t.classList.remove('show');
+    setTimeout(() => t.remove(), 450);
+  });
+}
+
 // A small transient note anchored under the eye icon.
 function showEyeTip(text) {
   const eye = $('show-markings');
@@ -1224,8 +1404,17 @@ function showEyeTip(text) {
   wrap.appendChild(tip);
   const er = eye.getBoundingClientRect();
   const wr = wrap.getBoundingClientRect();
-  tip.style.top = `${er.bottom - wr.top + 10}px`;
-  tip.style.right = `${Math.max(4, wr.right - er.right - 10)}px`;
+  if (coarsePointer()) {
+    // On a phone the toolbar is below the photo rather than on it, and wraps
+    // onto two rows, so "just under the eye" lands on top of the next row of
+    // buttons. Clear the whole toolbar instead. Centred, too: the row is
+    // centred there, so there is no right-hand corner to hang off.
+    tip.classList.add('eye-tip-below');
+    tip.style.top = `${$('workspace-actions').getBoundingClientRect().bottom - wr.top + 10}px`;
+  } else {
+    tip.style.top = `${er.bottom - wr.top + 10}px`;
+    tip.style.right = `${Math.max(4, wr.right - er.right - 10)}px`;
+  }
   requestAnimationFrame(() => tip.classList.add('show'));
   setTimeout(() => {
     tip.classList.remove('show');
@@ -1998,6 +2187,7 @@ function setMaskMode(mode) {
   $('mask-erase').classList.toggle('active', mode === 'erase');
   if (mode) {
     $('wand-nudge').hidden = true;
+    dismissEyeTip();
     setHint(mode === 'wand'
       ? 'click objects in front of the wall: the shade lifts off them; ✓ when finished'
       : mode === 'brush' ? 'paint the wall shade back where art may hang'
@@ -4852,7 +5042,12 @@ async function renderStudio() {
   $('studio-list').replaceChildren(...(listings.length ? listings.map((l) => {
     const card = document.createElement('div');
     card.className = 'listing-card clickable';
-    const editable = ['draft', 'changes_requested'].includes(l.status);
+    // Live and paused pieces are editable too: a better crop, or the detail
+    // shot they wish they had taken, should not cost them the listing's
+    // comments and saves. `submitted` stays out, because editing a listing
+    // while a moderator is looking at it means they approve something else.
+    const editable = ['draft', 'changes_requested', 'live', 'paused'].includes(l.status);
+    const submittable = ['draft', 'changes_requested'].includes(l.status);
     const shots = (l.photos ?? []).length;
     card.innerHTML = `
       <div class="lc-shot">
@@ -4864,12 +5059,15 @@ async function renderStudio() {
         <span class="lc-line">${l.price_cents ? `$${(l.price_cents / 100).toLocaleString('en-US')}` : 'no price yet'}
           ${l.width_cm ? ` · ${fmtDims(l.width_cm, l.height_cm)}` : ''}</span>
         <span class="status-pill st-${l.status}">${LISTING_STATUS_LABEL[l.status] ?? l.status}</span>
+        ${l.pendingPhotos ? `<span class="status-pill st-submitted">${l.pendingPhotos} photo${l.pendingPhotos === 1 ? '' : 's'} in review</span>` : ''}
+        ${l.pendingPhotos && l.approvedPhotos ? `<span class="lc-note">your ${l.approvedPhotos === 1 ? 'current photo stays' : 'current photos stay'} on the listing until then</span>` : ''}
+        ${l.rejectedPhotos ? `<span class="status-pill st-changes_requested">${l.rejectedPhotos} photo${l.rejectedPhotos === 1 ? '' : 's'} not approved</span>` : ''}
         ${engagementLine(l)}
         ${l.status === 'changes_requested' ? feedbackList(l) : ''}
       </div>
       <div class="lc-actions">
         ${editable ? '<button class="ghost-btn" data-act="edit">edit</button>' : ''}
-        ${editable ? '<button class="ghost-btn" data-act="submit">submit</button>' : ''}
+        ${submittable ? '<button class="ghost-btn" data-act="submit">submit</button>' : ''}
         ${l.status === 'live' ? '<button class="ghost-btn" data-act="pause">pause</button>' : ''}
         ${l.status === 'paused' ? '<button class="ghost-btn" data-act="resume">resume</button>' : ''}
         ${l.status !== 'sold' ? '<button class="ghost-btn" data-act="archive">archive</button>' : ''}
@@ -5560,6 +5758,7 @@ function studioOrderCard(o, mine = {}) {
 // A quiet, self-contained toast for one-off confirmations (no CSS dependency).
 function showFlash(msg) {
   const el = document.createElement('div');
+  el.className = 'ajw-bottom-float'; // lifted clear of the mobile action bar
   el.textContent = msg;
   el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);'
     + 'background:#1c1c1c;color:#fff;padding:12px 18px;border-radius:10px;font-size:.9rem;'
@@ -6362,7 +6561,14 @@ function openNotification(n) {
   try { u = new URL(n.href, location.origin); } catch { return; }
   const tab = u.searchParams.get('tab');
   const work = u.searchParams.get('work');
+  // Backstage has sub-tabs and opens on analytics. Notifications have been
+  // linking to ?admin=moderation since v26 and nothing read it, so every report
+  // notification landed on the visitor charts and left the reader to find the
+  // queue themselves.
+  const sub = u.searchParams.get('admin');
+  if (sub) adminSub = sub;
   if (tab) switchTab(tab);
+  if (sub && tab === 'admin') showAdminSub(sub);
   if (work) {
     const it = exploreItems().find((o) => String(o.id) === work);
     if (it) openArtPop(it);
@@ -6745,6 +6951,8 @@ function modReportCard(r) {
   return card;
 }
 
+let modPhotos = [];
+
 async function renderModeration() {
   let modReports = [];
   let modBugs = [];
@@ -6753,6 +6961,7 @@ async function renderModeration() {
     if (!r.ok) { switchTab('match'); return; }
     const d = await r.json();
     modPending = d.pending ?? [];
+    modPhotos = d.mediaPending ?? [];
     modFeedbackItems = d.feedbackItems ?? {};
     modReports = d.reports ?? [];
     modBugs = d.bugs ?? [];
@@ -6796,6 +7005,15 @@ async function renderModeration() {
         { className: 'pf-empty', textContent: 'nothing open' })]),
       ...[shelf('icebox', iced), shelf('fixed', done)].filter(Boolean),
     );
+  }
+
+  // Photographs waiting on listings that are still live. Rendered above the
+  // early return below, for the reason the reports panel is: an empty listing
+  // queue must not hide work that is waiting somewhere else.
+  $('mod-photos').hidden = !modPhotos.length;
+  if (modPhotos.length) {
+    $('mod-photos-count').textContent = String(modPhotos.length);
+    $('mod-photos-list').replaceChildren(...modPhotos.map(modPhotoCard));
   }
 
   // drop anything that has left the queue since the last selection
@@ -6882,6 +7100,71 @@ function modCard(p) {
   card.querySelector('[data-act="feedback"]').addEventListener('click', () => openModFeedback([p.id]));
   card.querySelectorAll('[data-act="expand"]').forEach((el) =>
     el.addEventListener('click', () => toggleModDetail(card, p)));
+  return card;
+}
+
+// A live listing with new photographs on it. Deliberately NOT the same card as
+// modCard: the decision here is about the photographs, the piece is selling
+// either way, and approve/decline must not sit where the muscle memory for
+// "approve this listing" is.
+function modPhotoCard(p) {
+  const card = document.createElement('div');
+  card.className = 'listing-card mod-card mod-photocard';
+  card.dataset.id = p.id;
+  const fresh = p.media.filter((m) => m.state === 'pending');
+  // Explicitly approved, not "everything that is not pending": that reading put
+  // photographs this queue had already REJECTED under a heading saying they
+  // were approved and live, which is the opposite of what happened to them.
+  const settled = p.media.filter((m) => m.state === 'approved');
+  const declined = p.media.filter((m) => m.state === 'rejected');
+  const replacing = p.media.filter((m) => m.state === 'pending' && m.replacesId).length;
+  const strip = (list, cls) => list.map((m, i) => `
+    <figure class="shot ${cls}" data-i="${i}" title="${esc(m.role || '')}">
+      <img src="${esc(m.thumb)}" alt="">
+      <figcaption>${esc(m.role || '')}</figcaption>
+    </figure>`).join('');
+  card.innerHTML = `
+    <div class="mod-row">
+      <div class="lc-body">
+        <b>${esc(p.title || 'untitled')}</b>
+        <span class="lc-line">${esc(p.artist || p.artistEmail)} · still live${p.priceCents ? ` · $${(p.priceCents / 100).toLocaleString('en-US')}` : ''}</span>
+        <span class="lc-line">${fresh.length} new · ${settled.length} already approved</span>
+      </div>
+      <div class="lc-actions">
+        <button class="btn small solid go" data-act="ok">add ${fresh.length === 1 ? 'the photo' : 'these photos'}</button>
+        <button class="ghost-btn" data-act="no">decline</button>
+      </div>
+    </div>
+    <div class="mod-photostrips">
+      <div><h4>${replacing ? 'new, replacing a live photo' : 'new'}</h4><div class="shot-strip">${strip(fresh, 'is-new')}</div></div>
+      ${settled.length ? `<div><h4>approved and live</h4><div class="shot-strip">${strip(settled, 'is-live')}</div></div>` : ''}
+      ${declined.length ? `<div><h4>previously declined</h4><div class="shot-strip">${strip(declined, 'is-declined')}</div></div>` : ''}
+    </div>`;
+  const strips = card.querySelectorAll('.shot-strip');
+  [fresh, settled, declined].filter((g) => g.length).forEach((g, i) => {
+    if (strips[i]) wireShotStrip(strips[i], g);
+  });
+  const decide = async (decideAs) => {
+    // `?? ''` turned the cancel (null) into an empty note before anything could
+    // test for it, so the check below could never fire and Escape declined the
+    // photograph anyway. The raw answer is kept until it has been read.
+    let note = '';
+    if (decideAs === 'decline') {
+      const asked = declineFromPrompt(
+        prompt('Why not? The artist sees this. Leave blank to say nothing.'));
+      if (!asked.send) return;              // cancelled: no request, no decision
+      note = asked.note;
+    }
+    const r = await fetch('/api/admin', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'photos', id: p.id, decide: decideAs, note }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) alert(d.error ?? 'that didn’t work');
+    renderModeration();
+  };
+  card.querySelector('[data-act="ok"]').addEventListener('click', () => decide('approve'));
+  card.querySelector('[data-act="no"]').addEventListener('click', () => decide('decline'));
   return card;
 }
 
@@ -8864,8 +9147,10 @@ function initWorkspaceInteractions() {
   const resultsHit = (e) => {
     const p = pxPoint(e);
     if (state.chipBox) {
-      if (Math.hypot(p.x - state.chipBox.x, p.y - state.chipBox.y) <= 14) {
-        return { type: 'chip', i: state.hoverPiece };
+      // the badge's own index, not state.hoverPiece: on touch the badge belongs
+      // to the selected piece and nothing is ever hovered
+      if (Math.hypot(p.x - state.chipBox.x, p.y - state.chipBox.y) <= hit(14)) {
+        return { type: 'chip', i: state.chipBox.i };
       }
     }
     if (state.rulerHit?.label) {
@@ -8874,13 +9159,13 @@ function initWorkspaceInteractions() {
         return { type: 'ruler-label' };
       }
     }
-    if (state.rulerHit && distToSeg(p, state.rulerHit.seg) <= 9) {
+    if (state.rulerHit && distToSeg(p, state.rulerHit.seg) <= hit(9)) {
       return { type: 'ruler-line' };
     }
     if (state.target) {
       const corners = targetCorners(state.target, canvas.width, canvas.height);
       for (let k = 0; k < 4; k++) {
-        if (Math.hypot(p.x - corners[k][0], p.y - corners[k][1]) <= 12) {
+        if (Math.hypot(p.x - corners[k][0], p.y - corners[k][1]) <= hit(12)) {
           return { type: 'corner', corner: k };
         }
       }
@@ -8897,7 +9182,7 @@ function initWorkspaceInteractions() {
         [g.cx - g.gw / 2, g.cy - g.gh / 2], [g.cx + g.gw / 2, g.cy - g.gh / 2],
         [g.cx + g.gw / 2, g.cy + g.gh / 2], [g.cx - g.gw / 2, g.cy + g.gh / 2],
       ]) {
-        if (Math.hypot(p.x - gx, p.y - gy) <= 12) {
+        if (Math.hypot(p.x - gx, p.y - gy) <= hit(12)) {
           return { type: 'gcorner', i: g.i, right: p.x > g.cx };
         }
       }
@@ -8917,6 +9202,11 @@ function initWorkspaceInteractions() {
   let peekTimer = null;
   const updateActionPeek = (e) => {
     const bar = $('workspace-actions');
+    // Never on touch: the fade exists so icons sitting ON the photo yield to a
+    // cursor crossing the wall behind them, and on a phone the toolbar is not
+    // on the photo at all (see css/style.css). Fading it there would just make
+    // the only editor controls flicker away under the finger that reached them.
+    if (coarsePointer()) { bar.classList.remove('peek'); return; }
     // never fade while the mask tools are open — the user needs those icons
     if (!state.demoWizard || bar.hidden || state.maskMode) { bar.classList.remove('peek'); return; }
     const r = bar.getBoundingClientRect();
@@ -8976,7 +9266,7 @@ function initWorkspaceInteractions() {
       let p = frac(e);
       const pp = pxPoint(e);
       const near = (state.wallSeg ?? []).find((q) =>
-        Math.hypot(pp.x - q.x, pp.y - q.y) <= 14);
+        Math.hypot(pp.x - q.x, pp.y - q.y) <= hit(14));
       if (near) p = { x: near.x / canvas.width, y: near.y / canvas.height };
       state.drag = { start: p, cur: p, line: true };
       drawWorkspace();
@@ -8985,10 +9275,12 @@ function initWorkspaceInteractions() {
     // outside line mode the white endpoint nodes are grabbable
     if (state.wallSeg && state.markAlpha > 0.5 && !state.maskMode) {
       const pp = pxPoint(e);
-      const end = state.wallSeg.find((q) => Math.hypot(pp.x - q.x, pp.y - q.y) <= 12);
+      const end = state.wallSeg.find((q) => Math.hypot(pp.x - q.x, pp.y - q.y) <= hit(12));
       if (end) {
         pushUndo();
-        // grab every endpoint sharing this corner so joined lines move together
+        // grab every endpoint sharing this corner so joined lines move together.
+        // This radius is NOT scaled for touch: it asks which endpoints are the
+        // same corner, which is a fact about the wall, not about the pointer.
         state.wallDrag = { ends: state.wallSeg.filter((q) =>
           Math.hypot(q.x - end.x, q.y - end.y) <= 10) };
         canvas.setPointerCapture(e.pointerId);
@@ -9266,7 +9558,7 @@ function initWorkspaceInteractions() {
       // ends snap onto nearby existing nodes (any wall) so corners join cleanly
       const snap = (pt) => {
         const near = (state.wallSeg ?? []).find((q) =>
-          Math.hypot(pt.x * W - q.x, pt.y * H - q.y) <= 16);
+          Math.hypot(pt.x * W - q.x, pt.y * H - q.y) <= hit(16));
         return near ? { x: near.x / W, y: near.y / H } : pt;
       };
       const a = snap(d.start), b = snap(d.cur);
@@ -9481,8 +9773,19 @@ function initWorkspaceInteractions() {
     setMaskMode('wand');
   });
 
+  // A phone fires resize every time the URL bar slides away. viewportHeight()
+  // already refuses to move for that, so the recomputed size is identical and
+  // the redraw would be pure churn — and a redraw is not free here: it reassigns
+  // canvas.width, which clears the bitmap and repaints the photo, every warped
+  // piece and the occlusion pass. Redraw only when the size actually changed.
+  let lastCanvasSize = '';
   window.addEventListener('resize', () => {
-    if (state.step !== 'upload') drawWorkspace();
+    if (state.step === 'upload') return;
+    const { w, h } = canvasScale();
+    const size = `${w}x${h}`;
+    if (size === lastCanvasSize) return;
+    lastCanvasSize = size;
+    drawWorkspace();
   });
 }
 
@@ -9892,129 +10195,21 @@ function firstPaintReady(root, n = 8, budgetMs = 550) {
 // --- tabs & init -----------------------------------------------------------------------
 
 // --- first-party analytics (anonymous, privacy-respecting) ----------------------------
-// A random visitor id lives in localStorage (stable across revisits); a session
-// id is minted per load. Events batch to /api/track, which stamps coarse geo at
-// the edge. No PII, no IPs — just how people move through the demo.
-const analytics = (() => {
-  let visitor, session, isNew = false, curTab = 'match', device = 'desktop';
-  let activeMs = 0, activeSince = null; // engaged time: only while the tab is visible
-  let queue = [], timer = null;
-  const engaged = () => activeMs + (activeSince ? Date.now() - activeSince : 0);
-  const rid = () => { try { return crypto.randomUUID(); }
-    catch { return `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; } };
-  const isMobile = () => /Mobi|Android|iPhone|iPad|iPod|Windows Phone|BlackBerry|Opera Mini|IEMobile/i.test(navigator.userAgent || '')
-    || (window.matchMedia && window.matchMedia('(max-width: 820px)').matches) || window.innerWidth < 820;
-  function flush(beacon) {
-    if (!queue.length || !visitor) return;
-    const events = queue; queue = [];
-    const body = JSON.stringify({ visitor, session, newv: isNew ? 1 : 0, device,
-      ref: document.referrer || '', wd: navigator.webdriver ? 1 : 0, events });
-    isNew = false; // only the first batch of a new browser is flagged new
-    try {
-      if (beacon && navigator.sendBeacon) navigator.sendBeacon('/api/track', new Blob([body], { type: 'text/plain' }));
-      // The server recognises us from the session cookie and answers
-      // skipped:'own'. Nothing more from this browser is worth sending for the
-      // rest of the page's life. Not persisted: the exclusion lives server-side
-      // in own_visitors, and writing aj_notrack here would silently tick the
-      // "don't count my visits" box that nobody ticked.
-      else fetch('/api/track', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => { if (d && d.skipped === 'own') { queue = []; visitor = undefined; } })
-        .catch(() => {});
-    } catch { /* never let tracking break the page */ }
-  }
-  function push(type, name, extra) {
-    if (!visitor) return;
-    queue.push({ t: Date.now(), type, name: name || null, frm: extra?.frm ?? null,
-      path: location.hash || location.pathname, dur: extra?.dur });
-    if (queue.length >= 12) flush(false);
-    else if (!timer) timer = setTimeout(() => { timer = null; flush(false); }, 4000);
-  }
-  return {
-    init() {
-      device = isMobile() ? 'mobile' : 'desktop';
-      // NB: this used to add `mobile-gated` to <html>, left over from when the
-      // whole app was blocked on phones. That class still carried
-      // `body { overflow: hidden }`, so mobile could not scroll at all.
-      // Desktop-only views are gated per view in switchTab() now, and the
-      // landing pageview below is named for the view actually on screen —
-      // it used to be hardcoded 'mobile (blocked)' from the same dead gate.
-      // ?notrack=1 sets the opt-out on this device and ?notrack=0 clears it, so
-      // it can be done on a phone without going through backstage. The checkbox
-      // in the analytics toolbar sets the same flag.
-      try {
-        const nt = new URLSearchParams(location.search).get('notrack');
-        if (nt === '1') localStorage.setItem('aj_notrack', '1');
-        else if (nt === '0') localStorage.removeItem('aj_notrack');
-      } catch { /* ignore */ }
-      let noTrack = false;
-      try { noTrack = localStorage.getItem('aj_notrack') === '1'; } catch { /* ignore */ }
-      if (noTrack) return; // this browser opted out — mobile gate still applies, but nothing is tracked
-      // A driven browser is a test run, not a visit. The server treats this as
-      // a bot signal too; returning here saves the request entirely.
-      if (navigator.webdriver) return;
-      try {
-        visitor = localStorage.getItem('aj_vid');
-        if (!visitor) { visitor = rid(); isNew = true; localStorage.setItem('aj_vid', visitor); }
-      } catch { visitor = rid(); isNew = true; } // private mode: still track this session
-      session = rid();
-      activeSince = document.hidden ? null : Date.now();
-      push('pageview', curTab, { frm: null }); // curTab is already the landing view: init() routes before this runs
-      setInterval(() => { if (!document.hidden) push('heartbeat', curTab); }, 25000); // bounds the visit span
-      // dur = ENGAGED time (tab visible), not wall-clock — a pinned background
-      // tab stops accruing the moment it's hidden
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-          if (activeSince) { activeMs += Date.now() - activeSince; activeSince = null; }
-          push('end', curTab, { dur: engaged() });
-          flush(true);
-        } else if (!activeSince) {
-          activeSince = Date.now();
-        }
-      });
-      window.addEventListener('pagehide', () => {
-        if (activeSince) { activeMs += Date.now() - activeSince; activeSince = null; }
-        push('end', curTab, { dur: engaged() });
-        flush(true);
-      });
-      document.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-t], .tab, button, a, [role="button"]');
-        if (!el) return;
-        const label = el.getAttribute('data-t') || (el.dataset && el.dataset.tab && `tab:${el.dataset.tab}`)
-          || el.id || (el.textContent || '').trim().slice(0, 40) || el.tagName.toLowerCase();
-        push('click', label, { frm: curTab });
-      }, true);
-    },
-    page(name, from) { push('pageview', name, { frm: from ?? null }); curTab = name; },
-    tab() { return curTab; },
-    mobile() { return device === 'mobile'; },
-    excluded() { try { return localStorage.getItem('aj_notrack') === '1'; } catch { return false; } },
-    setExcluded(on) {
-      try { on ? localStorage.setItem('aj_notrack', '1') : localStorage.removeItem('aj_notrack'); } catch { /* ignore */ }
-      if (on) { queue = []; visitor = undefined; } // stop sending immediately for the rest of this session
-    },
-  };
-})();
+// Anonymous visitor/session ids, batched events, engaged time, and the
+// opt-out now live in js/analytics-controller.js. The shell keeps one
+// instance and calls it exactly as it did when the code was inline here.
+const analytics = createAnalyticsController();
 
-// Views that genuinely need a pointer and a wide canvas. Everything else works
-// on a phone. Match My Room runs in-browser wall detection and drag-to-place on
-// a canvas; the admin analytics tables are far too wide to read on one.
-const DESKTOP_ONLY = {
-  match: '<b>Mobile version coming soon.</b><br>Match My Room detects your walls and '
-    + 'lets you drag artwork into place, which needs a bigger screen for now. '
-    + 'Open ajiwai on a laptop to try it.',
-  rooms: '<b>Mobile version coming soon.</b><br>Your saved rooms live inside '
-    + 'Match My Room, which needs a bigger screen for now.',
-  // Backstage is deliberately NOT gated: checking who redeemed an invite from a
-  // phone is a real need during the artist drive. The wide tables scroll.
-};
-const isNarrow = () => window.innerWidth < 820;
+// Which views need a pointer and a wide canvas, and the breakpoint that
+// decides, are app-shell rules now (see js/app-shell.js). This is the shell's
+// own handle on the same breakpoint, for the few places that ask directly.
+const isNarrow = () => isNarrowWidth(window.innerWidth);
 
 function showDesktopOnly(msg) {
   const gate = $('mobile-gate');
   const text = $('mg-text');
-  // DESKTOP_ONLY messages are authored here, never user input, so the small
-  // amount of markup in them is intentional.
+  // The desktop-only messages are authored in js/app-shell.js, never user
+  // input, so the small amount of markup in them is intentional.
   if (text) text.innerHTML = msg;
   gate.classList.add('inline');
   gate.hidden = false;
@@ -10051,7 +10246,7 @@ window.addEventListener('resize', () => {
 function switchTab(name) {
   const prev = analytics.tab();
   const seq = ++viewSeq;
-  for (const v of ['match', 'gallery', 'profile', 'saved', 'taste', 'studio', 'artist', 'admin', 'rooms', 'orders', 'settings']) {
+  for (const v of VIEWS) {
     const el = $(`${v}-view`);
     el.hidden = v !== name;
     // A view that was mid-settle when we left it never gets its reveal, because
@@ -10061,23 +10256,20 @@ function switchTab(name) {
   }
   // A narrow screen gets an explanation in place of the view, not a dead end:
   // the header stays usable so they can go somewhere that does work.
-  if (isNarrow() && DESKTOP_ONLY[name]) {
+  const gateMessage = desktopOnlyMessage(name, window.innerWidth);
+  if (gateMessage) {
     $(`${name}-view`).hidden = true;
-    showDesktopOnly(DESKTOP_ONLY[name]);
+    showDesktopOnly(gateMessage);
   } else {
     hideDesktopOnly();
   }
   document.querySelectorAll('.tab').forEach((t) =>
     t.classList.toggle('active', t.dataset.tab === name));
 
-  // The artist's room is the one view that owns the whole page: it starts at
-  // the top of the document behind a floating header and always reaches the
-  // fold. Read the view's own hidden flag rather than the name, so a narrow
-  // screen showing the desktop-only notice instead never enters room mode.
   // A preview belongs to the room. Walking out of the room ends it, and must
   // not drag the editor along to the page they walked to.
   if (name !== 'artist') dismissRoomPreview();
-  const inRoom = name === 'artist' && !$('artist-view').hidden;
+  const inRoom = isRoomFull(name, $('artist-view').hidden);
   document.body.classList.toggle('room-full', inRoom);
   if (inRoom) measureHeader();
 
@@ -10107,15 +10299,8 @@ function switchTab(name) {
     setTimeout(reveal, 1200);
   }
   if (name !== prev) analytics.page(name, prev);
-  // Record where you are, so a refresh comes back here instead of falling back
-  // to whichever tab happens to be marked active in app.html (Match My Room).
-  // It also makes every tab linkable, which the landing page already assumes.
-  const url = new URL(location.href);
-  if (url.searchParams.get('tab') !== name) {
-    url.searchParams.set('tab', name);
-    if (name !== 'artist') url.searchParams.delete('artist');
-    history.replaceState({}, '', url);
-  }
+  const url = nextRouteUrl(location.href, name);
+  if (url) history.replaceState({}, '', url);
 }
 
 function init() {
@@ -10123,9 +10308,6 @@ function init() {
     t.addEventListener('click', () => switchTab(t.dataset.tab)));
   $('site-logo')?.addEventListener('click', () => { window.location.href = '/'; }); // logo → landing
   const boot = new URLSearchParams(location.search);
-  if (boot.get('tab') === 'artist' && boot.get('artist')) {
-    openArtistView(boot.get('artist'));   // a shared room link walks straight in
-  } else if (boot.get('tab')) switchTab(boot.get('tab'));
   // Mobile used to bail out of init() entirely, which left the auth UI unwired
   // and the catalogue unloaded — the whole app was dead behind the blanket
   // gate. The wiring below is harmless on a phone (it binds elements that
@@ -10135,14 +10317,15 @@ function init() {
   // Routed here, before analytics.init(), so the landing pageview is named for
   // the view the phone actually gets. An explicit ?tab wins: studio and
   // backstage work fine on a phone.
-  if (isNarrow() && !boot.get('tab')) switchTab('gallery'); // land somewhere that works, not a wall
-  // rotating a phone, or dragging a desktop window narrow, re-evaluates the gate
-  let lastNarrow = isNarrow();
-  window.addEventListener('resize', () => {
-    if (isNarrow() === lastNarrow) return;
-    lastNarrow = isNarrow();
-    switchTab(analytics.tab() || 'gallery');
-  });
+  const route = initialRoute(location.search, { narrow: isNarrow() });
+  if (route.openArtist) openArtistView(route.artist); // a shared room link walks straight in
+  else if (route.view) switchTab(route.view);
+  // No width listener re-runs switchTab any more. It existed only to
+  // re-evaluate the desktop gate when a phone rotated or a window was dragged
+  // narrow; with no gated views left it would just re-render whatever view you
+  // were on — throwing away Studio's scroll position, or Explore's feed — every
+  // time a phone turned sideways. Views adapt through CSS and the coarse-pointer
+  // branches instead.
   if (boot.get('signin')) {
     try { openAuthPop(); } catch { /* modal not ready */ }
     // Strip it. The landing page links to /app?signin=1, and because this flag

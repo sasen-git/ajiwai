@@ -2,9 +2,10 @@
 //
 // Run before pushing:  npm run check:secrets
 //
-// It reads the STAGED diff rather than the working tree, because the working
-// tree contains .dev.vars, which is gitignored and is exactly where the real
-// values are supposed to live. Only what is staged can actually be pushed.
+// By default it reads the STAGED diff rather than the working tree, because the
+// working tree contains .dev.vars, which is gitignored and is exactly where the
+// real values are supposed to live. Release automation may instead pass
+// --commit or --range to scan the exact revision(s) about to be published.
 //
 // Every pattern matches the SHAPE of a value, never the name of one. The first
 // version of this matched names, and it fired on docs/BEDROCK_CREDENTIALS.md,
@@ -25,11 +26,26 @@ const PATTERNS = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'],
 ];
 
+const argv = process.argv.slice(2);
+const rangeIndex = argv.indexOf('--range');
+const commitIndex = argv.indexOf('--commit');
+const range = rangeIndex >= 0 ? argv[rangeIndex + 1] : '';
+const commit = commitIndex >= 0 ? argv[commitIndex + 1] : '';
+if ((rangeIndex >= 0 && !range) || (commitIndex >= 0 && !commit) || (range && commit)) {
+  console.error('usage: node scripts/check-secrets.mjs [--range A..B | --commit REV]');
+  process.exit(2);
+}
+
 let diff = '';
 try {
-  diff = execFileSync('git', ['diff', '--cached', '-U0'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  const args = range
+    ? ['diff', '--unified=0', range]
+    : commit
+      ? ['show', '--format=', '--unified=0', commit]
+      : ['diff', '--cached', '-U0'];
+  diff = execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
 } catch {
-  console.error('could not read the staged diff');
+  console.error('could not read the requested git diff');
   process.exit(2);
 }
 
@@ -44,7 +60,8 @@ for (const line of diff.split('\n')) {
 }
 
 if (!hits.length) {
-  console.log('nothing credential-shaped is staged');
+  const subject = range ? `range ${range}` : commit ? `commit ${commit}` : 'the staged diff';
+  console.log(`nothing credential-shaped found in ${subject}`);
   process.exit(0);
 }
 

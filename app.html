@@ -160,6 +160,9 @@
       padding: .45rem .7rem; border-radius: 9px; pointer-events: none;
       opacity: 0; transform: translateY(-4px); transition: opacity .4s ease, transform .4s ease; }
     .eye-tip.show { opacity: 1; transform: none; }
+    /* the phone variant clears the wrapped toolbar and centres (see showEyeTip) */
+    .eye-tip.eye-tip-below { left: 0; right: 0; margin: 0 auto; width: max-content;
+      max-width: min(240px, 100%); text-align: center; }
 
     /* piece bar: original open/close feel, quiet rounded card */
     #piece-bar { background: #fff; border: 1px solid transparent; border-radius: 14px;
@@ -271,8 +274,18 @@
       <p id="catalog-status">Loading catalogue…</p>
 
       <div id="dropzone" role="button" tabindex="0" aria-label="Upload a photo of your room">
-        <input type="file" id="room-file" accept="image/*" hidden>
-        <p id="dropzone-hint">Drop a photo of your room<br><span>or click to browse</span></p>
+        <!-- accept="image/*" is what puts "Take Photo" and "Photo Library" in
+             front of an iPhone; deliberately NO capture attribute, which would
+             force the camera and take the library away. .heic/.heif are named
+             as well so the iOS Files picker does not grey them out — Safari
+             decodes them, and handleRoomFile() explains itself on a browser
+             that cannot. -->
+        <input type="file" id="room-file" accept="image/*,.heic,.heif" hidden>
+        <!-- One offer, worded for the device making it. The desktop line is
+             the original, untouched: "drop" and "click" mean nothing to a
+             thumb, and "take one" means nothing to a laptop. -->
+        <p id="dropzone-hint" class="dz-mouse">Drop a photo of your room<br><span>or click to browse</span></p>
+        <p id="dropzone-hint-touch" class="dz-touch">Add a photo of your room<br><span>take one, or choose from your photos</span></p>
       </div>
 
       <div id="demo-hint">
@@ -454,7 +467,10 @@
         </div>
 
         <div id="demo-height" class="inline-pop" hidden>
-          <span>wall auto-detected: fit the nodes; heights are pre-filled at 8 ft (click one to change), then the ✓ above</span>
+          <!-- "the ✓" and not "the ✓ above": the pill floats over the photo on a
+               desktop and is a fixed bar at the foot of the screen on a phone,
+               so naming a direction is wrong in one place or the other. -->
+          <span>wall auto-detected: fit the nodes; heights are pre-filled at 8 ft (click one to change), then the ✓</span>
           <button id="demo-copy-wall" class="ghost-btn" type="button" hidden>copy wall</button>
         </div>
 
@@ -806,6 +822,12 @@
         <div id="mod-reports" hidden>
           <h3 class="mod-sub">Seller reports <span id="mod-reports-count"></span></h3>
           <div id="mod-reports-list"></div>
+        </div>
+        <div id="mod-photos" hidden>
+          <h3 class="mod-sub">New photos on live listings <span id="mod-photos-count"></span></h3>
+          <p class="mod-subnote">These pieces are live and still selling. Only the new
+            photographs are waiting; approving one adds it alongside the others.</p>
+          <div id="mod-photos-list"></div>
         </div>
         <div id="mod-bar" hidden>
           <label class="mod-selall"><input type="checkbox" id="mod-all"> select all</label>

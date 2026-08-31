@@ -445,6 +445,17 @@
     // headline. Measure first, then choose the side that fits; fall back to
     // below only when neither does, which is where the caret flips to point up.
     const r = btn.getBoundingClientRect();
+    // The pill is position: fixed and points at the button with a caret, but it
+    // was only ever re-placed on resize — so once the page scrolled, the button
+    // left and the pill stayed behind in viewport coordinates, parked over
+    // whatever had scrolled under it. (On Match My Room that is the frame
+    // swatches.) A caret aimed at something no longer on screen is not a nudge,
+    // so it goes away with its target and comes back when the header does.
+    if (r.bottom <= 0 || r.top >= window.innerHeight) {
+      hint.classList.add('sh-off');
+      return;
+    }
+    hint.classList.remove('sh-off');
     hint.classList.remove('sh-at-left', 'sh-at-right', 'sh-at-below');
     hint.style.right = 'auto';   // app.js may have set it before the resize
     const GAP = 9;
@@ -469,6 +480,13 @@
   };
   window.addEventListener('resize', placeSigninHint);
   window.addEventListener('orientationchange', () => setTimeout(placeSigninHint, 120));
+  // Scroll matters as much as resize now that the pill hides with its button.
+  // Passive and rAF-coalesced: this runs on every scroll frame of every page.
+  let hintFrame = 0;
+  window.addEventListener('scroll', () => {
+    if (hintFrame) return;
+    hintFrame = requestAnimationFrame(() => { hintFrame = 0; placeSigninHint(); });
+  }, { passive: true });
 
   const paint = (st) => {
     if (document.getElementById('acct-links')) paintLinks(st);

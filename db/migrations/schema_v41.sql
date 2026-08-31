@@ -1,0 +1,56 @@
+-- v41: a replacement photograph, and the approved one it stands to replace.
+--
+-- WHY v40 IS NOT EDITED. It is applied and recorded in schema_migrations under
+-- a content hash; changing those bytes makes apply-schema-remote.mjs refuse the
+-- version outright ("already applied with sha256 X; current file is Y"). The
+-- ledger is right to refuse, so the new fact goes in a new file.
+--
+-- WHAT v40 MISSED. It gave a photograph a review state, which is what lets a
+-- listing stay live while a NEW photograph waits. It did not describe what
+-- happens when the artist REPLACES one. The save path deleted every media row
+-- for the listing and re-inserted the incoming set, so replacing the front
+-- photograph deleted the approved row that buyers were looking at and inserted
+-- a pending one in its place: for as long as review took, a live, buyable piece
+-- had no public photograph at all. The listing survived; the picture did not.
+--
+-- `replaces_id` is the whole model: a pending row names the approved row it is
+-- waiting to take over from. That single link is what the invariants need.
+--
+--   * the predecessor stays APPROVED and public while the replacement is
+--     pending, because nothing has been decided yet;
+--   * approving promotes the pending row and only then retires the row it
+--     names, in one batch, so there is no instant with neither of them public;
+--   * declining touches only the pending row, so the predecessor is untouched
+--     by a decision that was not about it;
+--   * a save that would leave a live listing with no approved photograph is
+--     refused, which is a rule that can only be stated once "the one it
+--     replaces" is written down rather than guessed.
+--
+-- It is an id, not a role and not a position. Roles repeat, arrays reorder, and
+-- both are things the browser sends; a row id is the one thing that identifies
+-- exactly which photograph is being stood in for.
+--
+-- 'retired' joins the vocabulary of the status column from v40 (no schema
+-- change: it is TEXT). A retired row is one that a replacement has taken over
+-- from. It is kept rather than deleted so the swap is reversible for as long as
+-- the artist has not saved again, and the ordinary save-time cleanup removes it
+-- once they have.
+--
+--   approved | pending | rejected | retired
+--
+-- Public reads already filter to `approved` (v40), so retired rows leave the
+-- public site the moment they are retired, with no change to those queries.
+--
+-- Additive: one ADD COLUMN with a default. Existing rows get '' and behave
+-- exactly as before, and every reader COALESCEs, so this can be applied ahead
+-- of the deploy that uses it, per db/migrations/README.md.
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v41.sql --local
+--   node scripts/apply-schema-remote.mjs db/migrations/schema_v41.sql
+-- Verify (column present; no row claims to replace itself; every claim resolves):
+--   SELECT COUNT(*) FROM pragma_table_info('artwork_media') WHERE name='replaces_id';
+--   SELECT COUNT(*) FROM artwork_media WHERE replaces_id = id;
+--   SELECT COUNT(*) FROM artwork_media a WHERE a.replaces_id != ''
+--     AND NOT EXISTS (SELECT 1 FROM artwork_media b WHERE b.id = a.replaces_id);
+
+ALTER TABLE artwork_media ADD COLUMN replaces_id TEXT DEFAULT '';
+    -- the artwork_media.id this pending row is waiting to take over from

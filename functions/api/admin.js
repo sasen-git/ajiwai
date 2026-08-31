@@ -1,5 +1,7 @@
 import { currentUser, isAdmin, json } from '../lib/session.js';
 import { releaseOrder, releaseDuePayouts } from '../lib/payouts.js';
+import { notifyPhotoReview } from '../lib/notify.js';
+import { isPhotoDecision } from '../../js/photo-decision.js';
 import {
   ADMIN_LISTING_TRANSITIONS,
   MODERATION_FEEDBACK_ITEMS as FEEDBACK_ITEMS,
@@ -15,13 +17,32 @@ export { FEEDBACK_ITEMS };
 export async function onRequestGet(context) {
   const user = await currentUser(context);
   if (!isAdmin(context.env, user)) return json({ error: 'admins only' }, 403);
-  const { results } = await context.env.DB.prepare(
+  const LISTING_ROW =
     `SELECT a.*, u.artist_display AS artist_name, u.email AS artist_email,
        (SELECT json_group_array(json_object('key', m.r2_key, 'sort', m.sort,
-          'role', m.role, 'orig', m.orig_key, 'thumb', m.thumb_key))
-        FROM artwork_media m WHERE m.artwork_id = a.id) AS media
-     FROM artworks a JOIN users u ON u.id = a.artist_id
-     WHERE a.status = 'submitted' ORDER BY a.updated_at ASC`).all();
+          'role', m.role, 'orig', m.orig_key, 'thumb', m.thumb_key,
+          'status', COALESCE(m.status, 'approved'),
+          'replacesId', COALESCE(m.replaces_id, '')))
+        FROM artwork_media m
+       WHERE m.artwork_id = a.id
+         AND COALESCE(m.status, 'approved') != 'retired') AS media
+     FROM artworks a JOIN users u ON u.id = a.artist_id`;
+  const { results } = await context.env.DB.prepare(
+    `${LISTING_ROW} WHERE a.status = 'submitted' ORDER BY a.updated_at ASC`).all();
+
+  // Second queue: listings that are already live and have gained a photograph.
+  // The listing itself is not under review — it keeps selling — so it cannot be
+  // found by status, only by the photographs waiting inside it.
+  let mediaPending = [];
+  try {
+    const { results: mp } = await context.env.DB.prepare(
+      `${LISTING_ROW}
+        WHERE a.status IN ('live', 'paused')
+          AND EXISTS (SELECT 1 FROM artwork_media m
+                       WHERE m.artwork_id = a.id AND m.status = 'pending')
+        ORDER BY a.updated_at ASC`).all();
+    mediaPending = mp || [];
+  } catch { /* pre-v40: no status column, so no photo can be waiting */ }
   // Seller reports, written by /api/report (kind 'seller_report'). Without this
   // reader a report was a row and a best-effort email and nothing else — the
   // moderation tab showed no trace of it.
@@ -101,15 +122,12 @@ export async function onRequestGet(context) {
     }));
   } catch { /* table not applied yet: no bugs rather than a broken backstage */ }
 
-  return json({
-    feedbackItems: FEEDBACK_ITEMS,
-    reports,
-    bugs,
-    pending: results.map((a) => {
+  const shape = (a) => {
       let media = [];
       try { media = JSON.parse(a.media || '[]'); } catch { /* none */ }
       return {
         id: a.id,
+        status: a.status,
         title: a.title,
         // artists are grouped in the queue, so the id matters as much as the name
         artistId: a.artist_id,
@@ -150,9 +168,26 @@ export async function onRequestGet(context) {
             thumb: `/api/media/${m.thumb || m.key}`,
             full: `/api/media/${m.orig || m.key}`,
             role: m.role || '',
+            state: m.status || 'approved',
+            // set when this pending photograph is offered in place of one that
+            // is currently public, rather than as an addition to it
+            replacesId: m.replacesId || '',
           })),
+        newPhotos: media.filter((m) => m.status === 'pending').length,
+        replacementPhotos: media.filter((m) => m.status === 'pending' && m.replacesId).length,
       };
-    }),
+  };
+
+  return json({
+    feedbackItems: FEEDBACK_ITEMS,
+    reports,
+    bugs,
+    pending: results.map(shape),
+    // Listings that stay live while a new photograph waits. A separate list, not
+    // merged into `pending`: approving one of these publishes a photo, while
+    // approving a `pending` one publishes a whole listing, and a queue that
+    // blurs those two is a queue where the wrong button is one row away.
+    mediaPending: mediaPending.map(shape),
   });
 }
 
@@ -224,6 +259,84 @@ export async function onRequestPost(context) {
     } catch (e) {
       return json({ error: 'could not queue that report' }, 500);
     }
+  }
+
+  // A photograph added to a listing that is already live.
+  //   { action: 'photos', id, decide: 'approve' | 'decline', note? }
+  //
+  // This does NOT touch the listing's status, and that is the whole point: the
+  // piece stayed live and buyable the entire time its new photograph was
+  // waiting, so approving one publishes a photo rather than a listing. Nothing
+  // here can take a live listing down, which is why it is a separate action
+  // from the transitions below rather than another verb in the same table.
+  if (body.action === 'photos') {
+    const id = String(body.id ?? '').slice(0, 60);
+    // Fail closed. `decide !== 'decline'` read every typo, every missing field
+    // and every unexpected value as APPROVAL: `{decide: 'declien'}` published
+    // the photograph it was meant to reject, and so did a request that forgot
+    // the field. Only the two words are decisions; anything else is a mistake
+    // and changes nothing.
+    if (!isPhotoDecision(body.decide)) {
+      return json({ error: "decide must be exactly 'approve' or 'decline'", reason: 'bad_decision' }, 400);
+    }
+    const approve = body.decide === 'approve';
+    const note = String(body.note ?? '').slice(0, 500);
+    if (!id) return json({ error: 'no listing given' }, 400);
+    const listing = await db.prepare('SELECT * FROM artworks WHERE id = ?').bind(id).first();
+    if (!listing) return json({ error: 'no such listing' }, 404);
+    const now = Date.now();
+    let changed = 0;
+    try {
+      const { results: waiting } = await db.prepare(
+        `SELECT id, replaces_id FROM artwork_media
+          WHERE artwork_id = ? AND status = 'pending'`).bind(id).all();
+      if (!(waiting || []).length) {
+        return json({ error: 'no photos were waiting on that listing' }, 400);
+      }
+      if (approve) {
+        // Promote, then retire what each promoted row replaces, in ONE batch.
+        // The order inside it is the point: the replacement is approved before
+        // its predecessor stops being, so there is no instant in which the
+        // listing has neither. A predecessor is retired only by the row that
+        // actually names it, so an unrelated approved photograph is untouched.
+        const writes = [];
+        for (const row of waiting) {
+          writes.push(db.prepare(
+            "UPDATE artwork_media SET status = 'approved', replaces_id = '' WHERE id = ?")
+            .bind(row.id));
+        }
+        for (const row of waiting) {
+          if (!row.replaces_id) continue;
+          writes.push(db.prepare(
+            `UPDATE artwork_media SET status = 'retired'
+              WHERE id = ? AND artwork_id = ? AND status = 'approved'`)
+            .bind(row.replaces_id, id));
+        }
+        await db.batch(writes);
+      } else {
+        // Declining is a decision about the replacement alone. The predecessor
+        // is not mentioned, so it stays exactly as it was: approved, public,
+        // and still the photograph on the listing.
+        await db.batch(waiting.map((row) => db.prepare(
+          "UPDATE artwork_media SET status = 'rejected' WHERE id = ?").bind(row.id)));
+      }
+      changed = waiting.length;
+    } catch (e) {
+      return json({ error: 'could not update those photos', detail: String(e).slice(0, 200) }, 500);
+    }
+    await db.prepare(
+      `UPDATE moderation_cases SET status = 'resolved', note = ?, actor = ?, resolved_at = ?
+        WHERE kind = 'listing_media' AND subject_id = ? AND status = 'open'`)
+      .bind(note, user.email, now, id).run();
+    // The bell is best-effort, the decision is not: a failed notification must
+    // not leave the photographs in limbo.
+    try {
+      await notifyPhotoReview(db, {
+        artistId: listing.artist_id, workId: id, title: listing.title,
+        approved: approve, note,
+      });
+    } catch (e) { console.log('photo review notification failed', e?.message); }
+    return json({ ok: true, id, photos: changed, decided: approve ? 'approved' : 'rejected' });
   }
 
   // Closing a seller report: status flips, the resolving admin goes in actor —
