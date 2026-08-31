@@ -2014,9 +2014,18 @@ img[data-fade].loaded { opacity: 1; }
 
 .us-body { padding: 1.3rem 1.8rem; overflow-y: auto; flex: 1; }
 .us-lede {
-.us-hint { margin: 0.35rem 0 0; font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
   margin: 0 0 1.2rem; color: var(--muted);
   font-style: italic; font-size: 0.9rem; max-width: 56ch;
+}
+/* Was written INSIDE .us-lede, which native CSS nesting reads as
+   `.us-lede .us-hint`: a selector that matches nothing here, so the shipping
+   note had no styling at all and rendered at body size, in one grid column.
+   Both halves of that are fixed below: it is a note about the fields above it
+   rather than a field, so it spans the form instead of sitting in column one. */
+.us-hint {
+  grid-column: 1 / -1;
+  margin: 0.35rem 0 0; font-size: 0.76rem; color: var(--muted); line-height: 1.45;
+  text-align: center;
 }
 
 /* ---- photo slots ---- */
@@ -2132,7 +2141,11 @@ img[data-fade].loaded { opacity: 1; }
   margin: 1.3rem 0 0.7rem; font-size: 0.88rem; line-height: 1.5;
 }
 .us-confirm input { margin-top: 0.25rem; }
-.us-fine { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.55; max-width: 62ch; }
+/* No max-width: this is the last thing read before "save & submit", and a
+   62ch measure broke it over four short lines in the middle of a dialog twice
+   that wide. Left aligned rather than centred, because it belongs to the
+   confirm checkbox directly above it and starts at the same edge. */
+.us-fine { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.55; }
 
 /* ---- footer ---- */
 .us-foot {

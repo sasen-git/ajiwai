@@ -1,4 +1,4 @@
-import { json, readSession, getCookie } from '../lib/session.js';
+import { json, readSession, getCookie, ownEmails } from '../lib/session.js';
 import { tooMany, clientIp } from '../lib/invites.js';
 
 // First-party analytics ingest. Public (no auth) — it's the tracker. Accepts a
@@ -27,20 +27,101 @@ function looksAutomated(ua, cf, webdriver) {
 // the single largest source of hits, because the opt-out is a localStorage flag
 // and so had to be ticked again on every device and every browser they used.
 // This is the durable form of it: tied to the account, not to the browser.
-// Resolved once per isolate — the admin list is a config value, not user data.
-let adminIds = null;
-async function adminUserIds(env) {
-  if (adminIds) return adminIds;
-  const emails = String(env.ADMIN_EMAILS || '').split(',')
-    .map((e) => e.trim().toLowerCase()).filter(Boolean);
-  if (!emails.length) { adminIds = new Set(); return adminIds; }
+//
+// "Ours" is ADMIN_EMAILS plus OWN_EMAILS, and the second list is the point.
+// Walking the site as an ordinary artist or buyer means signing in as one, and
+// those accounts must NOT be admins or they would see the backstage tab instead
+// of what a real artist sees. They still are not visitors.
+//
+// Both caches are per isolate with a TTL rather than forever. An address on the
+// list belongs to no user row until that account exists, and an isolate that
+// resolved the list first would go on counting a brand new account of ours as a
+// stranger until it happened to be recycled. Five minutes bounds that.
+const LIST_TTL_MS = 5 * 60 * 1000;
+
+let ownIds = null, ownIdsAt = 0;
+let notOurs = new Set();   // ids asked about and answered no, so we ask once
+async function ownUserIds(env) {
+  if (ownIds && Date.now() - ownIdsAt < LIST_TTL_MS) return ownIds;
+  const emails = ownEmails(env);
+  if (!emails.length) { ownIds = new Set(); ownIdsAt = Date.now(); return ownIds; }
   const marks = emails.map(() => '?').join(',');
   try {
     const { results } = await env.DB.prepare(
       `SELECT id FROM users WHERE lower(email) IN (${marks})`).bind(...emails).all();
-    adminIds = new Set((results || []).map((r) => r.id));
-  } catch { adminIds = new Set(); }
-  return adminIds;
+    ownIds = new Set((results || []).map((r) => r.id));
+    ownIdsAt = Date.now();
+    notOurs = new Set();
+  } catch { /* keep the previous answer rather than counting ourselves */ }
+  return ownIds || new Set();
+}
+
+// The list above answers "is this one of the ids we already knew about", and
+// that is not the same question. A NEW account of ours has no id in it until
+// the cache next refreshes, and the first minutes of a new test account are
+// exactly when it is being walked around the site. So a signed-in id we do not
+// recognise is looked up once, by id, and the answer is remembered either way:
+// a yes joins the set, a no joins notOurs and is never asked again. One extra
+// read per signed-in person per isolate buys exactness instead of a window.
+async function isOurs(env, userId) {
+  const ids = await ownUserIds(env);
+  if (ids.has(userId)) return true;
+  if (notOurs.has(userId)) return false;
+  let email = null;
+  try {
+    const row = await env.DB.prepare('SELECT lower(email) AS email FROM users WHERE id = ?')
+      .bind(userId).first();
+    email = row?.email || null;
+  } catch { return false; }   // unknown, and NOT cached: ask again next time
+  if (email && ownEmails(env).includes(email)) { ids.add(userId); return true; }
+  if (notOurs.size > 5000) notOurs = new Set();   // bounded; it is a cache, not a record
+  notOurs.add(userId);
+  return false;
+}
+
+// Browsers already proven to be ours (own_visitors, v39). Read as a whole set
+// because it is a handful of rows and the alternative is a D1 lookup on every
+// hit the site takes. A claim made in another isolate is honoured within the
+// TTL; the one that made it applies it immediately.
+let ownVis = null, ownVisAt = 0;
+async function ownVisitors(env) {
+  if (ownVis && Date.now() - ownVisAt < LIST_TTL_MS) return ownVis;
+  try {
+    const { results } = await env.DB.prepare(
+      'SELECT visitor FROM own_visitors LIMIT 5000').all();
+    ownVis = new Set((results || []).map((r) => r.visitor));
+    ownVisAt = Date.now();
+  } catch { /* pre-v39, or D1 hiccup: the signed-in check below still holds */
+    if (!ownVis) ownVis = new Set();
+  }
+  return ownVis;
+}
+
+// Signing in is what proves the browser is ours, and it usually happens partway
+// through a visit: home page, gallery, storefront, THEN sign in. Recording the
+// visitor id here is what makes the whole visit ours, the earlier anonymous
+// half included, because the admin readout filters on this table rather than on
+// user_id. It also carries to the next visit from the same browser, when we may
+// never sign in at all.
+//
+// The write is re-asserted every LIST_TTL_MS rather than once per isolate. The
+// row can go away underneath us: "not me" in backstage deletes it, and that
+// runs in a different isolate, which cannot reach into this one's cache. A
+// claim that was skipped forever on the strength of a stale Set would leave the
+// browser recorded as unclaimed and un-hidden until the isolate died. Costs one
+// INSERT OR IGNORE per browser per five minutes, and only while signed in.
+const claimedAt = new Map();   // visitor -> when we last wrote the row
+async function claimVisitor(env, visitor, userId) {
+  const last = claimedAt.get(visitor) || 0;
+  if (Date.now() - last < LIST_TTL_MS) return;
+  try {
+    await env.DB.prepare(
+      'INSERT OR IGNORE INTO own_visitors (visitor, user_id, at) VALUES (?,?,?)')
+      .bind(visitor, userId || '', Date.now()).run();
+    claimedAt.set(visitor, Date.now());
+    if (claimedAt.size > 5000) claimedAt.clear();
+    (await ownVisitors(env)).add(visitor);
+  } catch { /* pre-v39: nothing to claim into, and this hit is dropped anyway */ }
 }
 
 export async function onRequestPost(context) {
@@ -85,8 +166,15 @@ export async function onRequestPost(context) {
     userId = s?.uid || null;
   } catch { /* anonymous is the normal case */ }
 
-  // An admin's own visit is never recorded, on any device.
-  if (userId && (await adminUserIds(env)).has(userId)) return json({ ok: true, skipped: 'own' }, 200);
+  // Our own visit is never recorded, on any device. Two ways to know: the
+  // account signed in right now, and the browser having proved itself ours at
+  // some earlier point. The second is what covers the signed-out half of a
+  // visit, and a private window on a phone for as long as that window lives.
+  if (userId && await isOurs(env, userId)) {
+    await claimVisitor(env, visitor, userId);
+    return json({ ok: true, skipped: 'own' }, 200);
+  }
+  if ((await ownVisitors(env)).has(visitor)) return json({ ok: true, skipped: 'own' }, 200);
 
   const stmt = env.DB.prepare(
     `INSERT INTO analytics_events

@@ -57,6 +57,16 @@ export function isAdmin(env, u) {
     .includes(u.email.toLowerCase());
 }
 
+// Every address that is US: the admin allowlist plus OWN_EMAILS, which holds
+// the accounts used to walk the site as an ordinary artist or buyer. Analytics
+// treats a hit from any of them as ours (see functions/api/track.js), and
+// nothing else does — an OWN_EMAILS address gets no admin powers whatsoever,
+// which is the whole reason the two lists are separate.
+export function ownEmails(env) {
+  return [...new Set(`${env?.ADMIN_EMAILS || ''},${env?.OWN_EMAILS || ''}`.split(',')
+    .map((e) => e.trim().toLowerCase()).filter(Boolean))];
+}
+
 // The signed-in user's own view: everything, private fields included. Pass env
 // so every endpoint that hands back a user carries isAdmin — a response that
 // omits it reads as "not an admin" on the client and hides the backstage tab.

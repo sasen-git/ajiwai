@@ -6064,7 +6064,7 @@ function renderAdmin() {
       renderAnalytics();
     });
     $('an-purgemine')?.addEventListener('click', async () => {
-      if (!confirm('Permanently delete every hit recorded while an admin was signed in?')) return;
+      if (!confirm('Permanently delete every hit from a browser you have signed in on?')) return;
       const r = await fetch('/api/analytics', { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'purgeMine' }) }).catch(() => null);
       const d = await r?.json().catch(() => ({}));
@@ -6448,9 +6448,13 @@ async function renderAnalytics() {
     const parts = [];
     if (s.botHits) parts.push(`${s.botVisitors} bot${s.botVisitors === 1 ? '' : 's'} · ${s.botHits} hits`);
     if (s.hiddenHits) parts.push(`${s.hiddenVisitors} manually hidden · ${s.hiddenHits} hits`);
+    if (s.ownHits) parts.push(`${s.ownVisitors} of your own browsers · ${s.ownHits} hits`);
     bc.textContent = parts.length
       ? `${parts.join(', ')} (${anShowBots ? 'shown' : 'hidden'})`
       : 'no bots detected';
+    // Fail closed: without schema_v39 the "that's me" filter is not running at
+    // all, and the numbers below silently include our own browsing.
+    if (d.ownFilter === false) bc.textContent += ' · your own visits are NOT filtered (schema_v39 not applied)';
   }
   const pb = $('an-purgebots');
   if (pb) pb.hidden = !s.botHits;
@@ -6501,12 +6505,15 @@ function renderVisitor(v) {
         ${p && !p.isArtist ? '<span class="tag member">signed in</span>' : ''}
         ${v.isBot ? '<span class="tag" style="background:#c0392b">🤖 bot</span>' : `<span class="tag ${v.isNew ? '' : 'ret'}">${v.isNew ? 'new' : 'returning'}</span>`}
         ${v.isHidden ? '<span class="tag" style="background:#7f7f7f">🚫 hidden</span>' : ''}
+        ${v.isOwn ? '<span class="tag" style="background:#7f7f7f">🙋 you</span>' : ''}
         ${v.device === 'mobile' ? '<span class="tag" style="background:#e67e22">📱 mobile</span>' : ''}
         <span class="sub">${p ? `${esc(place)} · ` : ''}${esc((p?.id || v.visitor).slice(0, 8))}${v.asn ? ` · ${esc(v.asn)}` : ''} · last ${esc(anWhen(v.lastSeen))}</span>
         ${work ? `<span class="an-work">${esc(work)}</span>` : ''}
       </div>
       <div class="an-vstats">${v.visitCount} visit${v.visitCount === 1 ? '' : 's'} · ${v.views} views · ${v.clicks} clicks · ${esc(dwell)}</div>
-      <button type="button" class="ghost-btn an-hide" title="${v.isHidden ? 'show this visitor again' : 'hide this visitor from analytics'}">${v.isHidden ? '↩ unhide' : '✕ hide'}</button>
+      ${v.isOwn
+        ? '<button type="button" class="ghost-btn an-unclaim" title="this browser is not one of ours: count it again">↩ not me</button>'
+        : `<button type="button" class="ghost-btn an-hide" title="${v.isHidden ? 'show this visitor again' : 'hide this visitor from analytics'}">${v.isHidden ? '↩ unhide' : '✕ hide'}</button>`}
       <button type="button" class="ghost-btn an-del" title="delete this visitor's hits for good">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -6514,11 +6521,19 @@ function renderVisitor(v) {
         </svg>delete</button>
     </div>
     <div class="an-vbody"></div>`;
-  el.querySelector('.an-hide').addEventListener('click', async (e) => {
+  el.querySelector('.an-hide')?.addEventListener('click', async (e) => {
     e.stopPropagation();     // the row click toggles the timeline, not this
     await fetch('/api/analytics', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action: v.isHidden ? 'unhideVisitor' : 'hideVisitor', visitor: v.visitor }),
+    }).catch(() => {});
+    renderAnalytics();
+  });
+  el.querySelector('.an-unclaim')?.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await fetch('/api/analytics', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'unclaimVisitor', visitor: v.visitor }),
     }).catch(() => {});
     renderAnalytics();
   });
@@ -9897,7 +9912,15 @@ const analytics = (() => {
     isNew = false; // only the first batch of a new browser is flagged new
     try {
       if (beacon && navigator.sendBeacon) navigator.sendBeacon('/api/track', new Blob([body], { type: 'text/plain' }));
-      else fetch('/api/track', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
+      // The server recognises us from the session cookie and answers
+      // skipped:'own'. Nothing more from this browser is worth sending for the
+      // rest of the page's life. Not persisted: the exclusion lives server-side
+      // in own_visitors, and writing aj_notrack here would silently tick the
+      // "don't count my visits" box that nobody ticked.
+      else fetch('/api/track', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d && d.skipped === 'own') { queue = []; visitor = undefined; } })
+        .catch(() => {});
     } catch { /* never let tracking break the page */ }
   }
   function push(type, name, extra) {

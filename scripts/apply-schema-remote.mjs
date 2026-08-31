@@ -209,6 +209,15 @@ try {
     await applyFile(file);
   }
 } catch (error) {
-  console.error(`migration failed: ${error.message}`);
+  // execFile's own message is only "Command failed: <the whole command>", which
+  // for a --command containing SQL reads as though the SQL were the complaint.
+  // Wrangler's diagnosis is in stderr, and dropping it turned "you are not
+  // logged in" into an unreadable wall of CREATE TABLE.
+  console.error(`migration failed: ${error.message.split('\n')[0]}`);
+  const detail = `${error.stderr || ''}${error.stdout || ''}`.trim();
+  if (detail) {
+    console.error('--- wrangler said ---');
+    console.error(detail.split('\n').slice(-25).join('\n'));
+  }
   process.exit(1);
 }

@@ -6,6 +6,14 @@ pages_build_output_dir = "dist"
 
 [vars]
 ADMIN_EMAILS = "sasen@live.ca"
+# Accounts that are OURS but are not admins: the addresses used to walk the site
+# as an ordinary artist or buyer. Analytics treats a hit from any of these the
+# same as a hit from an admin (never recorded, and the browser is remembered in
+# own_visitors so its earlier anonymous hits stop counting too). Deliberately
+# separate from ADMIN_EMAILS: adding a test account there would hand it the
+# backstage tab and moderation powers, which is exactly what a test account
+# must not have if it is to see what a real artist sees.
+OWN_EMAILS = "sasen@live.ca,sasen.1995@gmail.com,sasen.1995@gmail.ca,sasen.efrem@mail.mcgill.ca"
 GOOGLE_CLIENT_ID = "261059103696-ful2f25e1g4aht1mvamauhacnug8jknd.apps.googleusercontent.com"
 # Payouts (hold-until-delivered). See docs/PAYOUTS_ARCHITECTURE.md.
 # Standard commission is 13% (10% platform + ~3% Stripe processing, since the

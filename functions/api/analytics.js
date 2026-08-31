@@ -1,4 +1,4 @@
-import { currentUser, isAdmin, json } from '../lib/session.js';
+import { currentUser, isAdmin, json, ownEmails } from '../lib/session.js';
 
 // Admin-only analytics readout. Aggregates + a full per-visitor timeline
 // (grouped by visit), so revisits by the same browser roll up under one entry.
@@ -19,16 +19,26 @@ export async function onRequestGet(context) {
   const showBots = params.get('bots') === 'show';
   const span = WINDOWS[win] ?? 0;
   const cutoff = span ? Date.now() - span : 0;
-  // literal, not user input — safe to interpolate. Manually hidden visitors
-  // (hidden_visitors) ride the same toggle as auto-detected bots.
-  const bots = showBots ? ''
-    : ' AND bot = 0 AND visitor NOT IN (SELECT visitor FROM hidden_visitors)';
+  // literal, not user input — safe to interpolate. Three things ride the one
+  // toggle: auto-detected bots, visitors hidden by hand (hidden_visitors), and
+  // our own browsers (own_visitors, claimed by /api/track the first time one of
+  // our accounts signs in on them). Filtering on own_visitors rather than on
+  // user_id is what makes a visit ours retroactively: the anonymous half,
+  // recorded before we signed in, sits under the same visitor id.
+  const hidden = (own) => (showBots ? ''
+    : ' AND bot = 0 AND visitor NOT IN (SELECT visitor FROM hidden_visitors)'
+      + (own ? ' AND visitor NOT IN (SELECT visitor FROM own_visitors)' : ''));
   const db = env.DB;
 
-  const q = (sql) => db.prepare(sql).bind(cutoff);
-  let rows;
-  try {
-    rows = await db.batch([
+  // own_visitors arrives in v39. Schema is applied before the deploy that needs
+  // it (db/migrations/README.md), but if that order ever slips, the readout
+  // should degrade to the pre-v39 filter rather than 500 on every load. The
+  // retry costs nothing while the table is there.
+  const NO_TABLE = /no such table:\s*own_visitors/i;
+  const readAll = async (own) => {
+    const bots = hidden(own);
+    const q = (sql) => db.prepare(sql).bind(cutoff);
+    return db.batch([
       q(`SELECT COUNT(*) events, SUM(type='pageview') views,
               COUNT(DISTINCT visitor) visitors, COUNT(DISTINCT session) sessions,
               COUNT(DISTINCT CASE WHEN newv=1 THEN visitor END) new_visitors
@@ -65,17 +75,45 @@ export async function onRequestGet(context) {
       // manually hidden totals, same idea
       q(`SELECT COUNT(DISTINCT visitor) visitors, COUNT(*) hits
          FROM analytics_events WHERE ts >= ? AND visitor IN (SELECT visitor FROM hidden_visitors)`),
+      // our own hits still on file: what "Remove my own hits" would delete.
+      // Zero once purged, and zero going forward, since /api/track stopped
+      // writing them the moment the browser was claimed.
+      own ? q(`SELECT COUNT(DISTINCT visitor) visitors, COUNT(*) hits
+         FROM analytics_events WHERE ts >= ? AND visitor IN (SELECT visitor FROM own_visitors)`)
+          : q('SELECT 0 visitors, 0 hits WHERE ? >= 0'),
     ]);
+  };
+
+  let rows, hasOwn = true;
+  try {
+    rows = await readAll(true);
   } catch (err) {
-    return json({ error: 'query failed', detail: String(err).slice(0, 300) }, 500);
+    if (!NO_TABLE.test(String(err))) {
+      return json({ error: 'query failed', detail: String(err).slice(0, 300) }, 500);
+    }
+    hasOwn = false;   // pre-v39 database: report it rather than hiding it
+    try {
+      rows = await readAll(false);
+    } catch (err2) {
+      return json({ error: 'query failed', detail: String(err2).slice(0, 300) }, 500);
+    }
   }
 
-  const [sum, dur, cities, pages, clicks, trans, visRows, devRows, botRows, hiddenRows] = rows.map((r) => r.results);
+  const [sum, dur, cities, pages, clicks, trans, visRows, devRows, botRows, hiddenRows, ownRows] = rows.map((r) => r.results);
   let hiddenSet = new Set();
   try {
     const { results: hv } = await db.prepare('SELECT visitor FROM hidden_visitors').all();
     hiddenSet = new Set((hv || []).map((r) => r.visitor));
   } catch { /* table empty or missing: nothing hidden */ }
+  // the same filter the aggregates used, for the timeline query below
+  const bots = hidden(hasOwn);
+  let ownSet = new Set();
+  if (hasOwn) {
+    try {
+      const { results: ov } = await db.prepare('SELECT visitor FROM own_visitors').all();
+      ownSet = new Set((ov || []).map((r) => r.visitor));
+    } catch { /* handled by hasOwn above */ }
+  }
   const devices = devRows || [];
   const mobileVisitors = devices.find((d) => d.device === 'mobile')?.visitors || 0;
   const visitors = visRows || [];
@@ -166,6 +204,7 @@ export async function onRequestGet(context) {
       device: t.device || 'desktop',
       isBot: !!t.bot,
       isHidden: hiddenSet.has(v.visitor),
+      isOwn: ownSet.has(v.visitor),   // one of our own browsers, claimed at sign-in
       ua: t.ua || '', asn: t.asn || '',
       city: t.city || 'Unknown', region: t.region || '', country: t.country || '',
       firstSeen: v.first_seen, lastSeen: v.last_seen, // server clock
@@ -193,7 +232,10 @@ export async function onRequestGet(context) {
       botHits: botRows[0]?.hits || 0,
       hiddenVisitors: hiddenRows[0]?.visitors || 0,
       hiddenHits: hiddenRows[0]?.hits || 0,
+      ownVisitors: ownRows?.[0]?.visitors || 0,
+      ownHits: ownRows?.[0]?.hits || 0,
     },
+    ownFilter: hasOwn,   // false means schema_v39 has not been applied yet
     cities, pages, clicks, transitions: trans, devices,
     visitors: detail,
     truncated: detail.length >= MAX_VISITORS,
@@ -211,17 +253,37 @@ export async function onRequestPost(context) {
     const r = await env.DB.prepare('DELETE FROM analytics_events WHERE bot = 1').run();
     return json({ ok: true, removed: r.meta?.changes ?? 0 });
   }
-  // Hits recorded while someone on the admin list was signed in. /api/track no
-  // longer stores these at all; this clears whatever was collected before that.
+  // Our own hits. /api/track stores none of these any more, so this is history:
+  // everything collected before a browser was claimed, plus anything recorded
+  // between the claim and the purge.
+  //
+  // It deletes by BROWSER, not by user_id. A hit only carries a user_id while
+  // we happened to be signed in, and the reason this needed fixing at all is
+  // that the interesting half of a visit happens before that: home page,
+  // gallery, a storefront, then sign in. Those rows are anonymous and the old
+  // version of this query could never see them. own_visitors is the link, so
+  // the first step is to make sure it holds every browser the events themselves
+  // can prove is ours, and the second is to delete on that.
   if (body.action === 'purgeMine') {
-    const emails = String(env.ADMIN_EMAILS || '').split(',')
-      .map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const emails = ownEmails(env);
     if (!emails.length) return json({ ok: true, removed: 0 });
     const marks = emails.map(() => '?').join(',');
-    const r = await env.DB.prepare(
-      `DELETE FROM analytics_events WHERE user_id IN
-         (SELECT id FROM users WHERE lower(email) IN (${marks}))`).bind(...emails).run();
-    return json({ ok: true, removed: r.meta?.changes ?? 0 });
+    const ours = `SELECT id FROM users WHERE lower(email) IN (${marks})`;
+    try {
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO own_visitors (visitor, user_id, at)
+         SELECT visitor, MAX(user_id), ? FROM analytics_events
+          WHERE user_id IN (${ours}) GROUP BY visitor`).bind(Date.now(), ...emails).run();
+      const r = await env.DB.prepare(
+        `DELETE FROM analytics_events
+          WHERE visitor IN (SELECT visitor FROM own_visitors)
+             OR user_id IN (${ours})`).bind(...emails).run();
+      return json({ ok: true, removed: r.meta?.changes ?? 0 });
+    } catch (err) {
+      // Loud, because a purge that silently removed nothing looks identical to
+      // a purge that had nothing to remove.
+      return json({ error: 'purge failed', detail: String(err).slice(0, 300) }, 500);
+    }
   }
   // manual hide/unhide of a visitor the admin does not care about (e.g. an
   // undetected bot). Hiding filters the visitor everywhere and stays in
@@ -234,6 +296,24 @@ export async function onRequestPost(context) {
   }
   if (body.action === 'unhideVisitor' && visitor) {
     await env.DB.prepare('DELETE FROM hidden_visitors WHERE visitor = ?').bind(visitor).run();
+    return json({ ok: true });
+  }
+  // Undo a claim: this browser is not ours after all. The case it exists for is
+  // signing in on someone else's machine to show them something, which claims
+  // their browser and would otherwise erase a real visitor from the numbers for
+  // good. Signing in on it again re-claims it, which is the right default.
+  //
+  // Its hits start being recorded again within five minutes rather than at
+  // once: /api/track holds the claimed list in isolate memory on a TTL, and
+  // nothing here can reach into another isolate to expire it early. The rows
+  // already on file reappear in the readout immediately, which is the part that
+  // matters, since the reason to press this is that they should never have gone.
+  if (body.action === 'unclaimVisitor' && visitor) {
+    try {
+      await env.DB.prepare('DELETE FROM own_visitors WHERE visitor = ?').bind(visitor).run();
+    } catch (err) {
+      return json({ error: 'unclaim failed', detail: String(err).slice(0, 300) }, 500);
+    }
     return json({ ok: true });
   }
   // Stronger than hiding: the rows go. For the admin's own devices and for any
