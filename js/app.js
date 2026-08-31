@@ -3828,14 +3828,37 @@ async function renderStudio() {
   }
   // Customize and share live on the storefront itself now — you dress the room
   // standing in it. The demo keeps its button here, where the tour begins.
+  let demoRoomHint = null;
   if (account.demo) {
+    const cta = document.createElement('div');
+    cta.className = 'sf-room-cta';
     const rb = document.createElement('button');
-    rb.className = 'btn small sf-room';
+    rb.className = 'btn small sf-room storefront-customize';
     rb.type = 'button';
     rb.textContent = '\u2726 customize your storefront';
     rb.title = "Dress Vincent's room: it resets for every visitor";
     rb.addEventListener('click', openRoomEditor);
-    $('sf-actions').prepend(rb);
+    const hint = document.createElement('div');
+    hint.className = 'sf-room-nudge';
+    hint.innerHTML = `
+      <svg class="sf-room-arrow sf-room-arrow-desktop" viewBox="0 0 108 58" aria-hidden="true">
+        <path d="M7 45 C 40 43, 72 37, 100 10"/>
+        <path d="M89 11 C 93 10.5, 97 10, 100 10 C 99.6 13.5, 99 17, 98 20.5"/>
+      </svg>
+      <svg class="sf-room-arrow sf-room-arrow-mobile" viewBox="0 0 24 34" aria-hidden="true">
+        <path d="M12 32 L12 5"/>
+        <path d="M5 12 L12 5 L19 12"/>
+      </svg>
+      <span class="nudge-wrap">
+        <button type="button" class="nudge-pill" aria-label="Try customizing the demo storefront">try me</button>
+        <span class="sparkle s1" aria-hidden="true">\u2726</span>
+        <span class="sparkle s2" aria-hidden="true">\u2726</span>
+        <span class="sparkle s3" aria-hidden="true">\u2726</span>
+      </span>`;
+    hint.querySelector('.nudge-pill').addEventListener('click', openRoomEditor);
+    cta.append(rb, hint);
+    $('sf-actions').prepend(cta);
+    demoRoomHint = hint;
   }
   wireAvatarClick($('storefront').querySelector('img, .sf-blank'));
   collapseTagRow($('storefront').querySelector('.ac-tags'));
@@ -3885,6 +3908,12 @@ async function renderStudio() {
       card.addEventListener('click', () => openDemoWork(w));
       return card;
     }));
+    // Match the other demo nudge: start its delay only after the finished
+    // Studio is ready to reveal, so the fade cannot happen behind its loading
+    // state. A stale Studio render cannot revive a disconnected invitation.
+    setTimeout(() => {
+      if (demoRoomHint?.isConnected) demoRoomHint.classList.add('show');
+    }, 1600);
     return;
   }
   $('new-listing').hidden = false;
@@ -9261,7 +9290,7 @@ function switchTab(name) {
   // Walking out of the workspace with a finger down must not leave the drag
   // waiting for them when they come back.
   if (name !== 'match') cancelPointerGestures();
-  const inRoom = isRoomFull(name, $('artist-view').hidden);
+  const inRoom = isRoomFull(name, $('artist-view').hidden, $('artist-view').dataset.layout);
   document.body.classList.toggle('room-full', inRoom);
   if (inRoom) measureHeader();
 

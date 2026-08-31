@@ -7,6 +7,7 @@ import {
 } from '../js/storefront-room.js';
 import {
   createStorefrontController,
+  storefrontDressing,
   storefrontPresentation,
 } from '../js/storefront-controller.js';
 
@@ -55,6 +56,42 @@ test('the signed-in demo enters visitor view and can explicitly exit to the plai
   }), { ownerView: true, studioLayout: true, visitorView: false });
   assert.deepEqual(storefrontPresentation(),
     { ownerView: false, studioLayout: false, visitorView: true });
+});
+
+test('storefront dressing is visitor-only and Studio always uses the neutral presentation', () => {
+  const saved = {
+    wall: 'prussian', hang: 'salon', featured: 'art-1',
+    featuredList: [{ id: 'art-1', frame: 'gold-leaf' }],
+    frames: { 'art-1': 'gold-leaf' }, note: 'By the window',
+    listening: 'Blue in Green', listeningUrl: 'https://open.spotify.com/track/example',
+    banner: 'b_banner', chrome: 'light', logoColor: 'cobalt',
+    reveal: true, goldCord: true,
+  };
+  assert.equal(storefrontDressing(saved, true), saved,
+    'visitor view and the room editor keep every saved choice');
+  assert.deepEqual(storefrontDressing(saved, false), {
+    wall: 'gesso', hang: 'gallery', featured: '', featuredList: [], frames: {},
+    note: '', listening: '', listeningUrl: '', banner: '', chrome: 'auto',
+    logoColor: 'auto', reveal: false, goldCord: false,
+  });
+  assert.equal(saved.wall, 'prussian', 'rendering Studio never mutates the saved room');
+  assert.equal(saved.featuredList.length, 1);
+});
+
+test('customize entry points share the subtle theme treatment and the demo gets the canonical nudge', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const storefront = readFileSync(new URL('../js/storefront-controller.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  assert.match(app, /sf-room storefront-customize/);
+  assert.match(storefront, /id="av-customize"[^>]*>\s*\\u2726 customize storefront/);
+  assert.match(app, />try me<\/button>/);
+  assert.match(app, /sparkle s1[\s\S]*sparkle s2[\s\S]*sparkle s3/);
+  assert.match(app, /sf-room-arrow-mobile[\s\S]*M12 32 L12 5/);
+  assert.match(app, /setTimeout\([\s\S]*classList\.add\('show'\)[\s\S]*1600/);
+  assert.match(css, /\.storefront-customize\s*\{[\s\S]*var\(--logo-blue/);
+  assert.match(css, /\.sf-room-nudge \.sf-room-arrow\s*\{[\s\S]*transform: scaleX\(-1\)/);
+  assert.match(css, /@media \(max-width: 820px\)[\s\S]*\.sf-room-arrow-mobile\s*\{[\s\S]*display: block[\s\S]*transform: none/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sf-room-nudge/);
 });
 
 test('the room vocabulary keeps its established keys and labels', () => {

@@ -96,11 +96,11 @@ export function nextRouteUrl(href, view) {
   return url.toString();
 }
 
-// The artist's room is the one view that owns the whole page: it starts at the
-// top of the document behind a floating header and always reaches the fold.
-// It answers to the view's own visibility rather than to its name, so a screen
-// showing a desktop-only notice in place of a view would never enter room mode
-// with nothing in it.
-export function isRoomFull(view, artistViewHidden) {
-  return view === 'artist' && !artistViewHidden;
+// A visitor-facing artist room owns the whole page: it starts at the top of the
+// document behind a floating header and always reaches the fold. The artist's
+// Studio presentation uses this same route and section, but it is deliberately
+// the neutral application shell, so route name alone cannot decide the chrome.
+// Visibility still matters so a gated/hidden artist view never owns the page.
+export function isRoomFull(view, artistViewHidden, artistLayout = 'visitor') {
+  return view === 'artist' && !artistViewHidden && artistLayout === 'visitor';
 }

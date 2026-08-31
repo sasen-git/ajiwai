@@ -29,6 +29,31 @@ export function storefrontPresentation({
   return { ownerView, studioLayout, visitorView };
 }
 
+// Storefront dressing belongs to the visitor-facing room, not to the artist's
+// working view. Keep the saved object untouched (the editor still needs every
+// choice), but give the renderer one canonical neutral presentation whenever it
+// is showing Studio. The room editor opts back into the dressed presentation so
+// its live preview continues to show exactly what a visitor will see.
+export function storefrontDressing(studio = {}, dressed = true) {
+  if (dressed) return studio;
+  return {
+    ...studio,
+    wall: 'gesso',
+    hang: 'gallery',
+    featured: '',
+    featuredList: [],
+    frames: {},
+    note: '',
+    listening: '',
+    listeningUrl: '',
+    banner: '',
+    chrome: 'auto',
+    logoColor: 'auto',
+    reveal: false,
+    goldCord: false,
+  };
+}
+
 export function createStorefrontController(runtime) {
   const {
     $, accountReady, artImgTag, artPrice, catalogReady, demoAccount,
@@ -324,7 +349,8 @@ export function createStorefrontController(runtime) {
     // The room editor previews unsaved settings through this: what is on screen
     // has to be what is in the editor, not what was last written to the database.
     if (studioOverride) studio = { ...studio, ...studioOverride };
-    const wall = dressed && ROOM_WALLS.some(([k]) => k === studio.wall) ? studio.wall : 'gesso';
+    studio = storefrontDressing(studio, dressed);
+    const wall = ROOM_WALLS.some(([k]) => k === studio.wall) ? studio.wall : 'gesso';
     const hang = ROOM_HANGS.some(([k]) => k === studio.hang) ? studio.hang : 'gallery';
     // Up to three pieces hang large, in the artist's order, each optionally in
     // an ornate frame. The old single `featured` string is the fallback, so
@@ -474,7 +500,7 @@ export function createStorefrontController(runtime) {
               ${isDemo ? '<p class="av-demo">a demonstration room · museum classics, not for sale · dress it yourself from the studio</p>' : ''}
             </div>
             ${ownerView ? `<div class="av-owner-tools">
-              <button type="button" class="btn small" id="av-customize">\u2726 customize storefront</button>
+              <button type="button" class="btn small storefront-customize" id="av-customize">\u2726 customize storefront</button>
               <button type="button" class="btn small" id="av-manage">manage in studio</button>
             </div>` : ''}
           </div>

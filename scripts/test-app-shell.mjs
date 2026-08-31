@@ -180,8 +180,10 @@ test('unrelated query parameters survive a view switch', () => {
 
 // --- room-full mode ---------------------------------------------------------
 
-test('only a visible artist view enters room-full mode', () => {
-  assert.equal(isRoomFull('artist', false), true);
+test('only a visible visitor-facing artist view enters room-full mode', () => {
+  assert.equal(isRoomFull('artist', false, 'visitor'), true);
+  assert.equal(isRoomFull('artist', false, 'studio'), false,
+    'the artist management view keeps the standard application shell');
   assert.equal(isRoomFull('artist', true), false, 'a gated or hidden artist view must not own the page');
   for (const view of VIEWS.filter((v) => v !== 'artist')) {
     assert.equal(isRoomFull(view, false), false, `${view} must not enter room-full mode`);
