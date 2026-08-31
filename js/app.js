@@ -27,6 +27,11 @@ import {
   VIEWS, desktopOnlyMessage, initialRoute, isNarrowWidth, isRoomFull, nextRouteUrl,
 } from './app-shell.js?v=1';
 import { createAuthController } from './auth-controller.js?v=1';
+import {
+  captureGesture, clearDragState, createRoomLoadGuard, createSaveGuard,
+  restoreGesture, runRoomLoad,
+  fitDimensions, projectRoomSource, saveErrorMessage, shouldStorePhoto, takeFile,
+} from './room-guards.js?v=1';
 
 // The storefront is large enough to own its rendering and room editor, but the
 // application shell still decides when those flows open. These bindings are
@@ -231,40 +236,22 @@ async function loadCatalog() {
 
 // --- room upload -------------------------------------------------------------
 
-// The largest photo the workspace has any use for.
+// Downscale to the working cap (MAX_ROOM_PX, in js/room-guards.js) on the long
+// edge, or hand back null when the photo is already small enough to keep.
 //
-// Nothing downstream wants more: the spec sheet renders at 2000px, the
-// occlusion mask at 1400, the Tastemaker pool copy at 1600, the wall detector
-// at 512, and the canvas itself at 1058 at its very widest. A phone, meanwhile,
-// hands over 12 megapixels — a 4032x3024 photo is a ~48MB decoded bitmap, and
-// it was being kept as that bitmap AND as a base64 data URL AND written whole
-// into IndexedDB on save, next to a 28MB ONNX runtime. That is how a tab dies
-// on an older iPhone.
-//
-// Only photos ABOVE the cap are touched, so every image already in the product
-// — the demo room included — takes the original path unchanged.
-const MAX_ROOM_PX = 2400;
-
-// Downscale to MAX_ROOM_PX on the long edge, or hand back the original.
-//
-// Returns a data URL either way because that is what the rest of the flow
-// expects: saveProject stores state.room.img.src verbatim and photoId() hashes
-// it. Drawn in one step from the source bitmap, so the result is a plain
-// resample and not a resample of a resample.
-function fitRoomSource(img, dataUrl) {
-  const iw = img.naturalWidth || img.width;
-  const ih = img.naturalHeight || img.height;
-  const scale = MAX_ROOM_PX / Math.max(iw, ih);
-  if (!(scale < 1) || !iw || !ih) return dataUrl;
+// Drawn in one step from the source bitmap, so the result is a plain resample
+// and not a resample of a resample. JPEG, not PNG: a PNG of a photograph this
+// size is tens of megabytes, and this string is what goes into IndexedDB.
+function shrinkRoomImage(img) {
+  const fit = fitDimensions(img.naturalWidth || img.width, img.naturalHeight || img.height);
+  if (!fit) return null;
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(iw * scale));
-  c.height = Math.max(1, Math.round(ih * scale));
+  c.width = fit.width;
+  c.height = fit.height;
   const cx = c.getContext('2d');
   cx.imageSmoothingQuality = 'high';
   cx.drawImage(img, 0, 0, c.width, c.height);
-  // JPEG, not PNG: a PNG of a photograph this size is tens of megabytes, and
-  // this string is what goes into IndexedDB.
-  try { return c.toDataURL('image/jpeg', 0.92); } catch { return dataUrl; }
+  try { return c.toDataURL('image/jpeg', 0.92); } catch { return null; }
 }
 
 // A photo the browser cannot turn into pixels. HEIC is the live case: Safari
@@ -278,7 +265,86 @@ function roomFileFailed(what) {
       + 'open it in Photos and share or save it as JPEG first.');
 }
 
-function handleRoomFile(file, isDemo = false) {
+const roomError = (reason) => Object.assign(new Error(`room ${reason}`), { reason });
+
+function decodeImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(roomError('decode'));
+    img.src = src;
+  });
+}
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(roomError('read'));
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+// Decode a chosen photo into the image the workspace keeps.
+//
+// The object URL is the memory-conscious half: a 12-megapixel phone photo no
+// longer becomes a multi-megabyte base64 string just to be measured, and the
+// full-resolution bitmap is dropped as soon as the downscaled copy has been
+// drawn from it, rather than being held alive by a closure until the small one
+// has finished decoding.
+//
+// An <img> does the decoding rather than createImageBitmap's resize options,
+// because <img> applies EXIF orientation everywhere and Safari's support for
+// imageOrientation is not dependable. A sideways room is a worse bug than a
+// slower decode. If object URLs are unavailable the FileReader path below is
+// the original one, unchanged.
+async function decodeRoomFile(file) {
+  let url = null;
+  try { url = URL.createObjectURL(file); } catch { url = null; }
+  if (url) {
+    try {
+      let full = await decodeImage(url);
+      const small = shrinkRoomImage(full);
+      full = null;                       // the big bitmap is collectable now
+      if (small) return await decodeImage(small);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  // Already under the cap, or no object URL: keep the original bytes exactly,
+  // so what a save stores is unchanged from before this tranche.
+  const img = await decodeImage(await readAsDataUrl(file));
+  const small = shrinkRoomImage(img);
+  return small ? decodeImage(small) : img;
+}
+
+// Only the newest chosen photo may touch the workspace, and the upload
+// controls stay busy until it has completely settled.
+const roomLoad = createRoomLoadGuard({ setBusy: setRoomControlsBusy });
+
+function setRoomControlsBusy(busy) {
+  for (const id of ['room-file', 'change-photo', 'demo-photo']) {
+    const el = $(id);
+    if (el) el.disabled = busy;
+  }
+  $('dropzone')?.setAttribute('aria-busy', busy ? 'true' : 'false');
+}
+
+// Every way into a room session goes through here, so the token is taken
+// before any of the work starts — including a network fetch — and the upload
+// controls stay busy for all of it.
+function loadRoom({ decode, isDemo = false, fail = null }) {
+  return runRoomLoad(roomLoad, {
+    decode,
+    start: (img) => {
+      startRoomSession(img, isDemo);
+      if (!isDemo) askRoomConsent(img);
+    },
+    fail: fail ?? ((err) => roomFileFailed(err?.reason === 'read' ? 'read' : 'decode')),
+  });
+}
+
+async function handleRoomFile(file, isDemo = false) {
   // A HEIC picked out of the Files app can arrive with an empty type; the
   // extension is the only thing left to go on, and an undecodable file now
   // reports itself rather than doing nothing.
@@ -288,31 +354,9 @@ function handleRoomFile(file, isDemo = false) {
     : /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp|tiff?)$/i.test(file.name || '');
   if (!looksLikeImage) return;
 
-  const reader = new FileReader();
-  reader.onerror = () => roomFileFailed('read');
-  reader.onload = () => {
-    const img = new Image();
-    img.onerror = () => roomFileFailed('decode');
-    img.onload = () => {
-      const fitted = fitRoomSource(img, reader.result);
-      if (fitted === reader.result) {
-        startRoomSession(img, isDemo);
-        if (!isDemo) askRoomConsent(img);
-        return;
-      }
-      // re-decode at the reduced size so state.room.img.src is the copy that
-      // gets saved, and the full-resolution bitmap is free to be collected
-      const small = new Image();
-      small.onerror = () => roomFileFailed('decode');
-      small.onload = () => {
-        startRoomSession(small, isDemo);
-        if (!isDemo) askRoomConsent(small);
-      };
-      small.src = fitted;
-    };
-    img.src = reader.result;
-  };
-  reader.readAsDataURL(file);
+  // Newest wins, stale failures stay quiet, and the controls come back exactly
+  // once: see runRoomLoad in js/room-guards.js.
+  await loadRoom({ decode: () => decodeRoomFile(file), isDemo });
 }
 
 // On a real room upload, ask (opt-in) whether Ajiwai may use the photo for the
@@ -368,6 +412,7 @@ function submitRoomToPool(img) {
 function startRoomSession(img, isDemo = false) {
   {
     {
+      clearDragState(state);   // nothing from the last room may still be dragging
       state.room = { img, profile: analyzeImage(img, 320) };
       state.isDemo = isDemo;
       state.demoWizard = null;
@@ -7943,9 +7988,41 @@ function photoId(dataUrl) {
   return `p${dataUrl.length}-${(h >>> 0).toString(36)}`;
 }
 
+const saveGuard = createSaveGuard();
+
+// A second tap while the first save is still rendering its sheets is dropped
+// rather than queued: it would only write the same record again, through a
+// second overlapping transaction.
 async function saveProject() {
   if (!state.room) return;
   if (!account || !requireReal()) { if (!account) openAuthPop(); return; }
+  if (saveGuard.busy) return;
+  const btn = $('save-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const { started } = await saveGuard.run(writeProject);
+    if (started) showSaveToast();
+  } catch (err) {
+    // Nothing was taken away: the arrangement is still in memory and still on
+    // screen, so this reports and stops there.
+    showFlash(saveErrorMessage(err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function showSaveToast() {
+  const t = $('save-toast');
+  t.hidden = false;
+  t.classList.remove('fade-out');
+  clearTimeout(showSaveToast._t);
+  showSaveToast._t = setTimeout(() => {
+    t.classList.add('fade-out');
+    setTimeout(() => { t.hidden = true; }, 600);
+  }, 1800);
+}
+
+async function writeProject() {
   state.projectId = state.projectId ?? (crypto.randomUUID?.() ?? String(Date.now()));
   const thumbSrc = await renderSheet({ badges: false });
   const th = document.createElement('canvas');
@@ -8002,22 +8079,26 @@ async function saveProject() {
       roomStyle: state.roomStyle,
     },
   };
+  // The photo is written twice today: inline here as roomData, and again into
+  // the Rooms library under a content id. Recording that id makes the pair
+  // explicit so a later change can drop one of them; roomData stays
+  // authoritative and is still written, so records stay readable both ways.
+  const pid = photoId(rec.roomData);
+  rec.photoId = pid;
   await projectTx('readwrite', (store) => store.put(rec));
-  // the raw photo joins the Rooms library (deduped)
-  await idbTx('photos', 'readwrite', (store) => store.put({
-    id: photoId(rec.roomData),
-    data: rec.roomData,
-    addedAt: Date.now(),
-  })).catch(() => {});
+  // the raw photo joins the Rooms library, written once rather than on every
+  // save of the same room
+  try {
+    const known = await idbTx('photos', 'readonly', (store) => store.getKey(pid));
+    if (shouldStorePhoto(known)) {
+      await idbTx('photos', 'readwrite', (store) => store.put({
+        id: pid,
+        data: rec.roomData,
+        addedAt: Date.now(),
+      }));
+    }
+  } catch { /* the library is a convenience; the project itself is saved */ }
   renderSavedRooms();
-  const t = $('save-toast');
-  t.hidden = false;
-  t.classList.remove('fade-out');
-  clearTimeout(saveProject._t);
-  saveProject._t = setTimeout(() => {
-    t.classList.add('fade-out');
-    setTimeout(() => { t.hidden = true; }, 600);
-  }, 1800);
 }
 
 // --- demo saved room (localhost authoring) --------------------------------
@@ -8153,78 +8234,90 @@ async function renderRoomsPage() {
       renderRoomsPage();
       renderSavedRooms();
     });
-    card.addEventListener('click', () => {
-      const img = new Image();
-      img.onload = () => {
-        switchTab('match');
-        startRoomSession(img);
-      };
-      img.src = ph.data;
+    card.addEventListener('click', async () => {
+      await runRoomLoad(roomLoad, {
+        decode: () => decodeImage(ph.data),
+        start: (img) => { switchTab('match'); startRoomSession(img); },
+        fail: () => roomFileFailed('decode'),
+      });
     });
     return card;
   }) : [Object.assign(document.createElement('p'),
     { className: 'pf-empty', textContent: 'no room photos yet: save a session and they collect here' })]));
 }
 
+// Opening a saved room is a room load, and takes a token like every other one.
+//
+// Everything asynchronous happens before anything is applied: the photo, the
+// catalogue, each piece's artwork, and the mask. A restore that is overtaken
+// while its artwork loads therefore applies nothing at all, instead of writing
+// half of itself over the room that replaced it. The cost is that a restored
+// room appears complete rather than photo-first.
 function restoreProject(rec) {
-  const img = new Image();
-  img.onload = async () => {
-    await catalogReady; // placed pieces need their catalog entries
-    state.room = { img, profile: analyzeImage(img, 320), demoSrc: rec.roomData };
-    state.autoVibe = resolveVibe(state.room.profile);
-    state.projectId = rec.id;
-    state.undoStack = [];
-    state.selected = null;
-    state.activePiece = null;
-    state.hoverPiece = null;
-    state.defining = false;
-    state.lineMode = false;
-    state.maskMode = null;
-    state.wallPrompted = true; // a restored room skips the guided prompts
-    state.wandNudged = true;
-    state.wandAutoOpened = true;
-    state.wandOffered = rec.data.walls.map((_, i) => i); // restored: don't re-ask
-    state.calib = rec.data.calib;
-    state.target = rec.data.target;
-    state.walls = rec.data.walls.map((w) => ({ lines: w.lines, edges: null }));
-    state.activeWall = Math.max(0, state.walls.length - 1);
-    deriveAllWalls();
-    state.tolerance = rec.data.tolerance ?? 0.25;
-    state.budget = rec.data.budget ?? 1500;
-    state.vibe = rec.data.vibe ?? 'auto';
-    state.roomStyle = rec.data.roomStyle ?? 'any';
-    state.mask = null;
-    state.maskPixels = null;
-    state.maskUsed = false;
-    if (rec.maskData) {
-      const mi = new Image();
-      mi.onload = () => {
-        const mc = document.createElement('canvas');
-        mc.width = mi.naturalWidth;
-        mc.height = mi.naturalHeight;
-        mc.getContext('2d').drawImage(mi, 0, 0);
-        state.mask = mc;
-        state.maskUsed = true;
-        drawWorkspace();
-      };
-      mi.src = rec.maskData;
-    }
-    state.placed = rec.data.placed
-      .map((p) => {
-        const entry = state.catalog.find((e) => e.meta.id === p.id)
-          // a fixture piece can carry its own meta (e.g. a demo listing)
-          ?? (p.meta ? { meta: { ...p.meta }, img: null, profile: null } : null);
-        return entry ? { ...migrateFraming(p), entry } : null;
-      })
-      .filter(Boolean);
-    await Promise.all(state.placed.map((p) => ensureImage(p.entry)));
-    renderPieceBar();
-    renderVibeControl();
-    renderAnalysisStrip();
-    setStep(state.placed.length || state.target ? 'results'
-      : state.calib ? 'target' : 'measure');
-  };
-  img.src = rec.roomData;
+  return runRoomLoad(roomLoad, {
+    decode: async () => {
+      const img = await decodeImage(projectRoomSource(rec));
+      await catalogReady; // placed pieces need their catalog entries
+      const placed = (rec.data.placed ?? [])
+        .map((p) => {
+          const entry = state.catalog.find((e) => e.meta.id === p.id)
+            // a fixture piece can carry its own meta (e.g. a demo listing)
+            ?? (p.meta ? { meta: { ...p.meta }, img: null, profile: null } : null);
+          return entry ? { ...migrateFraming(p), entry } : null;
+        })
+        .filter(Boolean);
+      await Promise.all(placed.map((p) => ensureImage(p.entry)));
+      const mask = rec.maskData ? await decodeImage(rec.maskData).catch(() => null) : null;
+      return { img, placed, mask };
+    },
+    start: ({ img, placed, mask }) => applyRestoredProject(rec, img, placed, mask),
+    fail: () => roomFileFailed('decode'),
+  });
+}
+
+// Applied in one synchronous go, so the workspace is never half a restore.
+function applyRestoredProject(rec, img, placed, mask) {
+  clearDragState(state);
+  state.room = { img, profile: analyzeImage(img, 320), demoSrc: projectRoomSource(rec) };
+  state.autoVibe = resolveVibe(state.room.profile);
+  state.projectId = rec.id;
+  state.undoStack = [];
+  state.selected = null;
+  state.activePiece = null;
+  state.hoverPiece = null;
+  state.defining = false;
+  state.lineMode = false;
+  state.maskMode = null;
+  state.wallPrompted = true; // a restored room skips the guided prompts
+  state.wandNudged = true;
+  state.wandAutoOpened = true;
+  state.wandOffered = rec.data.walls.map((_, i) => i); // restored: don't re-ask
+  state.calib = rec.data.calib;
+  state.target = rec.data.target;
+  state.walls = rec.data.walls.map((w) => ({ lines: w.lines, edges: null }));
+  state.activeWall = Math.max(0, state.walls.length - 1);
+  deriveAllWalls();
+  state.tolerance = rec.data.tolerance ?? 0.25;
+  state.budget = rec.data.budget ?? 1500;
+  state.vibe = rec.data.vibe ?? 'auto';
+  state.roomStyle = rec.data.roomStyle ?? 'any';
+  state.mask = null;
+  state.maskPixels = null;
+  state.maskUsed = false;
+  if (mask) {
+    const mc = document.createElement('canvas');
+    mc.width = mask.naturalWidth;
+    mc.height = mask.naturalHeight;
+    mc.getContext('2d').drawImage(mask, 0, 0);
+    state.mask = mc;
+    state.maskUsed = true;
+  }
+  state.placed = placed;
+  renderPieceBar();
+  renderVibeControl();
+  renderAnalysisStrip();
+  setStep(state.placed.length || state.target ? 'results'
+    : state.calib ? 'target' : 'measure');
 }
 
 // --- pieces ---------------------------------------------------------------------------
@@ -8650,6 +8743,54 @@ function initPieceBar() {
 
 // --- workspace interactions -----------------------------------------------------------
 
+// A gesture that mutates geometry as it goes records where it started, so a
+// cancel can put things back. Called BEFORE the gesture's own pushUndo, so the
+// recorded depth excludes it and cancelling leaves no stray Undo step.
+function beginGesture({ mask = false } = {}) {
+  let maskCopy = null;
+  if (mask && state.mask && state.maskUsed) {
+    maskCopy = document.createElement('canvas');
+    maskCopy.width = state.mask.width;
+    maskCopy.height = state.mask.height;
+    maskCopy.getContext('2d').drawImage(state.mask, 0, 0);
+  }
+  state.gesture = captureGesture(state, { mask: maskCopy });
+}
+
+// Abandon every in-progress gesture, restoring the state it started from.
+//
+// The policy is documented on captureGesture in js/room-guards.js: a cancelled
+// gesture is undone, not finalised. Everything the drag changed on its way —
+// a wall endpoint, the marked rectangle, a piece's box or position, the mask —
+// goes back, the Undo entry the gesture pushed is dropped, and every dependent
+// view is refreshed so no geometry is left describing itself with stale
+// matches. Safe to call when nothing is dragging.
+function cancelPointerGestures() {
+  const gesture = state.gesture;
+  const cleared = clearDragState(state);
+  if (!cleared.length) return cleared;
+  if (gesture) {
+    const outcome = restoreGesture(state, gesture);
+    if (outcome.restoreMask) {
+      const m = ensureMask();
+      const mx = m.getContext('2d');
+      mx.clearRect(0, 0, m.width, m.height);
+      mx.drawImage(outcome.restoreMask, 0, 0);
+      state.maskUsed = true;
+    } else if (outcome.clearMask && state.mask) {
+      maskClear();
+    }
+    // the same dependent refreshes pointerup runs, against the restored state
+    deriveAllWalls();
+    updateWallDonePill();
+    renderPieceBar();
+    refreshOverlays();
+    renderMatches();
+  }
+  drawWorkspace();
+  return cleared;
+}
+
 function initWorkspaceInteractions() {
   const canvas = $('work-canvas');
 
@@ -8765,6 +8906,7 @@ function initWorkspaceInteractions() {
     // occlusion editing swallows all canvas input while its tools are open
     if (state.maskMode && (state.step === 'results' || state.step === 'target')) {
       const p = frac(e);
+      beginGesture({ mask: true });
       pushUndo({ mask: true });
       if (state.maskMode === 'wand') {
         wandSelect(p.x, p.y);
@@ -8811,6 +8953,7 @@ function initWorkspaceInteractions() {
       const pp = pxPoint(e);
       const end = state.wallSeg.find((q) => Math.hypot(pp.x - q.x, pp.y - q.y) <= hit(12));
       if (end) {
+        beginGesture();
         pushUndo();
         // grab every endpoint sharing this corner so joined lines move together.
         // This radius is NOT scaled for touch: it asks which endpoints are the
@@ -8835,12 +8978,16 @@ function initWorkspaceInteractions() {
       } else if (hit.type === 'ruler-line') {
         deleteCalib();
       } else if (hit.type === 'corner') {
+        beginGesture();
         pushUndo();
         state.cornerDrag = { c: hit.corner, // wall anchored for the whole gesture
           wall: wallForPoint(state.target.x + state.target.w / 2, state.target.y + state.target.h / 2) };
         canvas.setPointerCapture(e.pointerId);
       } else if (hit.type === 'target-body') {
         const p = frac(e);
+        // never pushed an Undo entry, so before the snapshot this move could
+        // not be taken back at all
+        beginGesture();
         state.targetDrag = {
           moved: false,
           dx: state.target.x - p.x,
@@ -8849,6 +8996,7 @@ function initWorkspaceInteractions() {
         };
         canvas.setPointerCapture(e.pointerId);
       } else if (hit.type === 'gcorner') {
+        beginGesture();
         pushUndo();
         state.guideDrag = { i: hit.i };
         state.activePiece = hit.i;
@@ -8857,6 +9005,8 @@ function initWorkspaceInteractions() {
         // drag moves the piece (keeping the grab offset); a still click selects it
         const p = frac(e);
         const piece = state.placed[hit.i];
+        // also never pushed an Undo entry of its own
+        beginGesture();
         state.pieceDrag = { i: hit.i, moved: false, dx: piece.x - p.x, dy: piece.y - p.y };
         canvas.setPointerCapture(e.pointerId);
       }
@@ -9044,7 +9194,20 @@ function initWorkspaceInteractions() {
     }
   });
 
+  // A gesture does not always end with a pointerup. The system can take the
+  // pointer away (an incoming call, a notification, an edge swipe on iOS), the
+  // canvas can lose capture, or the view can change underneath a held finger.
+  // Each of those used to leave a drag latched on, so the next tap silently
+  // carried on a move that had already been abandoned. Cancelling never
+  // commits: no line is drawn, no piece is placed, no box is resized.
+  for (const ending of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(ending, cancelPointerGestures);
+  }
+
   canvas.addEventListener('pointerup', () => {
+    // committed: the snapshot is spent, and a later lostpointercapture for the
+    // same gesture must not undo what pointerup just finalised
+    state.gesture = null;
     if (state.maskStroke) {
       state.maskStroke = false;
       state.maskLast = null;
@@ -9803,6 +9966,9 @@ function switchTab(name) {
   // A preview belongs to the room. Walking out of the room ends it, and must
   // not drag the editor along to the page they walked to.
   if (name !== 'artist') dismissRoomPreview();
+  // Walking out of the workspace with a finger down must not leave the drag
+  // waiting for them when they come back.
+  if (name !== 'match') cancelPointerGestures();
   const inRoom = isRoomFull(name, $('artist-view').hidden);
   document.body.classList.toggle('room-full', inRoom);
   if (inRoom) measureHeader();
@@ -9874,8 +10040,9 @@ function init() {
 
   const dropzone = $('dropzone');
   const fileInput = $('room-file');
-  dropzone.addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', () => handleRoomFile(fileInput.files[0]));
+  dropzone.addEventListener('click', () => { if (!roomLoad.busy) fileInput.click(); });
+  // takeFile blanks the input, so choosing the same photo again still fires.
+  fileInput.addEventListener('change', () => handleRoomFile(takeFile(fileInput)));
   dropzone.addEventListener('dragover', (e) => {
     e.preventDefault();
     dropzone.classList.add('dragging');
@@ -9907,18 +10074,19 @@ function init() {
   initMarketplaceUi();
   handleReturnParams();
 
-  $('demo-photo').addEventListener('click', async () => {
-    const btn = $('demo-photo');
-    btn.disabled = true;
-    try {
+  // The token is taken before the request goes out, so a slow demo fetch can
+  // never land on top of a photo chosen after it, and the upload controls stay
+  // busy for the fetch as well as the decode. The button's own disabled state
+  // is the guard's job now: setting it back by hand here used to free the
+  // controls while a newer upload was still running.
+  $('demo-photo').addEventListener('click', () => loadRoom({
+    isDemo: true,
+    decode: async () => {
       const blob = await (await fetch('brown_example_livingroom.png')).blob();
-      handleRoomFile(new File([blob], 'brown_example_livingroom.png', { type: 'image/png' }), true);
-    } catch {
-      /* demo photo unavailable — the dropzone still works */
-    } finally {
-      btn.disabled = false;
-    }
-  });
+      return decodeRoomFile(new File([blob], 'brown_example_livingroom.png', { type: 'image/png' }));
+    },
+    fail: () => { /* demo photo unavailable — the dropzone still works */ },
+  }));
 
   const tolSlider = $('tolerance');
   tolSlider.addEventListener('input', () => {
