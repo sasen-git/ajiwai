@@ -351,28 +351,74 @@ await asyncTest('the basics step sends its exact payload', async () => {
   });
 });
 
-// KNOWN DEFECT, carried over from 09fb934 unchanged and verified identical in
-// both trees: the date-of-birth field is rendered only for artists, but Basics'
-// validate() reads it unconditionally. A buyer-only account therefore throws
-// on "continue" and cannot finish onboarding. This test pins the current
-// behaviour so neither the defect nor its eventual fix can pass unnoticed; it
-// is not an endorsement. The fix is a `?.` on two reads, deliberately NOT made
-// here because this tranche is a mechanical extraction.
-await asyncTest('a buyer basics step has no date of birth, and validate still reads it', async () => {
-  const env = harness({ account: { ...BUYER, avatar: 'data:image/jpeg;base64,B' } });
-  env.controller.startWizard('basics');
+// A buyer-only account is never shown a date of birth, and validation no longer
+// reads one. Before this, validate() read the artist-gated field regardless of
+// role, threw, and left a buyer stuck on Basics with nothing on screen to
+// explain it — so a buyer could not finish onboarding at all.
+await asyncTest('a buyer-only account completes Basics and moves to the next step', async () => {
+  const env = harness({
+    // terms already accepted, so the sequence starts at Basics
+    account: { ...FRESH, termsAt: 1700000000, avatar: 'data:image/jpeg;base64,B' },
+    respond: (c, e) => ({ ok: true, user: { ...e.account, roles: c.body.roles ?? e.account.roles } }),
+  });
+  env.dom.registry.set('.role-cards button', [Object.assign(env.dom.make(''), { dataset: { role: 'buyer' } })]);
+  env.controller.startWizard('onboard');
+  await env.dom.registry.get('.role-cards button')[0]._fire('click');
   await settle();
-  assert.equal(env.dom.$('wz-dob'), null, 'a buyer is never asked for a date of birth');
-  assert.equal(env.dom.$('wz-fullname'), null, 'nor for a legal name');
-  fill(env, { 'wz-name': 'Bo' });
-  let threw = null;
-  try {
+  assert.equal(stepTitle(env), 'Basics', 'a buyer lands on Basics');
+
+  assert.equal(env.dom.$('wz-dob'), null, 'no date of birth is asked for');
+  assert.equal(env.dom.$('wz-showage'), null, 'nor how to show an age');
+  assert.equal(env.dom.$('wz-fullname'), null, 'nor a legal name');
+
+  fill(env, { 'wz-name': 'Bo', 'wz-loc-country': 'CA', 'wz-loc-city': 'Toronto', 'wz-public': true });
+  await env.dom.$('wz-next')._fire('click');    // must not throw
+  await settle();
+
+  const sent = posts(env).at(-1);
+  assert.ok(sent, 'the Basics request was sent');
+  assert.equal(sent.url, '/api/profile');
+  assert.equal(sent.method, 'POST');
+  assert.equal(sent.body.section, 'basics');
+  assert.equal(sent.body.dob, '', 'the payload keeps its shape, with an empty date of birth');
+  assert.equal(sent.body.showAge, 'private');
+  assert.equal(sent.body.fullName, '');
+  assert.equal(sent.body.showFullName, false);
+  assert.equal(env.dom.$('wz-error')?.textContent ?? '', '', 'no error was raised');
+  assert.equal(stepTitle(env), 'Your taste', 'and the buyer moves on to preferences');
+});
+
+await asyncTest('an artist still cannot continue without a usable date of birth', async () => {
+  const cases = [
+    ['missing', '', 'a date of birth is required'],
+    ['underage', new Date(Date.now() - 8 * 31557600000).toISOString().slice(0, 10), 'you must be at least 13'],
+    ['implausible', '1500-01-01', 'please check that date of birth'],
+  ];
+  for (const [label, dob, expected] of cases) {
+    const env = harness({ account: { ...ARTIST, avatar: 'data:image/jpeg;base64,A' } });
+    env.controller.startWizard('basics');
+    await settle();
+    assert.ok(env.dom.$('wz-dob'), 'an artist IS asked for a date of birth');
+    fill(env, { 'wz-name': 'Vera', 'wz-dob': dob, 'wz-loc-country': 'CA', 'wz-loc-city': 'Toronto' });
     await env.dom.$('wz-next')._fire('click');
     await settle();
-  } catch (e) { threw = e; }
-  assert.ok(threw, 'today this throws rather than saving: the defect above');
-  assert.match(String(threw.message), /null/, 'reading .value off the absent date field');
-  assert.deepEqual(posts(env), [], 'so nothing is sent');
+    assert.deepEqual(posts(env), [], `${label}: nothing was sent`);
+    assert.match(env.dom.$('wz-error').textContent, new RegExp(expected), `${label}: the reason is shown`);
+    assert.equal(stepTitle(env), 'Basics', `${label}: still on the step`);
+  }
+});
+
+await asyncTest('an artist with a valid date of birth still saves it', async () => {
+  const env = harness({ account: { ...ARTIST, avatar: 'data:image/jpeg;base64,A' } });
+  env.controller.startWizard('basics');
+  await settle();
+  fill(env, { 'wz-name': 'Vera', 'wz-dob': '1948-07-23', 'wz-showage': 'year',
+    'wz-loc-country': 'CA', 'wz-loc-city': 'Toronto' });
+  await env.dom.$('wz-next')._fire('click');
+  await settle();
+  const body = posts(env)[0].body;
+  assert.equal(body.dob, '1948-07-23', 'the artist path is unchanged');
+  assert.equal(body.showAge, 'year');
 });
 
 await asyncTest('practice, identity, tags and preferences send their exact payloads', async () => {

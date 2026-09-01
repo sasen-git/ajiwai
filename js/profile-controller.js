@@ -383,13 +383,18 @@ export function createProfileController({
       validate() {
         if (!$('wz-name').value.trim()) return 'a display name is required';
         if (!wiz.avatar) return 'a profile photo is required';
-        // Age and place are asked of everyone now. The date is never shown as a
+        // Place is asked of everyone. The date of birth is asked of artists, and
+        // the markup renders that field only for them — so reading it here
+        // without the same condition threw on a buyer, and a buyer-only account
+        // could not get past this step at all. The date is never shown as a
         // date (the storefront shows a range, a year, or nothing, by their own
         // choice), and the city can be hidden while still being known.
-        if (!$('wz-dob').value) return 'a date of birth is required';
-        const age = Math.floor((Date.now() - new Date($('wz-dob').value)) / 31557600000);
-        if (!(age >= 13)) return 'you must be at least 13 to use ajiwai';
-        if (age > 120) return 'please check that date of birth';
+        if (isArtist) {
+          if (!$('wz-dob').value) return 'a date of birth is required';
+          const age = Math.floor((Date.now() - new Date($('wz-dob').value)) / 31557600000);
+          if (!(age >= 13)) return 'you must be at least 13 to use ajiwai';
+          if (age > 120) return 'please check that date of birth';
+        }
         const loc = readLocationParts('wz-loc');
         if (!loc.country) return 'country is required';
         if (!loc.city) return 'city is required (you can hide it below)';
