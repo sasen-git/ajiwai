@@ -1,0 +1,139 @@
+import { textEmailToHtml } from './invite-email.js?v=1';
+
+export const OUTLOOK_SCOPE = 'https://graph.microsoft.com/Mail.ReadWrite';
+const AUTHORIZE = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize';
+const TOKEN = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
+const GRAPH_MESSAGES = 'https://graph.microsoft.com/v1.0/me/messages';
+
+const bytesToBase64Url = (bytes) => {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+};
+
+export function randomUrlToken(byteLength = 32, cryptoImpl = crypto) {
+  const bytes = new Uint8Array(byteLength);
+  cryptoImpl.getRandomValues(bytes);
+  return bytesToBase64Url(bytes);
+}
+
+export async function outlookPkce(cryptoImpl = crypto) {
+  const verifier = randomUrlToken(48, cryptoImpl);
+  const digest = await cryptoImpl.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return { verifier, challenge: bytesToBase64Url(new Uint8Array(digest)) };
+}
+
+export function outlookAuthorizeUrl({ clientId, redirectUri, challenge, state }) {
+  const url = new URL(AUTHORIZE);
+  url.search = new URLSearchParams({
+    client_id: clientId,
+    response_type: 'code',
+    redirect_uri: redirectUri,
+    response_mode: 'query',
+    scope: OUTLOOK_SCOPE,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    state,
+    prompt: 'select_account',
+  });
+  return url.toString();
+}
+
+export async function exchangeOutlookCode({
+  clientId, redirectUri, code, verifier, fetchImpl = fetch,
+}) {
+  const response = await fetchImpl(TOKEN, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: verifier,
+      scope: OUTLOOK_SCOPE,
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) {
+    throw new Error(data.error_description || data.error || 'Outlook connection failed');
+  }
+  // Return only the short-lived access token. The caller keeps it in a local
+  // variable for this batch; refresh tokens are neither requested nor retained.
+  return { accessToken: data.access_token, expiresIn: Number(data.expires_in) || 0 };
+}
+
+export function outlookDraftPayload({ to, subject, body, inviteCode }) {
+  return {
+    subject: String(subject || ''),
+    body: { contentType: 'HTML', content: textEmailToHtml(body) },
+    toRecipients: [{ emailAddress: { address: String(to || '').trim().toLowerCase() } }],
+    internetMessageHeaders: [{ name: 'x-ajiwai-invite-code', value: String(inviteCode || '') }],
+  };
+}
+
+export async function createOrUpdateOutlookDraft({
+  accessToken, draftId = '', message, inviteCode, fetchImpl = fetch,
+}) {
+  if (!accessToken) throw new Error('connect Outlook first');
+  const updating = !!draftId;
+  const url = updating ? `${GRAPH_MESSAGES}/${encodeURIComponent(draftId)}` : GRAPH_MESSAGES;
+  const payload = outlookDraftPayload({ ...message, inviteCode });
+  // Microsoft accepts custom Internet headers only when a message is created;
+  // the property is read-only on PATCH. The original header remains in place.
+  if (updating) delete payload.internetMessageHeaders;
+  const response = await fetchImpl(url, {
+    method: updating ? 'PATCH' : 'POST',
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Outlook refused the draft (${response.status})`);
+  }
+  return { id: data.id || draftId, updated: updating };
+}
+
+export async function connectOutlook({
+  clientId,
+  redirectUri,
+  cryptoImpl = crypto,
+  windowImpl = window,
+  fetchImpl = fetch,
+  timeoutMs = 120000,
+}) {
+  if (!clientId) throw new Error('Outlook is not configured yet');
+  const pkce = await outlookPkce(cryptoImpl);
+  const state = randomUrlToken(24, cryptoImpl);
+  const popup = windowImpl.open(outlookAuthorizeUrl({
+    clientId, redirectUri, challenge: pkce.challenge, state,
+  }), 'ajiwai-outlook', 'popup,width=620,height=760');
+  if (!popup) throw new Error('allow the Outlook sign-in popup and try again');
+
+  const code = await new Promise((resolve, reject) => {
+    let timer;
+    const done = (error, value) => {
+      windowImpl.removeEventListener('message', onMessage);
+      clearTimeout(timer);
+      if (error) reject(error); else resolve(value);
+    };
+    const onMessage = (event) => {
+      if (event.origin !== new URL(redirectUri).origin) return;
+      if (event.data?.type !== 'ajiwai-outlook-code') return;
+      if (event.data.state !== state) return done(new Error('Outlook returned an invalid state'));
+      if (event.data.error) return done(new Error(event.data.errorDescription || event.data.error));
+      if (!event.data.code) return done(new Error('Outlook returned no authorization code'));
+      done(null, event.data.code);
+    };
+    windowImpl.addEventListener('message', onMessage);
+    timer = setTimeout(() => done(new Error('Outlook connection timed out')), timeoutMs);
+  });
+
+  try { popup.close(); } catch { /* already closed */ }
+  return exchangeOutlookCode({
+    clientId, redirectUri, code, verifier: pkce.verifier, fetchImpl,
+  });
+}

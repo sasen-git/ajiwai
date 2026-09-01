@@ -9,7 +9,7 @@ const dist = path.join(root, 'dist');
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
-for (const item of ['index.html', 'app.html', 'hero', 'about.html', 'faq.html', 'privacy.html', '_headers', '_redirects',
+for (const item of ['index.html', 'app.html', 'outlook-callback.html', 'hero', 'about.html', 'faq.html', 'privacy.html', '_headers', '_redirects',
   'brown_example_livingroom.png', 'livingroom_angle.png', 'example_livingroom.jpeg',
   'favicon.ico', 'favicon-32x32.png', 'favicon-16x16.png', 'apple-touch-icon.png',
   'css', 'js', 'data', 'art', 'rooms', 'gallery', 'frames', 'demo-art', 'assets',

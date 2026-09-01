@@ -1,0 +1,239 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Miniflare } from 'miniflare';
+import { makeSession } from '../functions/lib/session.js';
+import {
+  inviteDraftState, inviteMessageFingerprint, inviteUrl, mergeInviteTemplate,
+  renderInviteMessage, textEmailToHtml, unresolvedInviteTokens,
+} from '../js/invite-email.js';
+import {
+  OUTLOOK_SCOPE, createOrUpdateOutlookDraft, outlookAuthorizeUrl, outlookDraftPayload,
+} from '../js/outlook-drafts.js';
+import {
+  onRequestGet as inviteEmailsGet, onRequestPost as inviteEmailsPost,
+} from '../functions/api/invite-emails.js';
+import { onRequestPost as invitesPost } from '../functions/api/invites.js';
+
+let passed = 0;
+const test = async (name, fn) => {
+  await fn();
+  passed++;
+  console.log(`PASS  ${name}`);
+};
+
+await test('template rendering supplies the personal note, code and safe invite URL', () => {
+  assert.equal(inviteUrl('https://ajiw.ai/', 'AJW A/B'),
+    'https://ajiw.ai/app?invite=AJW%20A%2FB');
+  const message = renderInviteMessage({
+    subjectTemplate: 'For {{first_name}} from ajiwai',
+    bodyTemplate: 'Hi {{full_name}}\n\n{{personal_note}}\n\n{{invite_url}}',
+    name: 'Vincent van Gogh', email: 'VINCENT@EXAMPLE.COM', code: 'AJW-ONE',
+    personalNote: 'I loved the sunflowers.', origin: 'https://ajiw.ai',
+  });
+  assert.equal(message.to, 'vincent@example.com');
+  assert.equal(message.subject, 'For Vincent from ajiwai');
+  assert.match(message.body, /Hi Vincent van Gogh/);
+  assert.match(message.body, /I loved the sunflowers\./);
+  assert.match(message.body, /https:\/\/ajiw\.ai\/app\?invite=AJW-ONE/);
+  assert.deepEqual(message.unresolved, []);
+});
+
+await test('unknown placeholders remain visible and block a false sense of completion', () => {
+  const rendered = mergeInviteTemplate('Hi {{first_name}} {{typo}}', { first_name: 'Mika' });
+  assert.equal(rendered, 'Hi Mika {{typo}}');
+  assert.deepEqual(unresolvedInviteTokens(rendered), ['typo']);
+});
+
+await test('fingerprints detect an Outlook draft that no longer matches', () => {
+  const message = { to: 'a@example.com', subject: 'Hello', body: 'First' };
+  const fingerprint = inviteMessageFingerprint(message);
+  const record = { reviewState: 'approved', outlookDraftId: 'draft-1', outlookFingerprint: fingerprint };
+  assert.equal(inviteDraftState(record, message), 'in Outlook');
+  assert.equal(inviteDraftState(record, { ...message, body: 'Changed' }), 'needs Outlook update');
+  assert.notEqual(fingerprint, inviteMessageFingerprint({ ...message, to: 'b@example.com' }));
+});
+
+await test('plain text becomes Outlook HTML without allowing markup injection', () => {
+  assert.equal(textEmailToHtml('<b>Hello</b>\nSasen & friends'),
+    '&lt;b&gt;Hello&lt;/b&gt;<br>Sasen &amp; friends');
+  assert.equal(textEmailToHtml('Join: https://ajiw.ai/app?invite=AJW-ONE'),
+    'Join: <a href="https://ajiw.ai/app?invite=AJW-ONE">https://ajiw.ai/app?invite=AJW-ONE</a>');
+});
+
+await test('Outlook authorization asks for draft access only', () => {
+  const url = new URL(outlookAuthorizeUrl({
+    clientId: 'public-client', redirectUri: 'https://ajiw.ai/outlook-callback.html',
+    challenge: 'challenge', state: 'state',
+  }));
+  assert.equal(url.searchParams.get('scope'), OUTLOOK_SCOPE);
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(url.searchParams.get('response_type'), 'code');
+  assert.equal(url.searchParams.has('client_secret'), false);
+  assert.doesNotMatch(url.search, /Mail\.Send|offline_access/i);
+});
+
+await test('Graph operations create once, update thereafter, and never call send', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, ...init, json: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ id: init.method === 'POST' ? 'draft-new' : 'draft-old' }), {
+      status: init.method === 'POST' ? 201 : 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  const message = { to: 'artist@example.com', subject: 'Hello', body: 'Line 1\nLine 2' };
+  const created = await createOrUpdateOutlookDraft({
+    accessToken: 'temporary-token', message, inviteCode: 'AJW-ONE', fetchImpl,
+  });
+  const updated = await createOrUpdateOutlookDraft({
+    accessToken: 'temporary-token', draftId: created.id,
+    message: { ...message, body: 'Revised' }, inviteCode: 'AJW-ONE', fetchImpl,
+  });
+  assert.deepEqual(created, { id: 'draft-new', updated: false });
+  assert.deepEqual(updated, { id: 'draft-old', updated: true });
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[1].method, 'PATCH');
+  assert.match(calls[1].url, /\/me\/messages\/draft-new$/);
+  assert.equal(calls.some((call) => /send/i.test(new URL(call.url).pathname)), false);
+  assert.equal(calls[0].headers.authorization, 'Bearer temporary-token');
+  assert.equal(calls[0].json.internetMessageHeaders[0].name, 'x-ajiwai-invite-code');
+  assert.equal('internetMessageHeaders' in calls[1].json, false,
+    'Microsoft marks Internet headers read-only after creation');
+  assert.equal(calls[0].json.body.content, 'Line 1<br>Line 2');
+  assert.deepEqual(outlookDraftPayload({ ...message, inviteCode: 'AJW-ONE' }).toRecipients,
+    [{ emailAddress: { address: 'artist@example.com' } }]);
+});
+
+await test('Outlook module has no persistent-token storage path', () => {
+  const source = readFileSync(new URL('../js/outlook-drafts.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /localStorage|sessionStorage|document\.cookie|Mail\.Send|offline_access/);
+});
+
+const SECRET = 'invite-email-test-secret';
+const ADMIN_ID = 'admin-1';
+const ADMIN_EMAIL = 'admin@example.test';
+const mf = new Miniflare({
+  modules: true,
+  script: 'export default { fetch() { return new Response("ok") } }',
+  compatibilityDate: '2026-05-03',
+  d1Databases: { DB: `invite-email-${crypto.randomUUID()}` },
+});
+const db = await mf.getD1Database('DB');
+const env = {
+  DB: db,
+  SESSION_SECRET: SECRET,
+  ADMIN_EMAILS: ADMIN_EMAIL,
+  OUTLOOK_CLIENT_ID: 'public-outlook-client-id',
+};
+for (const sql of [
+  `CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT, roles TEXT DEFAULT '')`,
+  `CREATE TABLE invites (
+    code TEXT PRIMARY KEY, name TEXT DEFAULT '', label TEXT DEFAULT '', email TEXT DEFAULT '',
+    role TEXT DEFAULT 'artist', max_uses INTEGER NOT NULL DEFAULT 1,
+    uses INTEGER NOT NULL DEFAULT 0, expires_at INTEGER, revoked_at INTEGER,
+    note TEXT DEFAULT '', created_by TEXT DEFAULT '', created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE invite_email_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1), subject_template TEXT NOT NULL DEFAULT '',
+    body_template TEXT NOT NULL DEFAULT '', updated_by TEXT DEFAULT '', updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE invite_email_drafts (
+    invite_code TEXT PRIMARY KEY, personal_note TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
+    review_state TEXT NOT NULL DEFAULT 'editing', outlook_draft_id TEXT DEFAULT '',
+    outlook_fingerprint TEXT DEFAULT '', outlook_drafted_at INTEGER,
+    updated_by TEXT DEFAULT '', updated_at INTEGER NOT NULL
+  )`,
+]) await db.prepare(sql).run();
+await db.prepare('INSERT INTO users (id,email) VALUES (?,?)').bind(ADMIN_ID, ADMIN_EMAIL).run();
+const cookie = `ajw_sess=${await makeSession(ADMIN_ID, SECRET)}`;
+
+const call = async (handler, body, authenticated = true) => {
+  const headers = { 'content-type': 'application/json' };
+  if (authenticated) headers.cookie = cookie;
+  const response = await handler({
+    request: new Request('https://ajiw.ai/api/test', {
+      method: body ? 'POST' : 'GET', headers,
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    env,
+  });
+  return { response, data: await response.json() };
+};
+
+await test('invite generation stores each custom sentence beside its new code atomically', async () => {
+  const { response, data } = await call(invitesPost, {
+    action: 'createNamed', label: 'top 25', expiresDays: 60,
+    people: [{
+      name: 'Lauren King', email: 'lauren@example.com',
+      personalNote: 'I was especially charmed by Girl Dinner.',
+    }],
+  });
+  assert.equal(response.status, 200);
+  assert.equal(data.created.length, 1);
+  const row = await db.prepare('SELECT * FROM invite_email_drafts WHERE invite_code = ?')
+    .bind(data.created[0].code).first();
+  assert.equal(row.personal_note, 'I was especially charmed by Girl Dinner.');
+  assert.equal(row.review_state, 'editing');
+});
+
+let inviteCode;
+await test('admin can save a template and a fully reviewed personalized email', async () => {
+  ({ inviteCode } = (await db.prepare('SELECT code AS inviteCode FROM invites').first()));
+  let result = await call(inviteEmailsPost, {
+    action: 'saveTemplate', subject: 'For {{first_name}}',
+    body: 'Hi {{first_name}}\n\n{{personal_note}}\n\n{{invite_url}}',
+  });
+  assert.equal(result.response.status, 200);
+  result = await call(inviteEmailsPost, {
+    action: 'saveDraft', inviteCode,
+    personalNote: 'I loved Girl Dinner.',
+    subject: 'A personal invitation, Lauren',
+    body: 'Hi Lauren\n\nI loved Girl Dinner.\n\nhttps://ajiw.ai/app?invite=CODE',
+    reviewState: 'approved',
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.draft.reviewState, 'approved');
+  const loaded = await call(inviteEmailsGet);
+  assert.equal(loaded.data.outlookClientId, 'public-outlook-client-id');
+  assert.equal(loaded.data.template.subject, 'For {{first_name}}');
+  assert.equal(loaded.data.drafts[0].reviewState, 'approved');
+});
+
+await test('approval fails closed on unresolved placeholders', async () => {
+  const result = await call(inviteEmailsPost, {
+    action: 'saveDraft', inviteCode, personalNote: '', subject: 'Hello {{typo}}',
+    body: 'Complete body', reviewState: 'approved',
+  });
+  assert.equal(result.response.status, 400);
+  assert.match(result.data.error, /placeholder/);
+});
+
+await test('Outlook bookkeeping accepts only the approved message fingerprint', async () => {
+  const saved = await db.prepare(
+    'SELECT d.*, i.email FROM invite_email_drafts d JOIN invites i ON i.code=d.invite_code WHERE d.invite_code=?')
+    .bind(inviteCode).first();
+  const fingerprint = inviteMessageFingerprint({
+    to: saved.email, subject: saved.subject, body: saved.body,
+  });
+  let result = await call(inviteEmailsPost, {
+    action: 'recordOutlook', inviteCode, outlookDraftId: 'AAMk-draft-1', fingerprint: 'stale000',
+  });
+  assert.equal(result.response.status, 409);
+  result = await call(inviteEmailsPost, {
+    action: 'recordOutlook', inviteCode, outlookDraftId: 'AAMk-draft-1', fingerprint,
+  });
+  assert.equal(result.response.status, 200);
+  const row = await db.prepare('SELECT * FROM invite_email_drafts WHERE invite_code=?')
+    .bind(inviteCode).first();
+  assert.equal(row.outlook_draft_id, 'AAMk-draft-1');
+  assert.equal(row.outlook_fingerprint, fingerprint);
+});
+
+await test('the invitation-email API is admin-only', async () => {
+  const result = await call(inviteEmailsGet, null, false);
+  assert.equal(result.response.status, 401);
+});
+
+await mf.dispose();
+console.log(`\n${passed} invitation-email and Outlook-draft checks passed`);

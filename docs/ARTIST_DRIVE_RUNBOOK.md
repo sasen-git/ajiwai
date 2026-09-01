@@ -194,6 +194,79 @@ and on what date, and their **artist ref** — the user id, which is the same id
 shown against their visits in the Analytics tab, so a code traces to real
 activity. Click a ref to copy it. **download CSV** exports the whole list.
 
+### Send the personalised invitation email through Resend
+
+The normal **download CSV** remains the complete audit file. For an invitation
+mailing, use **Resend invite CSV** instead. That export deliberately includes
+only unused invitations which have both an email address and a live code. It
+omits used, revoked and expired invitations, and de-duplicates email addresses.
+
+1. In Resend, open **Audience → Properties** and create a string property named
+   exactly `invite_code`. Property names are case-sensitive and the import will
+   fail if this property does not exist first.
+2. In Ajiwai, open **backstage → Invites** and press **Resend invite CSV**.
+3. In Resend, create a Segment named **Ajiwai artist invitations**.
+4. Open **Contacts → Add Contacts → Import CSV**, upload the downloaded file,
+   and map `email`, `first_name`, `last_name`, and `invite_code`. Add the imported
+   contacts to the segment above.
+5. Create a Broadcast for that segment. Insert the contact's `first_name` and
+   `invite_code` properties using Resend's variable picker; do not type one
+   artist's code into the shared email body.
+6. Include Resend's unsubscribe footer. Send a test to yourself and confirm the
+   name, code, links, mobile layout and reply-to address before sending.
+
+Resend's current contact import and property documentation:
+
+- <https://resend.com/docs/dashboard/audiences/contacts>
+- <https://resend.com/docs/dashboard/audiences/properties>
+- <https://resend.com/docs/dashboard/broadcasts/introduction>
+
+### Prepare each invitation in Ajiwai and create Outlook drafts
+
+The **Invitation emails** section on the Invites page is the review-first route
+for personal outreach. It never sends mail.
+
+1. Write a shared subject and body. The supported placeholders are
+   `{{first_name}}`, `{{full_name}}`, `{{personal_note}}`, `{{invite_code}}`
+   and `{{invite_url}}`.
+2. Paste three spreadsheet columns into **paste a list**: name, email, and the
+   personal sentence. Generating the invitations creates both the single-use
+   codes and their editable email records.
+3. Use **apply template to unprepared**, then open each person, revise the full
+   email and choose **approve for Outlook**. An unresolved placeholder or empty
+   subject/body cannot be approved.
+4. Choose **connect Outlook · create drafts**. Microsoft opens in a popup. The
+   selected messages appear in Outlook Drafts; Ajiwai has no send permission.
+5. Review and send them manually in Outlook. If an approved email changes later,
+   Ajiwai labels its Outlook copy as needing an update and updates the same draft
+   rather than intentionally creating a duplicate.
+
+The Outlook access token exists only in the open admin page while that batch is
+being copied. It is not written to D1, localStorage, sessionStorage, cookies,
+logs or analytics. The only Outlook value retained is the non-secret draft id,
+which is needed to update that same draft later.
+
+#### One-time Microsoft setup
+
+Create a Microsoft Entra application registration that supports both personal
+Microsoft accounts and work/school accounts. Add these as **Single-page
+application** redirect URIs:
+
+    https://ajiw.ai/outlook-callback.html
+    http://localhost:8642/outlook-callback.html
+
+Grant delegated Microsoft Graph `Mail.ReadWrite`; do not grant `Mail.Send` and
+do not create a client secret. Put the public Application (client) ID in
+`OUTLOOK_CLIENT_ID` in `wrangler.toml`. The browser uses authorization code with
+PKCE. No `offline_access` scope is requested, so Ajiwai does not receive a
+refresh token.
+
+Official Microsoft references:
+
+- <https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow>
+- <https://learn.microsoft.com/en-us/graph/api/user-post-messages?view=graph-rest-1.0>
+- <https://learn.microsoft.com/en-us/graph/permissions-reference>
+
 You do **not** need a code yourself. The gate only applies to creating a NEW
 account, and `sasen@live.ca` already exists.
 
@@ -387,4 +460,3 @@ Two things that will bite otherwise:
 Decide what happens to `npm run deploy`. If it stays, the working-tree path is
 still there and still the fastest thing to type, so the safety is optional.
 Removing or renaming it is what makes the git path the real one.
-

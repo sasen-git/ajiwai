@@ -522,6 +522,19 @@ await asyncTest('applying an invite code shows it and keeps both sign-in paths o
   assert.equal($('email-alt').hidden, false);
 }));
 
+await asyncTest('an invitation link applies its code and opens sign-in without persisting it in the URL', () => withEnv({
+  search: '?tab=gallery&invite=ajw-linked',
+  respond: () => ({ ok: true, json: { user: null } }),
+}, async (env) => {
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  assert.equal(env.session.get('ajw_invite'), 'AJW-LINKED');
+  assert.equal(env.dom.$('invite-input').value, 'AJW-LINKED');
+  assert.equal(env.dom.$('invite-ok').textContent, 'code AJW-LINKED applied');
+  assert.equal(env.dom.$('auth-pop').hidden, false);
+  await auth.accountReady;
+}));
+
 await asyncTest('a failed email code keeps the verify step open for another try', () => withEnv({
   respond: (c) => {
     if (c.url === '/api/me') return { ok: true, json: { user: null } };

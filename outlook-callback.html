@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Returning to ajiwai</title>
+</head>
+<body>
+  <p>Returning to ajiwai…</p>
+  <script>
+    (() => {
+      const query = new URLSearchParams(location.search);
+      const message = {
+        type: 'ajiwai-outlook-code',
+        code: query.get('code') || '',
+        state: query.get('state') || '',
+        error: query.get('error') || '',
+        errorDescription: query.get('error_description') || '',
+      };
+      if (window.opener) window.opener.postMessage(message, location.origin);
+      window.close();
+    })();
+  </script>
+</body>
+</html>

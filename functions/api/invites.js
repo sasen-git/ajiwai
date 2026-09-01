@@ -90,13 +90,20 @@ export async function onRequestPost(context) {
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = newInviteCode();
         try {
-          await env.DB.prepare(
-            `INSERT INTO invites (code, name, label, email, role, max_uses, uses,
-                                  expires_at, note, created_by, created_at)
-             VALUES (?,?,?,?,?,1,0,?,?,?,?)`)
-            .bind(code, name, clip(body.label, 120), email, 'artist',
-              expiresAt, clip(body.note, 300), gate.user.id, now)
-            .run();
+          await env.DB.batch([
+            env.DB.prepare(
+              `INSERT INTO invites (code, name, label, email, role, max_uses, uses,
+                                    expires_at, note, created_by, created_at)
+               VALUES (?,?,?,?,?,1,0,?,?,?,?)`)
+              .bind(code, name, clip(body.label, 120), email, 'artist',
+                expiresAt, clip(body.note, 300), gate.user.id, now),
+            env.DB.prepare(
+              `INSERT INTO invite_email_drafts
+                (invite_code, personal_note, subject, body, review_state,
+                 updated_by, updated_at)
+               VALUES (?,?, '', '', 'editing', ?, ?)`)
+              .bind(code, clip(p?.personalNote, 4000), gate.user.id, now),
+          ]);
           made.push({ code, name, email });
           break;
         } catch {

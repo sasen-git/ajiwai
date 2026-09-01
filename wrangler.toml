@@ -15,6 +15,10 @@ ADMIN_EMAILS = "sasen@live.ca"
 # must not have if it is to see what a real artist sees.
 OWN_EMAILS = "sasen@live.ca,sasen.1995@gmail.com,sasen.1995@gmail.ca,sasen.efrem@mail.mcgill.ca"
 GOOGLE_CLIENT_ID = "261059103696-ful2f25e1g4aht1mvamauhacnug8jknd.apps.googleusercontent.com"
+# Public application id for the admin-only Outlook draft integration. This is
+# not a secret. Leave empty until the Microsoft Entra SPA registration described
+# in docs/ARTIST_DRIVE_RUNBOOK.md is complete.
+OUTLOOK_CLIENT_ID = ""
 # Payouts (hold-until-delivered). See docs/PAYOUTS_ARCHITECTURE.md.
 # Standard commission is 13% (10% platform + ~3% Stripe processing, since the
 # platform is merchant of record). Founding artists are grandfathered to 10%

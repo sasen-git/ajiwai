@@ -24,6 +24,11 @@ import {
 } from './app-shell.js?v=1';
 import { createAuthController } from './auth-controller.js?v=1';
 import { createProfileController } from './profile-controller.js?v=1';
+import { resendInviteContacts, resendInviteCsv } from './invite-export.js?v=1';
+import {
+  inviteDraftState, inviteMessageFingerprint, renderInviteMessage,
+} from './invite-email.js?v=1';
+import { connectOutlook, createOrUpdateOutlookDraft } from './outlook-drafts.js?v=1';
 import {
   captureGesture, clearDragState, createRoomLoadGuard, createSaveGuard,
   restoreGesture, runRoomLoad,
@@ -5188,6 +5193,9 @@ function showAdminSub(which) {
 // ---- invites --------------------------------------------------------------
 // Generate, hand out and revoke the per-artist codes for the invite drive.
 let inviteRows = [];
+let inviteEmailTemplate = { subject: '', body: '' };
+let inviteEmailDrafts = new Map();
+let outlookClientId = '';
 
 const invDay = (ms) => (ms
   ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -5244,14 +5252,173 @@ async function renderInvites() {
   $('inv-list').querySelectorAll('.inv-ref').forEach((c) => {
     c.addEventListener('click', () => navigator.clipboard?.writeText(c.title).catch(() => {}));
   });
+  await renderInviteEmails();
+}
+
+const inviteEmailPost = async (payload) => {
+  const response = await fetch('/api/invite-emails', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'could not save that invitation email');
+  return data;
+};
+
+function inviteMessageFor(invite, draft = {}) {
+  return renderInviteMessage({
+    subjectTemplate: inviteEmailTemplate.subject,
+    bodyTemplate: inviteEmailTemplate.body,
+    name: invite.name || invite.label,
+    email: invite.email,
+    code: invite.code,
+    personalNote: draft.personalNote || '',
+    origin: location.origin,
+    subject: draft.subject || '',
+    body: draft.body || '',
+  });
+}
+
+function inviteEmailCardStatus(draft, message, dirty = false) {
+  if (dirty) return 'unsaved changes';
+  return inviteDraftState(draft, message);
+}
+
+async function saveInviteEmailCard(card, reviewState, { render = true } = {}) {
+  const code = card.dataset.code;
+  const data = await inviteEmailPost({
+    action: 'saveDraft',
+    inviteCode: code,
+    personalNote: card.querySelector('.inv-personal').value,
+    subject: card.querySelector('.inv-subject').value,
+    body: card.querySelector('.inv-body').value,
+    reviewState,
+  });
+  inviteEmailDrafts.set(code, data.draft);
+  if (render) renderInviteEmailCards();
+}
+
+function renderInviteEmailCards() {
+  const eligible = inviteRows.filter((invite) => invite.state === 'open' && invite.email?.includes('@'));
+  const list = $('inv-email-list');
+  if (!eligible.length) {
+    list.innerHTML = '<p class="pf-empty">generate named invitations with email addresses to prepare drafts</p>';
+    $('inv-email-summary').textContent = '';
+    return;
+  }
+
+  const summary = { approved: 0, outlook: 0, stale: 0 };
+  for (const invite of eligible) {
+    const draft = inviteEmailDrafts.get(invite.code) || {};
+    const message = inviteMessageFor(invite, draft);
+    const status = inviteEmailCardStatus(draft, message);
+    if (draft.reviewState === 'approved') summary.approved++;
+    if (status === 'in Outlook') summary.outlook++;
+    if (status === 'needs Outlook update') summary.stale++;
+  }
+  $('inv-email-summary').textContent = `${eligible.length} emails · ${summary.approved} approved · ${summary.outlook} in Outlook${summary.stale ? ` · ${summary.stale} need updating` : ''}`;
+
+  list.innerHTML = eligible.map((invite) => {
+    const draft = inviteEmailDrafts.get(invite.code) || {};
+    const message = inviteMessageFor(invite, draft);
+    const status = inviteEmailCardStatus(draft, message);
+    const approved = draft.reviewState === 'approved';
+    return `<details class="inv-email-card" data-code="${esc(invite.code)}">
+      <summary>
+        <span><strong>${esc(invite.name || invite.label || invite.email)}</strong>
+          <small>${esc(invite.email)}</small></span>
+        <span class="inv-email-state ${approved ? 'approved' : ''}">${esc(status)}</span>
+      </summary>
+      <div class="inv-email-fields">
+        <label><span>personal note</span>
+          <textarea class="inv-personal" rows="3">${esc(draft.personalNote || '')}</textarea></label>
+        <label><span>subject</span>
+          <input class="inv-subject" type="text" maxlength="300" value="${esc(message.subject)}"></label>
+        <label><span>complete email</span>
+          <textarea class="inv-body" rows="15" maxlength="30000">${esc(message.body)}</textarea></label>
+        ${message.unresolved.length ? `<p class="wz-error">unresolved: ${message.unresolved.map((token) => `{{${esc(token)}}}`).join(', ')}</p>` : ''}
+        <div class="inv-email-actions">
+          <button class="ghost-btn inv-apply-template" type="button">apply current template</button>
+          <button class="ghost-btn inv-save-email" type="button">save changes</button>
+          <button class="btn small ${approved ? '' : 'solid'} inv-approve-email" type="button">${approved ? 'return to editing' : 'approve for Outlook'}</button>
+          ${draft.outlookDraftId ? '<button class="ghost-btn inv-forget-outlook" type="button">draft was deleted in Outlook</button>' : ''}
+        </div>
+      </div>
+    </details>`;
+  }).join('');
+
+  list.querySelectorAll('.inv-email-card').forEach((card) => {
+    const code = card.dataset.code;
+    const invite = inviteRows.find((row) => row.code === code);
+    const markDirty = () => {
+      card.classList.add('dirty');
+      card.querySelector('.inv-email-state').textContent = 'unsaved changes';
+      card.querySelector('.inv-email-state').classList.remove('approved');
+    };
+    card.querySelectorAll('input, textarea').forEach((field) => field.addEventListener('input', markDirty));
+    card.querySelector('.inv-apply-template').addEventListener('click', () => {
+      const personalNote = card.querySelector('.inv-personal').value;
+      const message = renderInviteMessage({
+        subjectTemplate: $('inv-email-subject').value,
+        bodyTemplate: $('inv-email-body').value,
+        name: invite.name || invite.label,
+        email: invite.email,
+        code: invite.code,
+        personalNote,
+        origin: location.origin,
+      });
+      card.querySelector('.inv-subject').value = message.subject;
+      card.querySelector('.inv-body').value = message.body;
+      markDirty();
+    });
+    card.querySelector('.inv-save-email').addEventListener('click', async (event) => {
+      event.currentTarget.disabled = true;
+      try { await saveInviteEmailCard(card, 'editing'); }
+      catch (error) { showFlash(error.message); event.currentTarget.disabled = false; }
+    });
+    card.querySelector('.inv-approve-email').addEventListener('click', async (event) => {
+      event.currentTarget.disabled = true;
+      const current = inviteEmailDrafts.get(code);
+      try { await saveInviteEmailCard(card, current?.reviewState === 'approved' ? 'editing' : 'approved'); }
+      catch (error) { showFlash(error.message); event.currentTarget.disabled = false; }
+    });
+    card.querySelector('.inv-forget-outlook')?.addEventListener('click', async (event) => {
+      event.currentTarget.disabled = true;
+      try {
+        await inviteEmailPost({ action: 'forgetOutlook', inviteCode: code });
+        const current = inviteEmailDrafts.get(code) || {};
+        inviteEmailDrafts.set(code, {
+          ...current, outlookDraftId: '', outlookFingerprint: '', outlookDraftedAt: null,
+        });
+        renderInviteEmailCards();
+      } catch (error) { showFlash(error.message); event.currentTarget.disabled = false; }
+    });
+  });
+}
+
+async function renderInviteEmails() {
+  const response = await fetch('/api/invite-emails');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    $('inv-email-list').innerHTML = '<p class="pf-empty">could not load invitation emails</p>';
+    return;
+  }
+  inviteEmailTemplate = data.template || { subject: '', body: '' };
+  inviteEmailDrafts = new Map((data.drafts || []).map((draft) => [draft.inviteCode, draft]));
+  outlookClientId = data.outlookClientId || '';
+  if (!$('inv-email-subject').dataset.dirty) $('inv-email-subject').value = inviteEmailTemplate.subject;
+  if (!$('inv-email-body').dataset.dirty) $('inv-email-body').value = inviteEmailTemplate.body;
+  renderInviteEmailCards();
 }
 
 // ---- the "who are you inviting" editor ----
-function invNewRow(name = '', email = '') {
+function invNewRow(name = '', email = '', personalNote = '') {
   const tr = document.createElement('tr');
   tr.innerHTML = `
     <td><input class="inv-n" type="text" placeholder="Mika Tanaka" maxlength="120" value="${esc(name)}"></td>
     <td><input class="inv-e" type="email" placeholder="mika@example.com" value="${esc(email)}"></td>
+    <td><textarea class="inv-p" rows="2" placeholder="I was drawn to…">${esc(personalNote)}</textarea></td>
     <td><button class="ghost-btn inv-del" type="button" title="remove">✕</button></td>`;
   tr.querySelector('.inv-del').addEventListener('click', () => {
     tr.remove();
@@ -5267,14 +5434,15 @@ function invNewRow(name = '', email = '') {
   return tr;
 }
 
-function addInvRow(name, email) {
-  $('inv-new-rows').appendChild(invNewRow(name, email));
+function addInvRow(name, email, personalNote) {
+  $('inv-new-rows').appendChild(invNewRow(name, email, personalNote));
 }
 
 function readInvPeople() {
   return [...$('inv-new-rows').children].map((tr) => ({
     name: tr.querySelector('.inv-n').value.trim(),
     email: tr.querySelector('.inv-e').value.trim(),
+    personalNote: tr.querySelector('.inv-p').value.trim(),
   })).filter((p) => p.name || p.email);
 }
 
@@ -5285,9 +5453,14 @@ function wireInvites() {
 
   // Bulk entry: accept "Name, email" or "Name <email>" or a bare email per line.
   $('inv-paste').addEventListener('click', () => {
-    const raw = prompt('One person per line: "Name, email@example.com"');
+    const raw = prompt('One person per line. Paste spreadsheet columns as: Name [tab] email [tab] personal note');
     if (!raw) return;
     for (const line of raw.split('\n').map((l) => l.trim()).filter(Boolean)) {
+      const cells = line.split('\t').map((cell) => cell.trim());
+      if (cells.length >= 2 && cells[1].includes('@')) {
+        addInvRow(cells[0], cells[1], cells.slice(2).join(' '));
+        continue;
+      }
       const angled = line.match(/^(.*?)[<(]\s*([^\s>)]+@[^\s>)]+)\s*[>)]?$/);
       const commad = line.match(/^(.*?)[,;\t]\s*(\S+@\S+)$/);
       const m = angled || commad;
@@ -5349,6 +5522,126 @@ function wireInvites() {
     a.download = `ajiwai-invites-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  // Resend imports these four columns directly. Only live, unused invitations
+  // belong in a campaign: used/revoked/expired codes must never be mailed.
+  $('inv-resend-export').addEventListener('click', () => {
+    const contacts = resendInviteContacts(inviteRows);
+    if (!contacts.length) {
+      showFlash('no unused invitations with email addresses to export');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([resendInviteCsv(inviteRows)], { type: 'text/csv' }));
+    a.download = `ajiwai-resend-invites-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showFlash(`prepared ${contacts.length} Resend contact${contacts.length === 1 ? '' : 's'}`);
+  });
+
+  for (const id of ['inv-email-subject', 'inv-email-body']) {
+    $(id).addEventListener('input', () => { $(id).dataset.dirty = '1'; });
+  }
+  $('inv-template-save').addEventListener('click', async () => {
+    const button = $('inv-template-save');
+    button.disabled = true;
+    try {
+      const data = await inviteEmailPost({
+        action: 'saveTemplate',
+        subject: $('inv-email-subject').value,
+        body: $('inv-email-body').value,
+      });
+      inviteEmailTemplate = data.template;
+      delete $('inv-email-subject').dataset.dirty;
+      delete $('inv-email-body').dataset.dirty;
+      showFlash('email template saved');
+    } catch (error) { showFlash(error.message); }
+    button.disabled = false;
+  });
+  $('inv-prepare-all').addEventListener('click', async () => {
+    const button = $('inv-prepare-all');
+    if (!$('inv-email-subject').value.trim() || !$('inv-email-body').value.trim()) {
+      showFlash('write and save the shared template first');
+      return;
+    }
+    const cards = [...$('inv-email-list').querySelectorAll('.inv-email-card')]
+      .filter((card) => {
+        const draft = inviteEmailDrafts.get(card.dataset.code);
+        return !draft?.subject && !draft?.body;
+      });
+    if (!cards.length) { showFlash('every email has already been prepared'); return; }
+    button.disabled = true;
+    try {
+      for (const card of cards) {
+        card.querySelector('.inv-apply-template').click();
+        await saveInviteEmailCard(card, 'editing', { render: false });
+      }
+      renderInviteEmailCards();
+      showFlash(`prepared ${cards.length} email${cards.length === 1 ? '' : 's'} for review`);
+    } catch (error) { showFlash(error.message); }
+    button.disabled = false;
+  });
+  $('inv-outlook').addEventListener('click', async () => {
+    const approved = inviteRows.filter((invite) => {
+      const draft = inviteEmailDrafts.get(invite.code);
+      return invite.state === 'open' && invite.email?.includes('@') && draft?.reviewState === 'approved';
+    });
+    if (!approved.length) { showFlash('approve at least one email first'); return; }
+    if ($('inv-email-list').querySelector('.inv-email-card.dirty')) {
+      showFlash('save or discard every open edit before creating Outlook drafts');
+      return;
+    }
+    if (!outlookClientId) {
+      $('inv-outlook-status').textContent = 'Outlook needs its Microsoft application id configured before it can connect.';
+      return;
+    }
+    const button = $('inv-outlook');
+    button.disabled = true;
+    let accessToken = '';
+    try {
+      $('inv-outlook-status').textContent = 'waiting for Microsoft…';
+      ({ accessToken } = await connectOutlook({
+        clientId: outlookClientId,
+        redirectUri: `${location.origin}/outlook-callback.html`,
+      }));
+      let completed = 0;
+      for (const invite of approved) {
+        const draft = inviteEmailDrafts.get(invite.code);
+        const message = inviteMessageFor(invite, draft);
+        if (message.unresolved.length) throw new Error(`${invite.name || invite.email} still has an unresolved placeholder`);
+        $('inv-outlook-status').textContent = `creating Outlook draft ${completed + 1} of ${approved.length}…`;
+        const result = await createOrUpdateOutlookDraft({
+          accessToken,
+          draftId: draft.outlookDraftId,
+          message,
+          inviteCode: invite.code,
+        });
+        const fingerprint = inviteMessageFingerprint(message);
+        const recorded = await inviteEmailPost({
+          action: 'recordOutlook',
+          inviteCode: invite.code,
+          outlookDraftId: result.id,
+          fingerprint,
+        });
+        inviteEmailDrafts.set(invite.code, {
+          ...draft,
+          outlookDraftId: recorded.outlookDraftId,
+          outlookFingerprint: recorded.fingerprint,
+          outlookDraftedAt: recorded.draftedAt,
+        });
+        completed++;
+      }
+      $('inv-outlook-status').textContent = `${approved.length} approved email${approved.length === 1 ? '' : 's'} ${approved.length === 1 ? 'is' : 'are'} now in Outlook Drafts. Review and send them there.`;
+      renderInviteEmailCards();
+    } catch (error) {
+      $('inv-outlook-status').textContent = error.message;
+    } finally {
+      // Explicitly release our only reference. No localStorage, sessionStorage,
+      // cookie, API call or database row ever receives the Outlook token.
+      accessToken = '';
+      button.disabled = false;
+    }
   });
 }
 

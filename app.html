@@ -857,7 +857,7 @@
         <p class="inv-lede">Add the people you're inviting. Each one gets their own
           single-use code, so you can see exactly who signed up and chase who didn't.</p>
         <table class="inv-new" id="inv-new">
-          <thead><tr><th>name</th><th>email</th><th></th></tr></thead>
+          <thead><tr><th>name</th><th>email</th><th>personal note</th><th></th></tr></thead>
           <tbody id="inv-new-rows"></tbody>
         </table>
         <div class="inv-rowtools">
@@ -876,9 +876,41 @@
           <div>
             <button id="inv-copy" class="ghost-btn" type="button">copy unused</button>
             <button id="inv-export" class="ghost-btn" type="button">download CSV</button>
+            <button id="inv-resend-export" class="ghost-btn" type="button">Resend invite CSV</button>
           </div>
         </div>
         <div id="inv-list"></div>
+
+        <div class="inv-email-workspace">
+          <div class="inv-email-heading">
+            <div>
+              <h3>Invitation emails</h3>
+              <p class="inv-lede">Write the shared template once, revise every email here,
+                then copy only approved messages into Outlook Drafts. Ajiwai cannot send them.</p>
+            </div>
+            <button id="inv-outlook" class="btn small solid" type="button">connect Outlook · create drafts</button>
+          </div>
+          <div class="inv-template">
+            <label><span>subject template</span>
+              <input id="inv-email-subject" type="text" maxlength="300"
+                placeholder="A personal invitation to ajiwai, {{first_name}}"></label>
+            <label><span>email template</span>
+              <textarea id="inv-email-body" rows="12" maxlength="30000"
+                placeholder="Hi {{first_name}},&#10;&#10;{{personal_note}}&#10;&#10;Your personal invitation link:&#10;{{invite_url}}&#10;&#10;Warmly,&#10;Sasen"></textarea></label>
+            <div class="inv-template-foot">
+              <p>Available: <code>{{first_name}}</code> <code>{{full_name}}</code>
+                <code>{{personal_note}}</code> <code>{{invite_code}}</code>
+                <code>{{invite_url}}</code></p>
+              <button id="inv-template-save" class="ghost-btn" type="button">save template</button>
+            </div>
+          </div>
+          <div class="inv-email-tools">
+            <p id="inv-email-summary" class="inv-summary"></p>
+            <button id="inv-prepare-all" class="ghost-btn" type="button">apply template to unprepared</button>
+          </div>
+          <p id="inv-outlook-status" class="auth-note"></p>
+          <div id="inv-email-list"></div>
+        </div>
       </div>
     </section>
 

@@ -484,7 +484,20 @@ export function createAuthController({
   function initAuthUi() {
     // Read once, here rather than at module scope: importing or constructing
     // the controller must not touch storage.
-    inviteCode = sessionStorage.getItem('ajw_invite') || '';
+    const params = new URLSearchParams(location.search || '');
+    const linkedInvite = String(params.get('invite') || '').trim().slice(0, 40).toUpperCase();
+    inviteCode = linkedInvite || sessionStorage.getItem('ajw_invite') || '';
+    if (linkedInvite) {
+      sessionStorage.setItem('ajw_invite', linkedInvite);
+      $('invite-input').value = linkedInvite;
+      // Remove the single-use code from the address bar immediately. It still
+      // lives in this tab's session storage, but will not leak through copied
+      // URLs, screenshots, browser history or later referrer headers.
+      params.delete('invite');
+      const query = params.toString();
+      globalThis.history?.replaceState?.(null, '',
+        `${location.pathname || '/app'}${query ? `?${query}` : ''}${location.hash || ''}`);
+    }
     $('signin-btn').addEventListener('click', openAuthPop);
     $('invite-go').addEventListener('click', async () => {
       const code = $('invite-input').value.trim();
@@ -522,6 +535,7 @@ export function createAuthController({
     // the page that looks pressable and is not.
     document.querySelector('#signin-hint .sh-text')
       ?.addEventListener('click', () => openAuthPop());
+    if (linkedInvite) openAuthPop();
     warmGoogle();   // so the sign-in card opens complete rather than filling in
     initAccount();
   }

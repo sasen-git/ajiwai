@@ -14,6 +14,8 @@
     "test:analytics": "node scripts/test-analytics-controller.mjs",
     "test:app-shell": "node scripts/test-app-shell.mjs",
     "test:auth": "node scripts/test-auth-controller.mjs",
+    "test:invite-export": "node scripts/test-invite-export.mjs",
+    "test:invite-email": "node scripts/test-invite-email.mjs",
     "test:room": "node scripts/test-room-guards.mjs",
     "test:profile": "node scripts/test-profile-controller.mjs",
     "test:room-browser": "node scripts/test-room-browser.mjs",
