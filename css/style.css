@@ -2245,6 +2245,15 @@ img[data-fade].loaded { opacity: 1; }
 .inv-email-heading .inv-lede { margin-bottom: 0; }
 .inv-template { margin: 1rem 0 1.2rem; padding: 1rem; border: 1px solid var(--line);
   border-radius: 12px; background: rgba(0,0,246,.018); display: grid; gap: .8rem; }
+.inv-template-library { display: grid; grid-template-columns: minmax(12rem, 1fr) auto minmax(12rem, 1fr) auto auto auto;
+  gap: .55rem; align-items: end; padding-bottom: .85rem; border-bottom: 1px solid var(--line); }
+.inv-template-library label { display: grid; gap: .28rem; }
+.inv-template-library label > span { color: var(--muted); font-size: .74rem; letter-spacing: .035em; }
+.inv-template-library select, .inv-template-library input { width: 100%; min-height: 2.2rem;
+  font: inherit; font-size: .82rem; color: var(--ink); background: #fff;
+  border: 1px solid var(--line); border-radius: 8px; padding: .42rem .55rem; }
+.inv-template-library select:focus, .inv-template-library input:focus { outline: none;
+  border-color: var(--logo-blue); box-shadow: 0 0 0 2px rgba(0,0,246,.06); }
 .inv-template label, .inv-email-fields label { display: grid; gap: .28rem; }
 .inv-template label > span, .inv-email-fields label > span { color: var(--muted);
   font-size: .74rem; letter-spacing: .035em; }
@@ -2467,6 +2476,9 @@ img[data-fade].loaded { opacity: 1; }
     color: var(--muted); font-size: .74rem; letter-spacing: .04em; }
   .inv-new .inv-del { width: 44px; min-height: 44px; }
   .inv-email-heading > button { width: 100%; }
+  .inv-template-library { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  .inv-template-library label { grid-column: 1 / -1; }
+  .inv-template-library button { min-height: 44px; }
   .inv-email-card summary { align-items: flex-start; }
   .inv-email-card summary > span:first-child { display: grid; gap: .15rem; }
   .inv-email-actions { align-items: stretch; }

@@ -22,10 +22,30 @@ const asDraft = (row) => ({
   updatedAt: row.updated_at || null,
 });
 
+const asTemplate = (row) => ({
+  id: row.id,
+  name: row.name,
+  subject: row.subject_template || '',
+  body: row.body_template || '',
+  createdAt: row.created_at || null,
+  updatedAt: row.updated_at || null,
+});
+
+const currentTemplateStatement = (env, subject, body, userId, now) => env.DB.prepare(
+  `INSERT INTO invite_email_settings
+    (id, subject_template, body_template, updated_by, updated_at)
+   VALUES (1,?,?,?,?)
+   ON CONFLICT(id) DO UPDATE SET
+     subject_template=excluded.subject_template,
+     body_template=excluded.body_template,
+     updated_by=excluded.updated_by,
+     updated_at=excluded.updated_at`)
+  .bind(subject, body, userId, now);
+
 export async function onRequestGet(context) {
   const gate = await requireAdmin(context);
   if (gate.error) return gate.error;
-  const [settings, drafts] = await context.env.DB.batch([
+  const [settings, drafts, templates] = await context.env.DB.batch([
     context.env.DB.prepare(
       `SELECT subject_template, body_template, updated_at
          FROM invite_email_settings WHERE id = 1`),
@@ -33,6 +53,9 @@ export async function onRequestGet(context) {
       `SELECT invite_code, personal_note, subject, body, review_state,
               outlook_draft_id, outlook_fingerprint, outlook_drafted_at, updated_at
          FROM invite_email_drafts ORDER BY updated_at DESC`),
+    context.env.DB.prepare(
+      `SELECT id, name, subject_template, body_template, created_at, updated_at
+         FROM invite_email_templates ORDER BY updated_at DESC, name COLLATE NOCASE`),
   ]);
   const template = settings.results?.[0] || {};
   return json({
@@ -42,6 +65,7 @@ export async function onRequestGet(context) {
       updatedAt: template.updated_at || null,
     },
     drafts: (drafts.results || []).map(asDraft),
+    templates: (templates.results || []).map(asTemplate),
     outlookClientId: String(context.env.OUTLOOK_CLIENT_ID || ''),
   });
 }
@@ -57,17 +81,68 @@ export async function onRequestPost(context) {
   if (body.action === 'saveTemplate') {
     const subject = clip(body.subject, 300);
     const emailBody = clip(body.body, 30000);
-    await context.env.DB.prepare(
-      `INSERT INTO invite_email_settings
-        (id, subject_template, body_template, updated_by, updated_at)
-       VALUES (1,?,?,?,?)
-       ON CONFLICT(id) DO UPDATE SET
-         subject_template=excluded.subject_template,
-         body_template=excluded.body_template,
-         updated_by=excluded.updated_by,
-         updated_at=excluded.updated_at`)
-      .bind(subject, emailBody, gate.user.id, now).run();
+    await currentTemplateStatement(context.env, subject, emailBody, gate.user.id, now).run();
     return json({ ok: true, template: { subject, body: emailBody, updatedAt: now } });
+  }
+
+  if (body.action === 'saveNamedTemplate') {
+    const id = clip(body.templateId, 80).trim();
+    const name = clip(body.name, 120).trim();
+    const subject = clip(body.subject, 300);
+    const emailBody = clip(body.body, 30000);
+    if (!name) return json({ error: 'give this template a name' }, 400);
+    if (!subject.trim() || !emailBody.trim()) {
+      return json({ error: 'a subject and email body are required' }, 400);
+    }
+    const templateId = id || `tpl-${crypto.randomUUID()}`;
+    try {
+      if (id) {
+        const existing = await context.env.DB.prepare(
+          'SELECT id, created_at FROM invite_email_templates WHERE id = ?').bind(id).first();
+        if (!existing) return json({ error: 'that saved template no longer exists' }, 404);
+        await context.env.DB.batch([
+          context.env.DB.prepare(
+            `UPDATE invite_email_templates
+                SET name=?, subject_template=?, body_template=?, updated_by=?, updated_at=?
+              WHERE id=?`)
+            .bind(name, subject, emailBody, gate.user.id, now, id),
+          currentTemplateStatement(context.env, subject, emailBody, gate.user.id, now),
+        ]);
+      } else {
+        await context.env.DB.batch([
+          context.env.DB.prepare(
+            `INSERT INTO invite_email_templates
+              (id,name,subject_template,body_template,created_by,created_at,updated_by,updated_at)
+             VALUES (?,?,?,?,?,?,?,?)`)
+            .bind(templateId, name, subject, emailBody, gate.user.id, now, gate.user.id, now),
+          currentTemplateStatement(context.env, subject, emailBody, gate.user.id, now),
+        ]);
+      }
+    } catch (error) {
+      if (/unique/i.test(String(error))) return json({ error: 'a template with that name already exists' }, 409);
+      throw error;
+    }
+    const saved = await context.env.DB.prepare(
+      'SELECT * FROM invite_email_templates WHERE id = ?').bind(templateId).first();
+    return json({ ok: true, template: asTemplate(saved) });
+  }
+
+  if (body.action === 'activateTemplate') {
+    const id = clip(body.templateId, 80).trim();
+    const saved = await context.env.DB.prepare(
+      'SELECT * FROM invite_email_templates WHERE id = ?').bind(id).first();
+    if (!saved) return json({ error: 'that saved template no longer exists' }, 404);
+    await currentTemplateStatement(context.env, saved.subject_template, saved.body_template,
+      gate.user.id, now).run();
+    return json({ ok: true, template: asTemplate(saved) });
+  }
+
+  if (body.action === 'deleteNamedTemplate') {
+    const id = clip(body.templateId, 80).trim();
+    const result = await context.env.DB.prepare(
+      'DELETE FROM invite_email_templates WHERE id = ?').bind(id).run();
+    if (!result.meta?.changes) return json({ error: 'that saved template no longer exists' }, 404);
+    return json({ ok: true, templateId: id });
   }
 
   const code = clip(body.inviteCode, 40).trim().toUpperCase();

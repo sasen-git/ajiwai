@@ -5194,6 +5194,7 @@ function showAdminSub(which) {
 // Generate, hand out and revoke the per-artist codes for the invite drive.
 let inviteRows = [];
 let inviteEmailTemplate = { subject: '', body: '' };
+let inviteEmailTemplates = [];
 let inviteEmailDrafts = new Map();
 let outlookClientId = '';
 
@@ -5405,11 +5406,53 @@ async function renderInviteEmails() {
     return;
   }
   inviteEmailTemplate = data.template || { subject: '', body: '' };
+  inviteEmailTemplates = data.templates || [];
   inviteEmailDrafts = new Map((data.drafts || []).map((draft) => [draft.inviteCode, draft]));
   outlookClientId = data.outlookClientId || '';
   if (!$('inv-email-subject').dataset.dirty) $('inv-email-subject').value = inviteEmailTemplate.subject;
   if (!$('inv-email-body').dataset.dirty) $('inv-email-body').value = inviteEmailTemplate.body;
+  renderInviteTemplatePicker();
   renderInviteEmailCards();
+}
+
+function renderInviteTemplatePicker(selectedId = $('inv-template-picker').value) {
+  const picker = $('inv-template-picker');
+  picker.replaceChildren(Object.assign(document.createElement('option'), {
+    value: '', textContent: inviteEmailTemplates.length ? 'choose a saved template' : 'no saved templates yet',
+  }), ...inviteEmailTemplates.map((template) => Object.assign(document.createElement('option'), {
+    value: template.id, textContent: template.name,
+  })));
+  picker.value = inviteEmailTemplates.some((template) => template.id === selectedId) ? selectedId : '';
+  const selected = !!picker.value;
+  $('inv-template-load').disabled = !selected;
+  $('inv-template-update').disabled = !selected;
+  $('inv-template-delete').disabled = !selected;
+}
+
+function adoptInviteTemplate(template, { name = true } = {}) {
+  inviteEmailTemplate = { subject: template.subject || '', body: template.body || '' };
+  $('inv-email-subject').value = inviteEmailTemplate.subject;
+  $('inv-email-body').value = inviteEmailTemplate.body;
+  if (name) $('inv-template-name').value = template.name || '';
+  delete $('inv-email-subject').dataset.dirty;
+  delete $('inv-email-body').dataset.dirty;
+  renderInviteEmailCards();
+}
+
+async function saveNamedInviteTemplate(templateId = '') {
+  const data = await inviteEmailPost({
+    action: 'saveNamedTemplate',
+    templateId,
+    name: $('inv-template-name').value,
+    subject: $('inv-email-subject').value,
+    body: $('inv-email-body').value,
+  });
+  const index = inviteEmailTemplates.findIndex((template) => template.id === data.template.id);
+  if (index >= 0) inviteEmailTemplates.splice(index, 1);
+  inviteEmailTemplates.unshift(data.template);
+  adoptInviteTemplate(data.template);
+  renderInviteTemplatePicker(data.template.id);
+  return data.template;
 }
 
 // ---- the "who are you inviting" editor ----
@@ -5543,6 +5586,50 @@ function wireInvites() {
   for (const id of ['inv-email-subject', 'inv-email-body']) {
     $(id).addEventListener('input', () => { $(id).dataset.dirty = '1'; });
   }
+  $('inv-template-picker').addEventListener('change', () => renderInviteTemplatePicker());
+  $('inv-template-load').addEventListener('click', async (event) => {
+    const id = $('inv-template-picker').value;
+    if (!id) return;
+    event.currentTarget.disabled = true;
+    try {
+      const data = await inviteEmailPost({ action: 'activateTemplate', templateId: id });
+      adoptInviteTemplate(data.template);
+      showFlash(`loaded “${data.template.name}”`);
+    } catch (error) { showFlash(error.message); }
+    renderInviteTemplatePicker(id);
+  });
+  $('inv-template-new').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const template = await saveNamedInviteTemplate();
+      showFlash(`saved “${template.name}”`);
+    } catch (error) { showFlash(error.message); }
+    button.disabled = false;
+  });
+  $('inv-template-update').addEventListener('click', async (event) => {
+    const id = $('inv-template-picker').value;
+    if (!id) return;
+    event.currentTarget.disabled = true;
+    try {
+      const template = await saveNamedInviteTemplate(id);
+      showFlash(`updated “${template.name}”`);
+    } catch (error) { showFlash(error.message); }
+    renderInviteTemplatePicker(id);
+  });
+  $('inv-template-delete').addEventListener('click', async (event) => {
+    const id = $('inv-template-picker').value;
+    const template = inviteEmailTemplates.find((item) => item.id === id);
+    if (!template || !confirm(`Delete the saved template “${template.name}”? Prepared artist emails will not change.`)) return;
+    event.currentTarget.disabled = true;
+    try {
+      await inviteEmailPost({ action: 'deleteNamedTemplate', templateId: id });
+      inviteEmailTemplates = inviteEmailTemplates.filter((item) => item.id !== id);
+      $('inv-template-name').value = '';
+      renderInviteTemplatePicker('');
+      showFlash('saved template deleted');
+    } catch (error) { showFlash(error.message); renderInviteTemplatePicker(id); }
+  });
   $('inv-template-save').addEventListener('click', async () => {
     const button = $('inv-template-save');
     button.disabled = true;
@@ -5555,7 +5642,7 @@ function wireInvites() {
       inviteEmailTemplate = data.template;
       delete $('inv-email-subject').dataset.dirty;
       delete $('inv-email-body').dataset.dirty;
-      showFlash('email template saved');
+      showFlash('current editor remembered');
     } catch (error) { showFlash(error.message); }
     button.disabled = false;
   });

@@ -891,6 +891,19 @@
             <button id="inv-outlook" class="btn small solid" type="button">connect Outlook · create drafts</button>
           </div>
           <div class="inv-template">
+            <div class="inv-template-library">
+              <label><span>saved templates</span>
+                <select id="inv-template-picker">
+                  <option value="">choose a saved template</option>
+                </select></label>
+              <button id="inv-template-load" class="ghost-btn" type="button" disabled>load</button>
+              <label><span>template name</span>
+                <input id="inv-template-name" type="text" maxlength="120"
+                  placeholder="artist outreach, warm introduction"></label>
+              <button id="inv-template-new" class="ghost-btn" type="button">save as new</button>
+              <button id="inv-template-update" class="ghost-btn" type="button" disabled>update selected</button>
+              <button id="inv-template-delete" class="ghost-btn" type="button" disabled>delete</button>
+            </div>
             <label><span>subject template</span>
               <input id="inv-email-subject" type="text" maxlength="300"
                 placeholder="A personal invitation to ajiwai, {{first_name}}"></label>
@@ -901,7 +914,8 @@
               <p>Available: <code>{{first_name}}</code> <code>{{full_name}}</code>
                 <code>{{personal_note}}</code> <code>{{invite_code}}</code>
                 <code>{{invite_url}}</code></p>
-              <button id="inv-template-save" class="ghost-btn" type="button">save template</button>
+              <button id="inv-template-save" class="ghost-btn" type="button"
+                title="Remember these editor contents without creating a named library entry">remember current editor</button>
             </div>
           </div>
           <div class="inv-email-tools">

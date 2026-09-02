@@ -144,6 +144,12 @@ for (const sql of [
     outlook_fingerprint TEXT DEFAULT '', outlook_drafted_at INTEGER,
     updated_by TEXT DEFAULT '', updated_at INTEGER NOT NULL
   )`,
+  `CREATE TABLE invite_email_templates (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    subject_template TEXT NOT NULL DEFAULT '', body_template TEXT NOT NULL DEFAULT '',
+    created_by TEXT DEFAULT '', created_at INTEGER NOT NULL,
+    updated_by TEXT DEFAULT '', updated_at INTEGER NOT NULL
+  )`,
 ]) await db.prepare(sql).run();
 await db.prepare('INSERT INTO users (id,email) VALUES (?,?)').bind(ADMIN_ID, ADMIN_EMAIL).run();
 const cookie = `ajw_sess=${await makeSession(ADMIN_ID, SECRET)}`;
@@ -198,6 +204,55 @@ await test('admin can save a template and a fully reviewed personalized email', 
   assert.equal(loaded.data.outlookClientId, 'public-outlook-client-id');
   assert.equal(loaded.data.template.subject, 'For {{first_name}}');
   assert.equal(loaded.data.drafts[0].reviewState, 'approved');
+});
+
+await test('named templates can be saved, reopened, updated and removed without rewriting artist drafts', async () => {
+  const before = await db.prepare(
+    'SELECT subject, body FROM invite_email_drafts WHERE invite_code = ?').bind(inviteCode).first();
+  let result = await call(inviteEmailsPost, {
+    action: 'saveNamedTemplate', name: 'Warm artist introduction',
+    subject: 'Hello {{first_name}}', body: 'First saved version',
+  });
+  assert.equal(result.response.status, 200);
+  const templateId = result.data.template.id;
+
+  result = await call(inviteEmailsPost, {
+    action: 'saveNamedTemplate', templateId, name: 'Warm artist introduction',
+    subject: 'A warmer hello, {{first_name}}', body: 'Revised saved version',
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.template.body, 'Revised saved version');
+
+  await call(inviteEmailsPost, {
+    action: 'saveTemplate', subject: 'Temporary editor', body: 'Temporary body',
+  });
+  result = await call(inviteEmailsPost, { action: 'activateTemplate', templateId });
+  assert.equal(result.response.status, 200);
+  const loaded = await call(inviteEmailsGet);
+  assert.equal(loaded.data.templates.length, 1);
+  assert.equal(loaded.data.template.subject, 'A warmer hello, {{first_name}}');
+
+  result = await call(inviteEmailsPost, { action: 'deleteNamedTemplate', templateId });
+  assert.equal(result.response.status, 200);
+  const after = await db.prepare(
+    'SELECT subject, body FROM invite_email_drafts WHERE invite_code = ?').bind(inviteCode).first();
+  assert.deepEqual(after, before, 'the artist-specific email is an independent snapshot');
+  assert.equal((await call(inviteEmailsGet)).data.templates.length, 0);
+});
+
+await test('named template validation rejects blanks and duplicate names', async () => {
+  let result = await call(inviteEmailsPost, {
+    action: 'saveNamedTemplate', name: '', subject: 'Subject', body: 'Body',
+  });
+  assert.equal(result.response.status, 400);
+  result = await call(inviteEmailsPost, {
+    action: 'saveNamedTemplate', name: 'Collectors', subject: 'Subject', body: 'Body',
+  });
+  assert.equal(result.response.status, 200);
+  result = await call(inviteEmailsPost, {
+    action: 'saveNamedTemplate', name: 'collectors', subject: 'Another', body: 'Another body',
+  });
+  assert.equal(result.response.status, 409);
 });
 
 await test('approval fails closed on unresolved placeholders', async () => {
