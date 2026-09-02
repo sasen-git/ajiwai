@@ -9,6 +9,19 @@ const WINDOWS = { '24h': 864e5, '7d': 6048e5, '30d': 2592e6, all: 0 };
 const MAX_VISITORS = 300;   // most-recent visitors returned with full detail
 const MAX_TL_ROWS = 12000;  // safety cap on timeline rows fetched
 
+// Keep one card per browser visitor, but let a return visit move that whole
+// card back to the top. Sorting here, after the timelines are assembled, makes
+// recency an API guarantee rather than an incidental property of the aggregate
+// SQL row order. The sessions inside each card follow the same newest-first
+// rule, using their server timestamps.
+export function orderAnalyticsVisitors(visitors = []) {
+  return visitors.map((visitor) => ({
+    ...visitor,
+    visits: [...(visitor.visits || [])].sort((a, b) =>
+      Number(b.end || b.start || 0) - Number(a.end || a.start || 0)),
+  })).sort((a, b) => Number(b.lastSeen || 0) - Number(a.lastSeen || 0));
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const user = await currentUser(context);
@@ -186,7 +199,7 @@ export async function onRequestGet(context) {
     }
   }
 
-  const detail = visitors.map((v) => {
+  const detail = orderAnalyticsVisitors(visitors.map((v) => {
     const t = timelines[v.visitor] || { sessions: {}, order: [] };
     const visits = t.order.map((sid) => {
       const s = t.sessions[sid];
@@ -214,7 +227,7 @@ export async function onRequestGet(context) {
       person: v.user_id ? people[v.user_id] || null : null,
       visits,
     };
-  });
+  }));
 
   return json({
     window: win,

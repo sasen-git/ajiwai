@@ -91,6 +91,7 @@ const {
   createAnalyticsController, isMobileDevice, clickLabel,
   MOBILE_QUERY, MAX_CLICK_LABEL,
 } = analyticsModule;
+const { orderAnalyticsVisitors } = await import('../functions/api/analytics.js');
 
 test('importing the module touches no browser global, timer, or fetch', () => {
   assert.deepEqual(importTouched, []);
@@ -111,6 +112,25 @@ test('the controller exposes exactly the six shell methods', () => {
   for (const [name, value] of Object.entries(controller)) {
     assert.equal(typeof value, 'function', `${name} should be a function`);
   }
+});
+
+test('a returning visitor moves to the top without splitting their sessions', () => {
+  const ordered = orderAnalyticsVisitors([
+    {
+      visitor: 'newer-first-seen', lastSeen: 300,
+      visits: [{ session: 'one', start: 300, end: 300 }],
+    },
+    {
+      visitor: 'returned', lastSeen: 500,
+      visits: [
+        { session: 'older', start: 100, end: 150 },
+        { session: 'latest', start: 450, end: 500 },
+      ],
+    },
+  ]);
+  assert.deepEqual(ordered.map((visitor) => visitor.visitor), ['returned', 'newer-first-seen']);
+  assert.equal(ordered[0].visits.length, 2, 'both sessions remain inside one visitor card');
+  assert.deepEqual(ordered[0].visits.map((visit) => visit.session), ['latest', 'older']);
 });
 
 // --- pure: device classification -------------------------------------------
