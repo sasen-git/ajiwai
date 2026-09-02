@@ -101,6 +101,7 @@ export function publicUser(u, env) {
     termsVersion: u.terms_version || '',
     consentMatch: !!u.consent_match,
     consentPromo: !!u.consent_promo,
+    welcomeTourAt: u.welcome_tour_at || null,
     studio: parse(u.studio, {}),
     // both default on, including on a database still on v14 where the columns
     // read as undefined

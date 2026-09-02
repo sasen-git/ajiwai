@@ -24,6 +24,7 @@ import {
 } from './app-shell.js?v=1';
 import { createAuthController } from './auth-controller.js?v=1';
 import { createProfileController } from './profile-controller.js?v=1';
+import { createWelcomeTourController } from './welcome-tour-controller.js?v=1';
 import { resendInviteContacts, resendInviteCsv } from './invite-export.js?v=1';
 import {
   inviteDraftState, inviteMessageFingerprint, renderInviteMessage,
@@ -47,6 +48,7 @@ import {
 let editButtons;
 let startWizard;
 let wireAvatarClick;
+let maybeStartWelcomeTour = () => false;
 
 let collapseTagRow;
 let closeFollowPop;
@@ -9940,6 +9942,7 @@ const {
   $,
   switchTab,
   startWizard: (...args) => startWizard(...args),
+  maybeStartWelcomeTour: (...args) => maybeStartWelcomeTour(...args),
   likedSet,
   loadLikes,
   adoptMediumSel,
@@ -9986,6 +9989,7 @@ onAccountChange((next) => { account = next; });
   LINK_MAX,
   renderProfile,
   renderStudio,
+  onOnboardingComplete: () => maybeStartWelcomeTour({ afterModal: true }),
 }));
 
 ({
@@ -10025,6 +10029,25 @@ onAccountChange((next) => { account = next; });
   wireStorefrontVisibility,
   get account() { return account; },
 }));
+
+const welcomeTour = createWelcomeTourController({
+  $,
+  getAccount,
+  setAccount,
+  switchTab,
+});
+welcomeTour.init();
+maybeStartWelcomeTour = welcomeTour.maybeStart;
+
+// A local-only preview hook lets the completed state be reviewed repeatedly
+// without weakening the production one-time rule or rewriting account data.
+accountReady.then(() => {
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const preview = new URLSearchParams(location.search).get('tour') === '1';
+  if (local && preview) {
+    maybeStartWelcomeTour({ force: true, afterModal: true });
+  }
+});
 
 init();
 

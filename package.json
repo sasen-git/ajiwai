@@ -18,6 +18,7 @@
     "test:invite-email": "node scripts/test-invite-email.mjs",
     "test:room": "node scripts/test-room-guards.mjs",
     "test:profile": "node scripts/test-profile-controller.mjs",
+    "test:welcome-tour": "node scripts/test-welcome-tour.mjs",
     "test:room-browser": "node scripts/test-room-browser.mjs",
     "test:browser-smoke": "node scripts/test-browser-smoke.mjs",
     "test:filter": "node scripts/test-contact-filter.mjs",

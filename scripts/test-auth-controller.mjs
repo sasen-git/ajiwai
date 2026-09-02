@@ -197,6 +197,7 @@ function makeDeps(env) {
     $: env.dom.$,
     switchTab: spy('switchTab'),
     startWizard: spy('startWizard'),
+    maybeStartWelcomeTour: spy('maybeStartWelcomeTour'),
     likedSet: new Set(),
     loadLikes: async () => { calls.push(['loadLikes']); },
     adoptMediumSel: () => { calls.push(['adoptMediumSel']); return false; },
@@ -640,6 +641,25 @@ await asyncTest('an account that has a role closes the card and loads its likes'
   assert.equal($('auth-pop').hidden, true, 'the card closes behind them');
   assert.equal(named(env, 'loadLikes').length >= 1, true);
   assert.deepEqual(named(env, 'startWizard'), [], 'no wizard for an established account');
+  assert.deepEqual(named(env, 'maybeStartWelcomeTour').pop(),
+    ['maybeStartWelcomeTour', { afterModal: true }]);
+}));
+
+await asyncTest('a newly invited buyer agrees to terms before the welcome tour', () => withEnv({
+  respond: (c) => (c.url === '/api/me' ? { ok: true, json: { user: null } }
+    : { ok: true, json: { user: { ...ARTIST, id: 'buyer-new', roles: ['buyer'], termsAt: null } } }),
+}, async (env) => {
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  await settle();
+  auth.openAuthPop();
+  env.runRafs();
+  await env.gsiInit.callback({ credential: 'T' });
+  await settle();
+  assert.deepEqual(named(env, 'startWizard').pop(), ['startWizard', 'terms']);
+  assert.deepEqual(named(env, 'maybeStartWelcomeTour'), [],
+    'the tour cannot cover the required terms gate');
 }));
 
 await asyncTest('an account that never agreed to the terms is asked once at load', () => withEnv({

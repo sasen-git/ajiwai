@@ -269,6 +269,36 @@
     </svg>
   </div>
 
+  <section id="welcome-tour" role="dialog" aria-modal="true"
+    aria-labelledby="wt-title" aria-describedby="wt-copy" hidden>
+    <div class="wt-veil" aria-hidden="true"></div>
+    <svg id="wt-arrow" class="wt-arrow" aria-hidden="true" hidden>
+      <defs>
+        <marker id="wt-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+          <path d="M0,0 L7,4 L0,8" fill="none" stroke="currentColor" stroke-width="1.25"/>
+        </marker>
+      </defs>
+      <path id="wt-arrow-line" marker-end="url(#wt-arrowhead)"></path>
+    </svg>
+    <div id="wt-card" class="wt-card">
+      <button id="wt-skip" class="wt-skip" type="button">skip tour</button>
+      <p id="wt-kicker" class="wt-kicker"></p>
+      <h2 id="wt-title"></h2>
+      <p id="wt-copy" class="wt-copy"></p>
+      <p id="wt-status" class="wt-status" role="status" aria-live="polite"></p>
+      <div class="wt-foot">
+        <button id="wt-back" class="wt-direction" type="button" aria-label="Previous tip">
+          <span aria-hidden="true">←</span><span class="wt-word">back</span>
+        </button>
+        <div id="wt-dots" class="wt-dots" aria-hidden="true"></div>
+        <span id="wt-count" class="wt-count"></span>
+        <button id="wt-next" class="wt-direction wt-next" type="button" aria-label="Next tip">
+          <span id="wt-next-word" class="wt-word">next</span><span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <main>
     <section id="match-view">
       <p id="catalog-status">Loading catalogue…</p>

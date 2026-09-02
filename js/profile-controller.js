@@ -30,6 +30,8 @@ export function createProfileController({
   esc, splitList, normaliseLink, LINK_MAX,
   // the two views a finished edit may need to repaint
   renderProfile, renderStudio,
+  // first-time account setup hands off to the welcome tour after this modal
+  onOnboardingComplete = () => {},
 } = {}) {
 
   const VIS_SELECT = (id, val) => `
@@ -179,7 +181,7 @@ export function createProfileController({
     });
   }
 
-  const wiz = { steps: [], idx: 0, role: null, edit: false };
+  const wiz = { steps: [], idx: 0, role: null, edit: false, mode: '' };
 
   // The house rules, agreed once, before anything else.
   //
@@ -617,6 +619,7 @@ export function createProfileController({
     $('auth-signin').hidden = true;
     $('wizard').hidden = false;
     wiz.edit = mode !== 'onboard';
+    wiz.mode = mode;
     if (mode === 'onboard') {
       renderRoleStep();
     } else {
@@ -662,12 +665,14 @@ export function createProfileController({
   function renderWizardStep() {
     const step = wiz.steps[wiz.idx];
     if (!step) {
+      const completedSetup = wiz.mode === 'onboard' || wiz.mode === 'terms';
       closeAuthPop();
       // Refresh whatever is on screen. Editing basics from the Studio used to
       // leave the storefront showing the old name and photo until you navigated
       // away and back, which reads as the save not having worked.
       if (!$('profile-view').hidden) renderProfile();
       if (!$('studio-view').hidden) renderStudio();
+      if (completedSetup) onOnboardingComplete();
       return;
     }
     const dots = wiz.steps.length > 1

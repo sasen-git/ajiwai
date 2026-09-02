@@ -22,7 +22,7 @@ export function createAuthController({
   // DOM + shell
   $, switchTab,
   // onboarding / profile
-  startWizard,
+  startWizard, maybeStartWelcomeTour = () => {},
   // explore + saves
   likedSet, loadLikes, adoptMediumSel, renderExplore, renderGallery, adoptPins,
   // other domains the account load warms or hands off to
@@ -300,8 +300,8 @@ export function createAuthController({
     finishSignIn((await r.json()).user);
   }
 
-  // Shared by Google and email sign-in: adopt the account, then either send a
-  // brand-new user into onboarding or just close the modal.
+  // Shared by Google and email sign-in. Profile and terms setup comes before
+  // the welcome tour, because its instructions depend on the role they chose.
   function finishSignIn(user) {
     setAccount(user);
     renderAccount();
@@ -309,8 +309,12 @@ export function createAuthController({
     if (account && !account.roles.length) {
       $('auth-signin').hidden = true;
       startWizard('onboard');
+    } else if (account && !account.termsAt) {
+      $('auth-signin').hidden = true;
+      startWizard('terms');
     } else {
       closeAuthPop();
+      maybeStartWelcomeTour({ afterModal: true });
     }
   }
 
@@ -328,8 +332,12 @@ export function createAuthController({
     if (account && !account.roles.length) {
       $('auth-signin').hidden = true;
       startWizard('onboard');
+    } else if (account && !account.termsAt) {
+      $('auth-signin').hidden = true;
+      startWizard('terms');
     } else {
       closeAuthPop();
+      maybeStartWelcomeTour({ afterModal: true });
     }
     return true;
   }
@@ -478,6 +486,7 @@ export function createAuthController({
         pendingReturns.orders = false;
         switchTab('orders');
       }
+      maybeStartWelcomeTour({ afterModal: true });
     } catch { /* offline — ignore */ }
   }
 

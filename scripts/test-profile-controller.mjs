@@ -151,6 +151,7 @@ function harness({ account = ARTIST, respond = null } = {}) {
     renderAccount: () => env.rendered.push('renderAccount'),
     renderProfile: () => env.rendered.push('renderProfile'),
     renderStudio: () => env.rendered.push('renderStudio'),
+    onOnboardingComplete: () => env.rendered.push('onOnboardingComplete'),
     // shared with the listing wizard; app.js still owns them
     OPTS: { pronouns: ['', 'She/her'], years: ['', '1-3 years'], types: ['Painting'],
       subjects: ['Landscape'], mediums: ['Oil'], languages: ['English', 'French'],
@@ -509,6 +510,8 @@ await asyncTest('terms cannot be dismissed and sends the exact clause payload', 
   for (const id of clause) {
     assert.equal(body.clauses[id.slice(3)], true, `${id} recorded`);
   }
+  assert.equal(env.rendered.includes('onOnboardingComplete'), true,
+    'the required terms gate hands off to the first-visit tour');
 });
 
 await asyncTest('leaving terms puts the close control back', async () => {
