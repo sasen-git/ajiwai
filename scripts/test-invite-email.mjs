@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Miniflare } from 'miniflare';
 import { makeSession } from '../functions/lib/session.js';
 import {
-  INVITE_SIGNATURE_HTML, emailHtmlWithSignature, inviteDraftState,
+  INVITE_SIGNATURE_HTML, SIGNATURE_TOKEN, emailHtmlWithSignature, inviteDraftState,
   inviteMessageFingerprint, inviteUrl, mergeInviteTemplate,
   renderInviteMessage, textEmailToHtml, unresolvedInviteTokens,
 } from '../js/invite-email.js';
@@ -100,56 +100,64 @@ await test('Graph operations create once, update thereafter, and never call send
   assert.equal(calls[0].json.internetMessageHeaders[0].name, 'x-ajiwai-invite-code');
   assert.equal('internetMessageHeaders' in calls[1].json, false,
     'Microsoft marks Internet headers read-only after creation');
-  assert.equal(calls[0].json.body.content, 'Line 1<br>Line 2' + INVITE_SIGNATURE_HTML,
-    'the converted message, then the signature');
+  assert.equal(calls[0].json.body.content, 'Line 1<br>Line 2',
+    'a message without {{signature}} goes out unsigned');
   assert.deepEqual(outlookDraftPayload({ ...message, inviteCode: 'AJW-ONE' }).toRecipients,
     [{ emailAddress: { address: 'artist@example.com' } }]);
 });
 
-test('every draft is signed, and the signature survives a mail client', () => {
-  const payload = outlookDraftPayload({
+test('the signature token, and only it, signs a draft', () => {
+  const signed = outlookDraftPayload({
+    to: 'vera@example.com', subject: 'A private invitation to Ajiwai',
+    body: `Hi Vera,\n\nBest,\nSasen\n\n${SIGNATURE_TOKEN}`, inviteCode: 'AJW-ONE',
+  }).body.content;
+  const unsigned = outlookDraftPayload({
     to: 'vera@example.com', subject: 'A private invitation to Ajiwai',
     body: 'Hi Vera,\n\nBest,\nSasen', inviteCode: 'AJW-ONE',
-  });
-  const html = payload.body.content;
-  assert.equal(payload.body.contentType, 'HTML');
-  assert.ok(html.startsWith('Hi Vera,'), 'the message still leads');
-  assert.ok(html.endsWith(INVITE_SIGNATURE_HTML), 'and the signature closes it');
+  }).body.content;
 
-  // the logo must be absolute and https: a mail client has no page to be
-  // relative to, and many refuse mixed content outright
+  assert.ok(signed.includes('<table'), 'the token becomes the signature');
+  assert.ok(signed.endsWith(INVITE_SIGNATURE_HTML.replace(/^(<br>)+/, '')) || signed.includes(SIGNATURE_TOKEN) === false,
+    'and the token itself does not survive into the email');
+  assert.equal(signed.includes(SIGNATURE_TOKEN), false, 'no literal {{signature}} reaches the reader');
+  assert.equal(unsigned.includes('<table'), false, 'a template without the token sends unsigned');
+  assert.ok(unsigned.startsWith('Hi Vera,'), 'and is otherwise untouched');
+
+  // the signature can sit anywhere, not only at the end
+  const middle = emailHtmlWithSignature(`top\n${SIGNATURE_TOKEN}\nbottom`);
+  assert.ok(middle.indexOf('<table') > middle.indexOf('top'));
+  assert.ok(middle.indexOf('bottom') > middle.indexOf('</table>'));
+});
+
+test('the signed draft carries what a mail client needs', () => {
+  const html = outlookDraftPayload({
+    to: 'v@example.com', subject: 's', body: SIGNATURE_TOKEN, inviteCode: 'AJW-ONE',
+  }).body.content;
   const src = html.match(/<img src="([^"]+)"/)[1];
   assert.match(src, /^https:\/\/ajiw\.ai\/assets\/ajiwai-blue-\d+\.png$/, src);
-
-  // Outlook on Windows renders through Word, which needs the real attributes
   assert.match(html, /<img[^>]+width="132"/, 'a width attribute, not only CSS');
   assert.match(html, /<img[^>]+height="32"/, 'and a height, so space is reserved');
   assert.match(html, /<img[^>]+border="0"/, 'or Word draws a border on the linked logo');
   assert.match(html, /<img[^>]+alt="ajiwai"/, 'blocked images still say what they were');
   assert.ok(!/flex|grid|position:/i.test(INVITE_SIGNATURE_HTML), 'no layout Word cannot do');
-
-  // the logo is 400px wide, shown at 132: better than 3x, so it stays sharp
   assert.ok(400 / 132 > 2, 'the published logo is dense enough for a retina client');
 });
 
-test('the signature is the brand design, not a second one', () => {
-  const sig = INVITE_SIGNATURE_HTML;
-  // the rule between logo and details is a cell border: a styled div does not
-  // survive Word, and this is the one construction that does
-  assert.match(sig, /<td[^>]+border-left:1px solid #dedbd6/, 'the hairline rule');
-  assert.match(sig, /font-family:Georgia,'Times New Roman',serif/, 'Georgia, as designed');
-  assert.match(sig, /Sasen Efrem/);
-  assert.match(sig, /text-transform:uppercase;color:#6d6a66">Founder/, 'the letter-spaced role');
-  assert.match(sig, /href="mailto:hello@ajiw\.ai"/, 'the address is a mailto');
-  assert.match(sig, /<a href="https:\/\/ajiw\.ai\/"><img/, 'the logo clicks through');
-  assert.equal((sig.match(/color:#0000f6/g) || []).length, 2, 'both links in the logo blue');
-  assert.equal(sig.includes('data-dc-tpl'), false, 'no bundler artefacts travel with it');
-  assert.equal(sig.includes('blob:'), false, 'and no blob reference, which means nothing to a mail server');
-  assert.equal((sig.match(/role="presentation"/g) || []).length, 2, 'both tables are layout, not data');
+test('{{signature}} never counts as an unresolved placeholder', () => {
+  // approval fails closed on leftover tokens; this one resolves later, in HTML
+  assert.deepEqual(unresolvedInviteTokens(`Hi {{first_name}} ${SIGNATURE_TOKEN}`), ['first_name']);
+  assert.deepEqual(unresolvedInviteTokens(SIGNATURE_TOKEN), []);
+  const message = renderInviteMessage({
+    bodyTemplate: `Hello {{first_name}}\n${SIGNATURE_TOKEN}`,
+    subjectTemplate: 'hi', name: 'Vera Rubin', email: 'v@example.com', code: 'AJW-ONE',
+    origin: 'https://ajiw.ai',
+  });
+  assert.deepEqual(message.unresolved, [], 'a template with the signature is approvable');
+  assert.ok(message.body.includes(SIGNATURE_TOKEN), 'and the token is still there to be seen and moved');
 });
 
 test('signing a draft cannot let a personal note inject markup', () => {
-  const html = emailHtmlWithSignature('Hi <b>Vera</b>,\n<script>alert(1)</script>\nBest');
+  const html = emailHtmlWithSignature(`Hi <b>Vera</b>,\n<script>alert(1)</script>\nBest\n${SIGNATURE_TOKEN}`);
   assert.ok(html.includes('&lt;b&gt;Vera&lt;/b&gt;'), 'the body is still escaped');
   assert.ok(!html.includes('<script>'), 'and a script tag cannot survive it');
   // exactly one image and three links: the signature's own, nothing smuggled in

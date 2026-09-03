@@ -3,7 +3,22 @@
 
 export const INVITE_EMAIL_TOKENS = [
   'first_name', 'full_name', 'personal_note', 'invite_code', 'invite_url',
+  'signature',
 ];
+
+// {{signature}} is the one token that does not resolve to text.
+//
+// Everything else is merged while the message is still plain text, which is
+// what lets the whole body be escaped on the way out. This one has to survive
+// that escaping and become real markup afterwards, so it is deliberately left
+// alone by the merge and swapped in at the very end, once nothing else can be
+// mistaken for HTML. It contains no characters that escaping would alter, so it
+// passes through untouched and is still there to find.
+//
+// It is also how the signature is switched on: a template with the token is
+// signed, one without it is not. Nothing is appended behind your back, and what
+// you approve on the card is what leaves for Outlook.
+export const SIGNATURE_TOKEN = '{{signature}}';
 
 const TOKEN = /{{\s*([a-z_]+)\s*}}/gi;
 
@@ -32,7 +47,10 @@ export function mergeInviteTemplate(template, fields) {
 }
 
 export function unresolvedInviteTokens(value) {
-  return [...String(value || '').matchAll(TOKEN)].map((match) => match[1].toLowerCase());
+  return [...String(value || '').matchAll(TOKEN)]
+    .map((match) => match[1].toLowerCase())
+    // the signature is resolved later, in the HTML, so it is not outstanding
+    .filter((name) => name !== 'signature');
 }
 
 export function renderInviteMessage({
@@ -93,8 +111,9 @@ export function inviteDraftState(record, message) {
 // session in which a blob: reference would mean anything. Most clients block
 // remote images by default, so the alt text and the sign-off above it have to
 // carry the meaning alone.
+// No leading break: the blank line before {{signature}} in the template is the
+// spacing, so whoever writes the email decides how much room it gets.
 export const INVITE_SIGNATURE_HTML = [
-  "<br><br>",
   "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"",
   " style=\"border-collapse:collapse;font-family:Georgia,'Times New Roman',serif\">",
   "<tr>",
@@ -124,9 +143,10 @@ export const INVITE_SIGNATURE_HTML = [
 ].join('');
 
 // The body a draft is created with: the plain-text message, escaped and
-// converted, with the signature after it.
+// converted, and then — and only then — {{signature}} replaced by real markup.
+// A message without the token is sent unsigned, which is the point of it.
 export function emailHtmlWithSignature(value) {
-  return textEmailToHtml(value) + INVITE_SIGNATURE_HTML;
+  return textEmailToHtml(value).replaceAll(SIGNATURE_TOKEN, INVITE_SIGNATURE_HTML);
 }
 
 export function textEmailToHtml(value) {

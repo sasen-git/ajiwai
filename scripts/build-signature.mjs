@@ -7,8 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import { INVITE_SIGNATURE_HTML } from '../js/invite-email.js';
 
-// the leading break belongs to the email body, not to the signature itself
-const SIGNATURE = INVITE_SIGNATURE_HTML.replace(/^(<br>)+/, '');
+const SIGNATURE = INVITE_SIGNATURE_HTML;
 
 const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const note = 'font:13px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;color:#6d6a66';

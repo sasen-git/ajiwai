@@ -15,6 +15,7 @@ import {
 import { openUploadStudio, loadImage as loadImageFile, variant, putMedia } from './upload-studio.js?v=2';
 import { openBulkUpload } from './bulk-upload.js?v=1';
 import { checkComment, MAX_COMMENT } from './contact-filter.js?v=1';
+import { SIGNATURE_TOKEN } from './invite-email.js?v=1';
 import { createStorefrontController } from './storefront-controller.js?v=1';
 import { readTags } from './tags.js?v=1';
 import { MEDIUM_GROUPS, mediumMatches } from './art-taxonomy.js?v=2';
@@ -5648,6 +5649,29 @@ function wireInvites() {
     } catch (error) { showFlash(error.message); }
     button.disabled = false;
   });
+  // Put the signature where the cursor is, so it can sit wherever the sign-off
+  // ends rather than always at the very bottom. The token is what switches the
+  // signature on: a template without it sends unsigned, and the card you approve
+  // shows the token, so what you approve is what leaves.
+  $('inv-insert-signature').addEventListener('click', () => {
+    const box = $('inv-email-body');
+    const at = Number.isInteger(box.selectionStart) ? box.selectionStart : box.value.length;
+    const before = box.value.slice(0, at);
+    const after = box.value.slice(at);
+    if (before.includes(SIGNATURE_TOKEN) || after.includes(SIGNATURE_TOKEN)) {
+      showFlash('this template already carries the signature');
+      return;
+    }
+    // give it room: a signature wants a blank line above it, never two
+    const lead = before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
+    box.value = before + lead + SIGNATURE_TOKEN + after;
+    box.dataset.dirty = '1';
+    const caret = (before + lead + SIGNATURE_TOKEN).length;
+    box.setSelectionRange(caret, caret);
+    box.focus();
+    showFlash('signature added — save the template, then apply it to the drafts');
+  });
+
   $('inv-prepare-all').addEventListener('click', async () => {
     const button = $('inv-prepare-all');
     if (!$('inv-email-subject').value.trim() || !$('inv-email-body').value.trim()) {
