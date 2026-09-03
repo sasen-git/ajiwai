@@ -6,6 +6,7 @@ import { newInviteCode, normalizeCode } from '../lib/invites.js';
 //   POST { action:'create', count, label?, email?, note?, role?, expiresDays? }
 //   POST { action:'revoke', code }
 //   POST { action:'restore', code }
+//   POST { action:'decline'|'archive'|'unarchive', code }
 // Admin is decided by the ADMIN_EMAILS allowlist, never by a user-editable field.
 
 const clip = (s, n) => String(s ?? '').slice(0, n);
@@ -43,7 +44,11 @@ export async function onRequestGet(context) {
     createdAt: i.created_at,
     expiresAt: i.expires_at,
     revokedAt: i.revoked_at,
-    state: i.revoked_at ? 'revoked'
+    declinedAt: i.declined_at || null,
+    archivedAt: i.archived_at || null,
+    state: i.archived_at ? 'archived'
+      : i.declined_at ? 'declined'
+        : i.revoked_at ? 'revoked'
       : i.expires_at && i.expires_at < now ? 'expired'
         : i.uses >= i.max_uses ? 'used' : 'open',
     redeemedBy: i.redeemed_by || '',
@@ -63,6 +68,8 @@ export async function onRequestGet(context) {
       used: invites.filter((i) => i.state === 'used').length,
       revoked: invites.filter((i) => i.state === 'revoked').length,
       expired: invites.filter((i) => i.state === 'expired').length,
+      declined: invites.filter((i) => i.state === 'declined').length,
+      archived: invites.filter((i) => i.state === 'archived').length,
     },
   });
 }
@@ -185,13 +192,32 @@ export async function onRequestPost(context) {
     return json({ created: made });
   }
 
-  if (body.action === 'revoke' || body.action === 'restore') {
+  if (['revoke', 'restore', 'decline', 'archive', 'unarchive'].includes(body.action)) {
     const code = normalizeCode(body.code);
-    const found = await env.DB.prepare('SELECT code FROM invites WHERE code = ?').bind(code).first();
+    const found = await env.DB.prepare(
+      'SELECT code, expires_at, revoked_at, declined_at, archived_at FROM invites WHERE code = ?')
+      .bind(code).first();
     if (!found) return json({ error: 'no such code' }, 404);
-    await env.DB.prepare('UPDATE invites SET revoked_at = ? WHERE code = ?')
-      .bind(body.action === 'revoke' ? Date.now() : null, code).run();
-    return json({ ok: true, code, revoked: body.action === 'revoke' });
+    const expired = found.expires_at && found.expires_at < Date.now();
+    if (body.action === 'archive' && !found.revoked_at && !found.declined_at && !expired) {
+      return json({ error: 'revoke or mark this invitation declined before moving it to deleted' }, 409);
+    }
+    if (body.action === 'revoke') {
+      await env.DB.prepare('UPDATE invites SET revoked_at = ? WHERE code = ?').bind(Date.now(), code).run();
+    } else if (body.action === 'decline') {
+      await env.DB.prepare(
+        'UPDATE invites SET declined_at = ?, revoked_at = COALESCE(revoked_at, ?) WHERE code = ?')
+        .bind(Date.now(), Date.now(), code).run();
+    } else if (body.action === 'archive') {
+      await env.DB.prepare('UPDATE invites SET archived_at = ? WHERE code = ?').bind(Date.now(), code).run();
+    } else if (body.action === 'unarchive') {
+      await env.DB.prepare('UPDATE invites SET archived_at = NULL WHERE code = ?').bind(code).run();
+    } else {
+      await env.DB.prepare(
+        'UPDATE invites SET revoked_at = NULL, declined_at = NULL, archived_at = NULL WHERE code = ?')
+        .bind(code).run();
+    }
+    return json({ ok: true, code, action: body.action });
   }
 
   return json({ error: 'unknown action' }, 400);

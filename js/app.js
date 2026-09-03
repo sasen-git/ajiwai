@@ -16,7 +16,7 @@ import { openUploadStudio, loadImage as loadImageFile, variant, putMedia } from 
 import { openBulkUpload } from './bulk-upload.js?v=1';
 import { checkComment, MAX_COMMENT } from './contact-filter.js?v=1';
 import {
-  SIGNATURE_TOKEN, countSentDrafts, visibleInviteDrafts,
+  SIGNATURE_TOKEN, countHiddenDrafts, countSentDrafts, visibleInviteDrafts,
 } from './invite-email.js?v=1';
 import {
   filterInvites, inviteRangeLabel, paginateInvites,
@@ -5208,6 +5208,7 @@ let inviteEmailTemplate = { subject: '', body: '' };
 // memory, so narrowing it is a render rather than another request.
 // Sent invitations are put away by default; the toggle brings them back.
 let inviteShowSent = false;
+let inviteShowHidden = false;
 
 let inviteQuery = '';
 let inviteState = 'all';
@@ -5262,7 +5263,7 @@ async function renderInvites() {
   const d = await r.json();
   inviteRows = d.invites;
   const s = d.summary;
-  const line = `${s.total} codes · ${s.open} unused · ${s.used} activated · ${s.revoked} revoked · ${s.expired} expired`;
+  const line = `${s.total} codes · ${s.open} unused · ${s.used} activated · ${s.revoked} revoked · ${s.expired} expired${s.declined ? ` · ${s.declined} declined` : ''}${s.archived ? ` · ${s.archived} deleted` : ''}`;
   $('inv-summary').textContent = line;
 
   renderInviteTable();
@@ -5292,6 +5293,17 @@ function renderInviteTable() {
         // the reference id is the users.id — the same key the analytics tab
         // shows against a visit, so a code can be traced to real activity
         const ref = i.redeemedBy || '';
+        const actions = i.state === 'archived'
+          ? [['unarchive', 'restore']]
+          : i.state === 'declined'
+            ? [['restore', 'restore'], ['archive', 'delete']]
+            : i.state === 'revoked'
+              ? [['restore', 'restore'], ['archive', 'delete']]
+              : i.state === 'expired'
+                ? [['archive', 'delete']]
+              : i.state === 'open'
+                ? [['revoke', 'revoke'], ['decline', 'mark declined']]
+                : [];
         return `
         <tr class="inv-${i.state}">
           <td>${esc(who) || '<em>—</em>'}</td>
@@ -5304,8 +5316,8 @@ function renderInviteTable() {
             ? `<code class="inv-ref" title="${esc(ref)}">${esc(ref.slice(0, 8))}</code>${(i.redeemedRoles?.length ? i.redeemedRoles : (i.joinedAsArtist ? ['artist'] : []))
               .map((r) => `<span class="inv-artist">${esc(r)}</span>`).join('')}`
             : '<em>—</em>'}</td>
-          <td><button class="ghost-btn" data-inv="${esc(i.code)}"
-                data-act="${i.revokedAt ? 'restore' : 'revoke'}">${i.revokedAt ? 'restore' : 'revoke'}</button></td>
+          <td class="inv-actions">${actions.map(([action, label]) => `<button class="ghost-btn" data-inv="${esc(i.code)}"
+                data-act="${action}">${label}</button>`).join('')}</td>
         </tr>`;
       }).join('')}</tbody>
     </table>` : `<p class="pf-empty">${narrowed
@@ -5314,12 +5326,28 @@ function renderInviteTable() {
 
   $('inv-list').querySelectorAll('[data-inv]').forEach((b) => {
     b.addEventListener('click', async () => {
-      await fetch('/api/invites', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: b.dataset.act, code: b.dataset.inv }),
-      });
-      renderInvites();
+      b.disabled = true;
+      try {
+        const response = await fetch('/api/invites', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: b.dataset.act, code: b.dataset.inv }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'could not update that invitation');
+        await renderInvites();
+        const confirmation = {
+          revoke: 'invitation revoked',
+          restore: 'invitation restored',
+          decline: 'artist marked declined',
+          archive: 'invitation moved to deleted',
+          unarchive: 'invitation restored from deleted',
+        }[b.dataset.act];
+        if (confirmation) showFlash(confirmation);
+      } catch (error) {
+        showFlash(error.message);
+        b.disabled = false;
+      }
     });
   });
   $('inv-list').querySelectorAll('.inv-ref').forEach((c) => {
@@ -5380,13 +5408,23 @@ function renderInviteEmailCards() {
     return;
   }
 
-  const hiddenSent = countSentDrafts([...inviteEmailDrafts.values()]);
+  const eligibleDrafts = eligible.map((invite) => inviteEmailDrafts.get(invite.code) || {});
+  const hiddenSent = countSentDrafts(eligibleDrafts);
+  const hiddenEmail = countHiddenDrafts(eligibleDrafts);
   const showSent = $('inv-show-sent');
   if (showSent) {
     showSent.checked = inviteShowSent;
     showSent.parentElement.hidden = hiddenSent === 0;
     showSent.parentElement.title = hiddenSent
       ? `${hiddenSent} sent invitation${hiddenSent === 1 ? '' : 's'} put away`
+      : '';
+  }
+  const showHidden = $('inv-show-hidden');
+  if (showHidden) {
+    showHidden.checked = inviteShowHidden;
+    showHidden.parentElement.hidden = hiddenEmail === 0;
+    showHidden.parentElement.title = hiddenEmail
+      ? `${hiddenEmail} invitation${hiddenEmail === 1 ? '' : 's'} marked as not emailing`
       : '';
   }
   const summary = { approved: 0, outlook: 0, stale: 0 };
@@ -5401,7 +5439,9 @@ function renderInviteEmailCards() {
   $('inv-email-summary').textContent = `${eligible.length} emails · ${summary.approved} approved · ${summary.outlook} in Outlook${summary.stale ? ` · ${summary.stale} need updating` : ''}`;
 
   list.innerHTML = eligible.filter((invite) => visibleInviteDrafts(
-    [inviteEmailDrafts.get(invite.code) || {}], { includeSent: inviteShowSent },
+    [inviteEmailDrafts.get(invite.code) || {}], {
+      includeSent: inviteShowSent, includeHidden: inviteShowHidden,
+    },
   ).length).map((invite) => {
     const draft = inviteEmailDrafts.get(invite.code) || {};
     const message = inviteMessageFor(invite, draft);
@@ -5426,6 +5466,7 @@ function renderInviteEmailCards() {
           <button class="ghost-btn inv-save-email" type="button">save changes</button>
           <button class="btn small ${approved ? '' : 'solid'} inv-approve-email" type="button">${approved ? 'return to editing' : 'approve for Outlook'}</button>
           ${draft.outlookDraftId ? '<button class="ghost-btn inv-forget-outlook" type="button">draft was deleted in Outlook</button>' : ''}
+          <button class="ghost-btn inv-hide-email" type="button">${draft.hiddenAt ? 'email this artist after all' : 'not emailing this artist'}</button>
         </div>
       </div>
     </details>`;
@@ -5475,6 +5516,18 @@ function renderInviteEmailCards() {
           ...current, outlookDraftId: '', outlookFingerprint: '', outlookDraftedAt: null,
         });
         renderInviteEmailCards();
+      } catch (error) { showFlash(error.message); event.currentTarget.disabled = false; }
+    });
+    card.querySelector('.inv-hide-email').addEventListener('click', async (event) => {
+      event.currentTarget.disabled = true;
+      try {
+        const current = inviteEmailDrafts.get(code) || {};
+        const data = await inviteEmailPost({
+          action: current.hiddenAt ? 'restoreEmail' : 'hideEmail', inviteCode: code,
+        });
+        inviteEmailDrafts.set(code, { ...current, hiddenAt: data.hiddenAt });
+        renderInviteEmailCards();
+        if (data.hiddenAt) showFlash('put away from email preparation; the invite code still works');
       } catch (error) { showFlash(error.message); event.currentTarget.disabled = false; }
     });
   });
@@ -5812,6 +5865,10 @@ function wireInvites() {
 
   $('inv-show-sent').addEventListener('change', () => {
     inviteShowSent = $('inv-show-sent').checked;
+    renderInviteEmailCards();
+  });
+  $('inv-show-hidden').addEventListener('change', () => {
+    inviteShowHidden = $('inv-show-hidden').checked;
     renderInviteEmailCards();
   });
 

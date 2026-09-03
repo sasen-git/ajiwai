@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Miniflare } from 'miniflare';
 import { makeSession } from '../functions/lib/session.js';
 import {
-  INVITE_SIGNATURE_HTML, SIGNATURE_TOKEN, countSentDrafts, emailHtmlWithSignature, inviteDraftState,
+  INVITE_SIGNATURE_HTML, SIGNATURE_TOKEN, countHiddenDrafts, countSentDrafts, emailHtmlWithSignature, inviteDraftState,
   visibleInviteDrafts,
   inviteMessageFingerprint, inviteUrl, mergeInviteTemplate,
   renderInviteMessage, textEmailToHtml, unresolvedInviteTokens,
@@ -15,7 +15,7 @@ import {
 import {
   onRequestGet as inviteEmailsGet, onRequestPost as inviteEmailsPost,
 } from '../functions/api/invite-emails.js';
-import { onRequestPost as invitesPost } from '../functions/api/invites.js';
+import { onRequestGet as invitesGet, onRequestPost as invitesPost } from '../functions/api/invites.js';
 
 let passed = 0;
 const test = async (name, fn) => {
@@ -226,6 +226,19 @@ test('sent invitations are put away, not thrown away', () => {
   assert.equal(countSentDrafts(null), 0);
 });
 
+test('artists not being emailed are put away without affecting sent-email history', () => {
+  const rows = [
+    { inviteCode: 'A', hiddenAt: 1788400000000 },
+    { inviteCode: 'B', hiddenAt: null },
+    { inviteCode: 'C' },
+  ];
+  assert.deepEqual(visibleInviteDrafts(rows).map((r) => r.inviteCode), ['B', 'C']);
+  assert.deepEqual(visibleInviteDrafts(rows, { includeHidden: true }).map((r) => r.inviteCode),
+    ['A', 'B', 'C']);
+  assert.equal(countHiddenDrafts(rows), 1);
+  assert.equal(countHiddenDrafts(null), 0);
+});
+
 test('the signature token, and only it, signs a draft', () => {
   const signed = outlookDraftPayload({
     to: 'vera@example.com', subject: 'A private invitation to Ajiwai',
@@ -351,7 +364,11 @@ for (const sql of [
     code TEXT PRIMARY KEY, name TEXT DEFAULT '', label TEXT DEFAULT '', email TEXT DEFAULT '',
     role TEXT DEFAULT 'artist', max_uses INTEGER NOT NULL DEFAULT 1,
     uses INTEGER NOT NULL DEFAULT 0, expires_at INTEGER, revoked_at INTEGER,
+    declined_at INTEGER, archived_at INTEGER,
     note TEXT DEFAULT '', created_by TEXT DEFAULT '', created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE invite_redemptions (
+    code TEXT NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL
   )`,
   `CREATE TABLE invite_email_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1), subject_template TEXT NOT NULL DEFAULT '',
@@ -363,6 +380,7 @@ for (const sql of [
     review_state TEXT NOT NULL DEFAULT 'editing', outlook_draft_id TEXT DEFAULT '',
     outlook_fingerprint TEXT DEFAULT '', outlook_drafted_at INTEGER,
     outlook_sent_at INTEGER, outlook_checked_at INTEGER,
+    hidden_at INTEGER,
     updated_by TEXT DEFAULT '', updated_at INTEGER NOT NULL
   )`,
   `CREATE TABLE invite_email_templates (
@@ -438,6 +456,42 @@ await test('an oversized batch is refused instead of silently dropping the tail'
   assert.equal(after.n, before.n, 'refusal leaves the invite list untouched');
 });
 
+await test('declined and deleted invitations move through reversible folders', async () => {
+  const created = await call(invitesPost, {
+    action: 'createNamed', label: 'folder test', expiresDays: 60,
+    people: [{ name: 'Folder Artist', email: 'folders@example.com', personalNote: '' }],
+  });
+  const code = created.data.created[0].code;
+
+  let result = await call(invitesPost, { action: 'decline', code });
+  assert.equal(result.response.status, 200);
+  let loaded = await call(invitesGet);
+  assert.equal(loaded.data.invites.find((invite) => invite.code === code).state, 'declined');
+
+  result = await call(invitesPost, { action: 'archive', code });
+  assert.equal(result.response.status, 200);
+  loaded = await call(invitesGet);
+  assert.equal(loaded.data.invites.find((invite) => invite.code === code).state, 'archived');
+
+  result = await call(invitesPost, { action: 'unarchive', code });
+  assert.equal(result.response.status, 200);
+  loaded = await call(invitesGet);
+  assert.equal(loaded.data.invites.find((invite) => invite.code === code).state, 'declined',
+    'restoring from deleted preserves why it was put away');
+
+  result = await call(invitesPost, { action: 'restore', code });
+  assert.equal(result.response.status, 200);
+  loaded = await call(invitesGet);
+  assert.equal(loaded.data.invites.find((invite) => invite.code === code).state, 'open');
+});
+
+await test('a live invitation must be revoked before it can be deleted', async () => {
+  const row = await db.prepare("SELECT code FROM invites WHERE email = 'lauren@example.com'").first();
+  const result = await call(invitesPost, { action: 'archive', code: row.code });
+  assert.equal(result.response.status, 409);
+  assert.match(result.data.error, /revoke or mark/);
+});
+
 let inviteCode;
 await test('admin can save a template and a fully reviewed personalized email', async () => {
   ({ inviteCode } = (await db.prepare('SELECT code AS inviteCode FROM invites').first()));
@@ -459,6 +513,21 @@ await test('admin can save a template and a fully reviewed personalized email', 
   assert.equal(loaded.data.outlookClientId, 'public-outlook-client-id');
   assert.equal(loaded.data.template.subject, 'For {{first_name}}');
   assert.equal(loaded.data.drafts[0].reviewState, 'approved');
+});
+
+await test('an IRL invitation can leave email preparation without disabling its code', async () => {
+  let result = await call(inviteEmailsPost, { action: 'hideEmail', inviteCode });
+  assert.equal(result.response.status, 200);
+  assert.ok(result.data.hiddenAt);
+  let loaded = await call(inviteEmailsGet);
+  assert.ok(loaded.data.drafts.find((draft) => draft.inviteCode === inviteCode).hiddenAt);
+  const invite = await db.prepare('SELECT revoked_at FROM invites WHERE code = ?').bind(inviteCode).first();
+  assert.equal(invite.revoked_at, null, 'hiding email preparation leaves the invitation usable');
+
+  result = await call(inviteEmailsPost, { action: 'restoreEmail', inviteCode });
+  assert.equal(result.response.status, 200);
+  loaded = await call(inviteEmailsGet);
+  assert.equal(loaded.data.drafts.find((draft) => draft.inviteCode === inviteCode).hiddenAt, null);
 });
 
 await test('named templates can be saved, reopened, updated and removed without rewriting artist drafts', async () => {

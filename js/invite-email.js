@@ -96,12 +96,17 @@ export function inviteDraftState(record, message) {
 
 // A sent invitation is put away by default. Nothing is deleted: the toggle in
 // the review list brings them back, and the record keeps when it went.
-export function visibleInviteDrafts(rows, { includeSent = false } = {}) {
-  return (rows ?? []).filter((row) => includeSent || !row?.outlookSentAt);
+export function visibleInviteDrafts(rows, { includeSent = false, includeHidden = false } = {}) {
+  return (rows ?? []).filter((row) => (includeSent || !row?.outlookSentAt)
+    && (includeHidden || !row?.hiddenAt));
 }
 
 export function countSentDrafts(rows) {
   return (rows ?? []).filter((row) => row?.outlookSentAt).length;
+}
+
+export function countHiddenDrafts(rows) {
+  return (rows ?? []).filter((row) => row?.hiddenAt).length;
 }
 
 // The signature every invitation draft is signed with.

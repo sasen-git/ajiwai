@@ -21,6 +21,7 @@ const asDraft = (row) => ({
   outlookDraftedAt: row.outlook_drafted_at || null,
   outlookSentAt: row.outlook_sent_at || null,
   outlookCheckedAt: row.outlook_checked_at || null,
+  hiddenAt: row.hidden_at || null,
   updatedAt: row.updated_at || null,
 });
 
@@ -54,7 +55,7 @@ export async function onRequestGet(context) {
     context.env.DB.prepare(
       `SELECT invite_code, personal_note, subject, body, review_state,
               outlook_draft_id, outlook_fingerprint, outlook_drafted_at,
-              outlook_sent_at, outlook_checked_at, updated_at
+              outlook_sent_at, outlook_checked_at, hidden_at, updated_at
          FROM invite_email_drafts ORDER BY updated_at DESC`),
     context.env.DB.prepare(
       `SELECT id, name, subject_template, body_template, created_at, updated_at
@@ -251,6 +252,13 @@ export async function onRequestPost(context) {
         WHERE invite_code = ?`)
       .bind(gate.user.id, now, code).run();
     return json({ ok: true });
+  }
+
+  if (body.action === 'hideEmail' || body.action === 'restoreEmail') {
+    await context.env.DB.prepare(
+      'UPDATE invite_email_drafts SET hidden_at = ?, updated_by = ?, updated_at = ? WHERE invite_code = ?')
+      .bind(body.action === 'hideEmail' ? now : null, gate.user.id, now, code).run();
+    return json({ ok: true, hiddenAt: body.action === 'hideEmail' ? now : null });
   }
 
   return json({ error: 'unknown action' }, 400);

@@ -63,13 +63,16 @@ test('an empty search hides nothing', () => {
 
 test('filtering by state uses the words the summary already uses', () => {
   const rows = [row({ state: 'open' }), row({ state: 'used' }), row({ state: 'revoked' }),
-    row({ state: 'expired' }), row({ state: 'used' })];
+    row({ state: 'expired' }), row({ state: 'used' }), row({ state: 'declined' }),
+    row({ state: 'archived' })];
   assert.equal(filterInvites(rows, { state: 'all' }).length, 5);
   assert.equal(filterInvites(rows, { state: 'used' }).length, 2);
   assert.equal(filterInvites(rows, { state: 'revoked' }).length, 1);
-  assert.equal(filterInvites(rows, {}).length, 5, 'no filter means everything');
+  assert.equal(filterInvites(rows, { state: 'declined' }).length, 1);
+  assert.equal(filterInvites(rows, { state: 'archived' }).length, 1);
+  assert.equal(filterInvites(rows, {}).length, 5, 'the current folder hides declined and deleted');
   assert.equal(filterInvites(rows, { state: 'nonsense' }).length, 5,
-    'an unknown state shows everything rather than nothing');
+    'an unknown state falls back to the current folder');
   for (const s of INVITE_STATES) assert.ok(Array.isArray(filterInvites(rows, { state: s })));
 });
 

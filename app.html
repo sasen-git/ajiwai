@@ -891,7 +891,7 @@
           <tbody id="inv-new-rows"></tbody>
         </table>
         <div class="inv-rowtools">
-          <button id="inv-add-row" class="ghost-btn" type="button">+ add another</button>
+          <button id="inv-add-row" class="ghost-btn" type="button">+ individual invitation</button>
           <button id="inv-paste" class="ghost-btn" type="button">paste a list</button>
         </div>
         <div class="inv-make">
@@ -916,11 +916,13 @@
               autocomplete="off" maxlength="120"></label>
           <label><span class="sr-only">show</span>
             <select id="inv-state">
-              <option value="all">all codes</option>
+              <option value="all">current invitations</option>
               <option value="open">unused</option>
               <option value="used">activated</option>
               <option value="revoked">revoked</option>
               <option value="expired">expired</option>
+              <option value="declined">declined</option>
+              <option value="archived">deleted</option>
             </select></label>
         </div>
         <div id="inv-list"></div>
@@ -951,7 +953,7 @@
                   placeholder="artist outreach, warm introduction"></label>
               <button id="inv-template-new" class="ghost-btn" type="button">save as new</button>
               <button id="inv-template-update" class="ghost-btn" type="button" disabled>update selected</button>
-              <button id="inv-template-delete" class="ghost-btn" type="button" disabled>delete</button>
+              <button id="inv-template-delete" class="ghost-btn" type="button" disabled>delete saved template</button>
             </div>
             <label><span>subject template</span>
               <input id="inv-email-subject" type="text" maxlength="300"
@@ -975,6 +977,7 @@
           <button id="inv-check-outlook" class="ghost-btn" type="button"
             title="Ask Outlook which of these have been sent, and put those away">check what has been sent</button>
           <label class="inv-show-sent"><input type="checkbox" id="inv-show-sent"> show sent</label>
+          <label class="inv-show-sent"><input type="checkbox" id="inv-show-hidden"> show not emailing</label>
           </div>
           <p id="inv-outlook-status" class="auth-note"></p>
           <div id="inv-email-list"></div>

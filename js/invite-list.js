@@ -9,7 +9,7 @@ export const INVITE_PAGE_SIZE = 25;
 
 // The states the summary line already names, so the filter and the count above
 // it speak the same vocabulary.
-export const INVITE_STATES = ['all', 'open', 'used', 'revoked', 'expired'];
+export const INVITE_STATES = ['all', 'open', 'used', 'revoked', 'expired', 'declined', 'archived'];
 
 // A code is matched on the things a person actually remembers about it: who it
 // was for, where it was sent, and the code itself. Searching by name is the
@@ -24,7 +24,9 @@ export function matchesInviteQuery(row, query) {
 
 export function filterInvites(rows, { query = '', state = 'all' } = {}) {
   const wanted = INVITE_STATES.includes(state) ? state : 'all';
-  return (rows ?? []).filter((row) => (wanted === 'all' || row?.state === wanted)
+  return (rows ?? []).filter((row) => ((wanted === 'all'
+    ? !['declined', 'archived'].includes(row?.state)
+    : row?.state === wanted))
     && matchesInviteQuery(row, query));
 }
 

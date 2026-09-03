@@ -2472,6 +2472,10 @@ img[data-fade].loaded { opacity: 1; }
   font-size: 0.76rem; letter-spacing: 0.04em; padding: 0.35rem 0.5rem;
   border-bottom: 1px solid var(--line); }
 .inv-table td { padding: 0.42rem 0.5rem; border-bottom: 1px solid #f0f0f0; }
+.inv-table .inv-actions { display: flex; justify-content: flex-end; gap: .65rem;
+  white-space: nowrap; }
+.inv-declined, .inv-archived { opacity: .68; }
+.inv-archived code { color: var(--muted); text-decoration: line-through; }
 .inv-table code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; }
 .inv-used code, .inv-revoked code, .inv-expired code { color: var(--muted); text-decoration: line-through; }
 .inv-open code { color: var(--go-green); }
