@@ -255,12 +255,42 @@ test('the signed draft carries what a mail client needs', () => {
   }).body.content;
   const src = html.match(/<img src="([^"]+)"/)[1];
   assert.match(src, /^https:\/\/ajiw\.ai\/assets\/ajiwai-blue-\d+\.png$/, src);
-  assert.match(html, /<img[^>]+width="132"/, 'a width attribute, not only CSS');
-  assert.match(html, /<img[^>]+height="32"/, 'and a height, so space is reserved');
-  assert.match(html, /<img[^>]+border="0"/, 'or Word draws a border on the linked logo');
+  assert.equal(src.startsWith('data:'), false,
+    'a data URI would add ~29KB to every draft and many clients refuse to render one');
+  assert.match(html, /<img[^>]+width="104"/, 'a width attribute, not only CSS');
+  assert.match(html, /<img[^>]+height="25"/, 'and a height, so space is reserved');
+  assert.match(html, /<img[^>]+border="0"/, 'or Word draws a border on the logo');
   assert.match(html, /<img[^>]+alt="ajiwai"/, 'blocked images still say what they were');
   assert.ok(!/flex|grid|position:/i.test(INVITE_SIGNATURE_HTML), 'no layout Word cannot do');
-  assert.ok(400 / 132 > 2, 'the published logo is dense enough for a retina client');
+  assert.ok(400 / 104 > 3, 'the published logo is dense enough for a retina client');
+});
+
+// Two places design 1a would break in Outlook desktop, which renders through
+// Word rather than a browser engine.
+test('FOUNDER is typed in capitals rather than left to text-transform', () => {
+  assert.match(INVITE_SIGNATURE_HTML, />FOUNDER</,
+    'Word honours text-transform unreliably; losing it would render "Founder"');
+  assert.doesNotMatch(INVITE_SIGNATURE_HTML, /text-transform/,
+    'so nothing depends on it');
+  assert.match(INVITE_SIGNATURE_HTML, /letter-spacing:0\.13em/, 'the spacing is still the design');
+});
+
+test('the hairline is a cell border, not a one-pixel background div', () => {
+  assert.match(INVITE_SIGNATURE_HTML, /border-left:1px solid #d9d6d1/);
+  assert.doesNotMatch(INVITE_SIGNATURE_HTML, /background-color/,
+    'Word gives a 1px background div a minimum size or drops it entirely');
+  assert.doesNotMatch(INVITE_SIGNATURE_HTML, /<div/, 'the block is tables throughout');
+});
+
+test('the signature is design 1a: contact on the left, wordmark on the right', () => {
+  const sig = INVITE_SIGNATURE_HTML;
+  assert.ok(sig.indexOf('Sasen Efrem') < sig.indexOf('<img'), 'name comes before the logo');
+  assert.ok(sig.indexOf('hello@ajiw.ai') < sig.indexOf('<img'));
+  assert.match(sig, /href="mailto:hello@ajiw\.ai"/, 'the address is a mailto');
+  assert.equal((sig.match(/color:#3a3835/g) || []).length, 2, 'both links in the design ink');
+  assert.equal((sig.match(/role="presentation"/g) || []).length, 2, 'both tables are layout');
+  assert.equal(sig.includes('data-dc-tpl'), false, 'no design-tool artefacts travel with it');
+  assert.equal(sig.includes('blob:'), false);
 });
 
 test('{{signature}} never counts as an unresolved placeholder', () => {
@@ -282,7 +312,8 @@ test('signing a draft cannot let a personal note inject markup', () => {
   assert.ok(!html.includes('<script>'), 'and a script tag cannot survive it');
   // exactly one image and three links: the signature's own, nothing smuggled in
   assert.equal((html.match(/<img /g) || []).length, 1);
-  assert.equal((html.match(/<a /g) || []).length, 3);
+  assert.equal((html.match(/<a /g) || []).length, 2,
+    'the two links the signature carries, and nothing smuggled in');
 });
 
 test('the signature does not restate every draft as stale', () => {
