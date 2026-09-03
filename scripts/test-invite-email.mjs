@@ -404,6 +404,40 @@ await test('invite generation stores each custom sentence beside its new code at
   assert.equal(row.review_state, 'editing');
 });
 
+await test('retrying a partly completed invite batch recovers the existing live code', async () => {
+  const first = await db.prepare(
+    `SELECT code FROM invites WHERE email = 'lauren@example.com' ORDER BY created_at DESC LIMIT 1`).first();
+  const { response, data } = await call(invitesPost, {
+    action: 'createNamed', label: 'top 25', expiresDays: 60,
+    people: [{
+      name: 'Lauren King', email: 'LAUREN@example.com',
+      personalNote: 'The browser is retrying the same unfinished batch.',
+    }],
+  });
+  assert.equal(response.status, 200);
+  assert.equal(data.created.length, 0, 'a retry must not mint a second live code');
+  assert.equal(data.reused.length, 1);
+  assert.equal(data.reused[0].code, first.code);
+  const count = await db.prepare(
+    `SELECT COUNT(*) AS n FROM invites WHERE email = 'lauren@example.com'`).first();
+  assert.equal(count.n, 1);
+  const draft = await db.prepare(
+    'SELECT personal_note FROM invite_email_drafts WHERE invite_code = ?').bind(first.code).first();
+  assert.equal(draft.personal_note, 'The browser is retrying the same unfinished batch.');
+});
+
+await test('an oversized batch is refused instead of silently dropping the tail', async () => {
+  const people = Array.from({ length: 201 }, (_, i) => ({
+    name: `Artist ${i}`, email: `artist-${i}@example.com`, personalNote: `Note ${i}`,
+  }));
+  const before = await db.prepare('SELECT COUNT(*) AS n FROM invites').first();
+  const { response, data } = await call(invitesPost, { action: 'createNamed', people });
+  assert.equal(response.status, 400);
+  assert.match(data.error, /no more than 200/);
+  const after = await db.prepare('SELECT COUNT(*) AS n FROM invites').first();
+  assert.equal(after.n, before.n, 'refusal leaves the invite list untouched');
+});
+
 let inviteCode;
 await test('admin can save a template and a fully reviewed personalized email', async () => {
   ({ inviteCode } = (await db.prepare('SELECT code AS inviteCode FROM invites').first()));

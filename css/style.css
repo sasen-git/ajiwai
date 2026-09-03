@@ -2462,6 +2462,10 @@ img[data-fade].loaded { opacity: 1; }
 .inv-make input[type="number"] { width: 13rem; }
 .inv-make input:focus { outline: none; border-color: var(--accent); }
 .inv-make > button { margin-left: auto; }
+.inv-create-status { min-height: 1.2em; margin: .55rem 0 0; color: var(--muted);
+  font-size: .82rem; font-style: italic; }
+.inv-create-status.error { color: #a02b24; font-style: normal; }
+.inv-create-status.saved { color: var(--go-green); }
 .inv-summary { font-size: 0.82rem; color: var(--muted); font-style: italic; margin: 0.8rem 0; }
 .inv-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .inv-table th { text-align: left; font-weight: normal; color: var(--muted);

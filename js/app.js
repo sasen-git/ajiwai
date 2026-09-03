@@ -5216,6 +5216,41 @@ let invitePage = 1;
 let inviteEmailTemplates = [];
 let inviteEmailDrafts = new Map();
 let outlookClientId = '';
+const INV_ENTRY_DRAFT_KEY = 'aj_invite_entry_draft_v1';
+
+function saveInvEntryDraft() {
+  try {
+    localStorage.setItem(INV_ENTRY_DRAFT_KEY, JSON.stringify({
+      people: readInvPeople(),
+      label: $('inv-label').value,
+      days: $('inv-days').value,
+    }));
+    const status = $('inv-create-status');
+    if (status && !status.classList.contains('error')) {
+      status.textContent = 'your unfinished invitations are saved in this browser';
+      status.className = 'inv-create-status saved';
+    }
+  } catch { /* private browsing or a full storage quota must not block typing */ }
+}
+
+function restoreInvEntryDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(INV_ENTRY_DRAFT_KEY) || 'null');
+    if (!draft || !Array.isArray(draft.people) || !draft.people.length) return false;
+    $('inv-new-rows').replaceChildren();
+    for (const person of draft.people) addInvRow(person.name, person.email, person.personalNote);
+    addInvRow();
+    $('inv-label').value = draft.label || '';
+    $('inv-days').value = draft.days ?? '60';
+    $('inv-create-status').textContent = 'restored your unfinished invitations from this browser';
+    $('inv-create-status').className = 'inv-create-status saved';
+    return true;
+  } catch { return false; }
+}
+
+function clearInvEntryDraft() {
+  try { localStorage.removeItem(INV_ENTRY_DRAFT_KEY); } catch { /* unavailable storage */ }
+}
 
 const invDay = (ms) => (ms
   ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -5513,6 +5548,7 @@ function invNewRow(name = '', email = '', personalNote = '') {
   tr.querySelector('.inv-del').addEventListener('click', () => {
     tr.remove();
     if (!$('inv-new-rows').children.length) addInvRow();
+    saveInvEntryDraft();
   });
   // typing in the last row grows the table, so you never hunt for "add"
   tr.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', () => {
@@ -5521,6 +5557,7 @@ function invNewRow(name = '', email = '', personalNote = '') {
       addInvRow();
     }
   }));
+  tr.querySelectorAll('input, textarea').forEach((field) => field.addEventListener('input', saveInvEntryDraft));
   return tr;
 }
 
@@ -5538,6 +5575,10 @@ function readInvPeople() {
 
 function wireInvites() {
   addInvRow();
+  restoreInvEntryDraft();
+
+  $('inv-label').addEventListener('input', saveInvEntryDraft);
+  $('inv-days').addEventListener('input', saveInvEntryDraft);
 
   $('inv-add-row').addEventListener('click', () => addInvRow());
 
@@ -5564,26 +5605,40 @@ function wireInvites() {
     const people = readInvPeople();
     if (!people.length) { alert('add at least one name or email first'); return; }
     const btn = $('inv-make');
+    const status = $('inv-create-status');
     btn.disabled = true;
     btn.textContent = 'generating…';
+    saveInvEntryDraft();
+    status.textContent = 'generating codes…';
+    status.className = 'inv-create-status';
     const days = Number($('inv-days').value);
-    const r = await fetch('/api/invites', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        action: 'createNamed',
-        people,
-        label: $('inv-label').value.trim(),
-        expiresDays: days > 0 ? days : null,
-      }),
-    });
-    btn.disabled = false;
-    btn.textContent = 'generate codes';
-    if (r.ok) {
+    try {
+      const r = await fetch('/api/invites', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'createNamed',
+          people,
+          label: $('inv-label').value.trim(),
+          expiresDays: days > 0 ? days : null,
+        }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'could not generate those codes');
       $('inv-new-rows').replaceChildren();
       addInvRow();
+      clearInvEntryDraft();
+      const resumed = Number(data.reused?.length || 0);
+      status.textContent = `${data.created?.length || 0} code${data.created?.length === 1 ? '' : 's'} generated${resumed ? ` · ${resumed} already-created code${resumed === 1 ? '' : 's'} recovered` : ''}`;
+      status.className = 'inv-create-status saved';
+      await renderInvites();
+    } catch (error) {
+      status.textContent = `${error.message}. Your entries are still here and saved in this browser.`;
+      status.className = 'inv-create-status error';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'generate codes';
     }
-    renderInvites();
   });
 
   $('inv-copy').addEventListener('click', async () => {

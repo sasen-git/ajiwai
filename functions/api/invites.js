@@ -77,16 +77,40 @@ export async function onRequestPost(context) {
   // One code per named person: the invite list doubles as the contact list, and
   // every redemption is attributable to a name rather than an anonymous code.
   if (body.action === 'createNamed') {
-    const people = Array.isArray(body.people) ? body.people.slice(0, 200) : [];
+    const people = Array.isArray(body.people) ? body.people : [];
     if (!people.length) return json({ error: 'add at least one person' }, 400);
+    if (people.length > 200) return json({ error: 'generate no more than 200 invitations at a time' }, 400);
     const days = Number(body.expiresDays);
     const expiresAt = Number.isFinite(days) && days > 0 ? Date.now() + days * 86400 * 1000 : null;
     const now = Date.now();
+    const batchLabel = clip(body.label, 120);
     const made = [];
+    const reused = [];
     for (const p of people) {
       const name = clip(p?.name, 120).trim();
       const email = String(p?.email || '').trim().toLowerCase();
       if (!name && !email) continue;
+      // A request can time out after D1 has accepted its first rows. Treat an
+      // unused code for the same address as the same work when the form is
+      // retried, so recovery never sends one artist two live invitations.
+      if (email) {
+        const existing = await env.DB.prepare(
+          `SELECT code, name, email FROM invites
+            WHERE email = ? AND label = ? AND role = 'artist'
+              AND created_at >= ? AND uses < max_uses AND revoked_at IS NULL
+              AND (expires_at IS NULL OR expires_at > ?)
+            ORDER BY created_at DESC LIMIT 1`)
+          .bind(email, batchLabel, now - 86400 * 1000, now).first();
+        if (existing) {
+          await env.DB.prepare(
+            `UPDATE invite_email_drafts SET personal_note = ?, updated_by = ?, updated_at = ?
+              WHERE invite_code = ? AND review_state = 'editing'
+                AND COALESCE(outlook_draft_id, '') = ''`)
+            .bind(clip(p?.personalNote, 4000), gate.user.id, now, existing.code).run();
+          reused.push({ code: existing.code, name: existing.name || name, email });
+          continue;
+        }
+      }
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = newInviteCode();
         try {
@@ -95,7 +119,7 @@ export async function onRequestPost(context) {
               `INSERT INTO invites (code, name, label, email, role, max_uses, uses,
                                     expires_at, note, created_by, created_at)
                VALUES (?,?,?,?,?,1,0,?,?,?,?)`)
-              .bind(code, name, clip(body.label, 120), email, 'artist',
+              .bind(code, name, batchLabel, email, 'artist',
                 expiresAt, clip(body.note, 300), gate.user.id, now),
             env.DB.prepare(
               `INSERT INTO invite_email_drafts
@@ -111,7 +135,7 @@ export async function onRequestPost(context) {
         }
       }
     }
-    return json({ created: made });
+    return json({ created: made, reused });
   }
 
   if (body.action === 'create') {
