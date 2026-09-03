@@ -86,27 +86,41 @@ export async function onRequestPost(context) {
     const batchLabel = clip(body.label, 120);
     const made = [];
     const reused = [];
-    for (const p of people) {
-      const name = clip(p?.name, 120).trim();
-      const email = String(p?.email || '').trim().toLowerCase();
-      if (!name && !email) continue;
+    const normalized = people.map((p) => ({
+      name: clip(p?.name, 120).trim(),
+      email: String(p?.email || '').trim().toLowerCase(),
+      personalNote: clip(p?.personalNote, 4000),
+    })).filter((p) => p.name || p.email);
+    const existingByEmail = new Map();
+    const emails = [...new Set(normalized.map((p) => p.email).filter(Boolean))];
+    // Fetch resumable rows in bounded groups. One lookup for the ordinary
+    // outreach batch keeps recovery comfortably below Worker subrequest caps.
+    for (let start = 0; start < emails.length; start += 80) {
+      const group = emails.slice(start, start + 80);
+      const placeholders = group.map(() => '?').join(',');
+      const { results = [] } = await env.DB.prepare(
+        `SELECT code, name, email FROM invites
+          WHERE email IN (${placeholders}) AND label = ? AND role = 'artist'
+            AND created_at >= ? AND uses < max_uses AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at > ?)
+          ORDER BY created_at DESC`)
+        .bind(...group, batchLabel, now - 86400 * 1000, now).all();
+      for (const row of results) if (!existingByEmail.has(row.email)) existingByEmail.set(row.email, row);
+    }
+    const recoveryUpdates = [];
+    for (const p of normalized) {
+      const { name, email } = p;
       // A request can time out after D1 has accepted its first rows. Treat an
       // unused code for the same address as the same work when the form is
       // retried, so recovery never sends one artist two live invitations.
       if (email) {
-        const existing = await env.DB.prepare(
-          `SELECT code, name, email FROM invites
-            WHERE email = ? AND label = ? AND role = 'artist'
-              AND created_at >= ? AND uses < max_uses AND revoked_at IS NULL
-              AND (expires_at IS NULL OR expires_at > ?)
-            ORDER BY created_at DESC LIMIT 1`)
-          .bind(email, batchLabel, now - 86400 * 1000, now).first();
+        const existing = existingByEmail.get(email);
         if (existing) {
-          await env.DB.prepare(
+          recoveryUpdates.push(env.DB.prepare(
             `UPDATE invite_email_drafts SET personal_note = ?, updated_by = ?, updated_at = ?
               WHERE invite_code = ? AND review_state = 'editing'
                 AND COALESCE(outlook_draft_id, '') = ''`)
-            .bind(clip(p?.personalNote, 4000), gate.user.id, now, existing.code).run();
+            .bind(p.personalNote, gate.user.id, now, existing.code));
           reused.push({ code: existing.code, name: existing.name || name, email });
           continue;
         }
@@ -126,7 +140,7 @@ export async function onRequestPost(context) {
                 (invite_code, personal_note, subject, body, review_state,
                  updated_by, updated_at)
                VALUES (?,?, '', '', 'editing', ?, ?)`)
-              .bind(code, clip(p?.personalNote, 4000), gate.user.id, now),
+              .bind(code, p.personalNote, gate.user.id, now),
           ]);
           made.push({ code, name, email });
           break;
@@ -135,6 +149,7 @@ export async function onRequestPost(context) {
         }
       }
     }
+    if (recoveryUpdates.length) await env.DB.batch(recoveryUpdates);
     return json({ created: made, reused });
   }
 
