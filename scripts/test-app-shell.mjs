@@ -115,11 +115,17 @@ test('the breakpoint predicate is exclusive at 820', () => {
 
 test('an artist share URL resolves directly to the artist view and keeps the id', () => {
   assert.deepEqual(initialRoute('?tab=artist&artist=demo-vangogh'), {
-    view: 'artist', artist: 'demo-vangogh', openArtist: true,
+    view: 'artist', artist: 'demo-vangogh', artwork: '', openArtist: true,
   });
   // and on a phone too: the room is not desktop-only
   assert.deepEqual(initialRoute('?tab=artist&artist=demo-vangogh', { narrow: true }), {
-    view: 'artist', artist: 'demo-vangogh', openArtist: true,
+    view: 'artist', artist: 'demo-vangogh', artwork: '', openArtist: true,
+  });
+});
+
+test('an artwork share URL keeps the exact piece beside its artist', () => {
+  assert.deepEqual(initialRoute('?tab=artist&artist=artist-1&art=work-9'), {
+    view: 'artist', artist: 'artist-1', artwork: 'work-9', openArtist: true,
   });
 });
 
@@ -129,14 +135,14 @@ test('an artist id survives encoding', () => {
 
 test('the artist view without an id is an ordinary view switch, not a room open', () => {
   assert.deepEqual(initialRoute('?tab=artist'), {
-    view: 'artist', artist: null, openArtist: false,
+    view: 'artist', artist: null, artwork: '', openArtist: false,
   });
 });
 
 test('an explicit tab wins on a narrow screen', () => {
   for (const view of ['studio', 'admin', 'settings', 'orders']) {
     assert.deepEqual(initialRoute(`?tab=${view}`, { narrow: true }), {
-      view, artist: null, openArtist: false,
+      view, artist: null, artwork: '', openArtist: false,
     });
   }
 });
@@ -146,10 +152,12 @@ test('no tab keeps the markup default at every width, phone included', () => {
   // Explore because that view was gated off; it is not any more, so the phone
   // and the laptop land in the same place.
   assert.deepEqual(initialRoute('', { narrow: true }), {
-    view: null, artist: null, openArtist: false,
+    view: null, artist: null, artwork: '', openArtist: false,
   });
   assert.equal(initialRoute('?signin=1', { narrow: true }).view, null);
-  assert.deepEqual(initialRoute(''), { view: null, artist: null, openArtist: false });
+  assert.deepEqual(initialRoute(''), {
+    view: null, artist: null, artwork: '', openArtist: false,
+  });
   assert.equal(initialRoute('?signin=1').view, null);
 });
 
@@ -160,6 +168,7 @@ test('leaving the artist view removes the artist query parameter', () => {
   const url = new URL(next);
   assert.equal(url.searchParams.get('tab'), 'gallery');
   assert.equal(url.searchParams.has('artist'), false);
+  assert.equal(url.searchParams.has('art'), false);
 });
 
 test('staying on the artist view changes nothing, id included', () => {

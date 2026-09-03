@@ -20,7 +20,7 @@ const importTouched = [...touched];
 for (const name of ['window', 'document', 'localStorage']) delete globalThis[name];
 
 const {
-  INVITE_PAGE_SIZE, INVITE_STATES, filterInvites, matchesInviteQuery,
+  INVITE_PAGE_SIZE, INVITE_STATES, filterInvites, inviteBatches, matchesInviteQuery,
   paginateInvites, inviteRangeLabel,
 } = mod;
 
@@ -84,6 +84,28 @@ test('search and state narrow together', () => {
   ];
   assert.deepEqual(filterInvites(rows, { query: 'vera', state: 'used' }).map((r) => r.name),
     ['Vera Rubin']);
+});
+
+test('batch choices are unique, named and sorted for the picker', () => {
+  const rows = [
+    row({ label: 'NYC painters' }), row({ label: 'batch two' }),
+    row({ label: 'NYC painters' }), row({ label: '' }), row({ label: '  ' }),
+  ];
+  assert.deepEqual(inviteBatches(rows), ['batch two', 'NYC painters']);
+  assert.deepEqual(inviteBatches(null), []);
+});
+
+test('batch narrows exactly and composes with search and state', () => {
+  const rows = [
+    row({ name: 'Ada', label: 'batch one', state: 'open' }),
+    row({ name: 'Vera', label: 'batch one', state: 'used' }),
+    row({ name: 'Vera', label: 'batch two', state: 'used' }),
+  ];
+  assert.deepEqual(filterInvites(rows, { batch: 'batch one' }).map((r) => r.name), ['Ada', 'Vera']);
+  assert.deepEqual(filterInvites(rows, {
+    batch: 'batch one', query: 'vera', state: 'used',
+  }).map((r) => r.label), ['batch one']);
+  assert.equal(filterInvites(rows, { batch: '' }).length, 3, 'all batches remains the default');
 });
 
 test('a page holds a fixed number of rows', () => {

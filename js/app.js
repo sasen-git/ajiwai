@@ -19,9 +19,11 @@ import {
   SIGNATURE_TOKEN, countHiddenDrafts, countSentDrafts, visibleInviteDrafts,
 } from './invite-email.js?v=1';
 import {
-  filterInvites, inviteRangeLabel, paginateInvites,
+  filterInvites, inviteBatches, inviteRangeLabel, paginateInvites,
 } from './invite-list.js?v=1';
-import { createStorefrontController } from './storefront-controller.js?v=1';
+import {
+  SHARE_SVG, artistShareUrl, copyShareLink, createStorefrontController,
+} from './storefront-controller.js?v=1';
 import { readTags } from './tags.js?v=1';
 import { MEDIUM_GROUPS, mediumMatches } from './art-taxonomy.js?v=2';
 import { createAnalyticsController } from './analytics-controller.js?v=1';
@@ -3306,6 +3308,11 @@ function homeCities() {
 // --- artwork detail -------------------------------------------------------------
 
 function openArtPop(it) {
+  const shareArtworkId = String(it.id).startsWith('demo-')
+    ? String(it.id).slice('demo-'.length) : String(it.id);
+  const shareControl = it.artistId ? `<button type="button" class="share-btn art-share" id="art-share"
+      title="Copy a link that opens this piece in the artist's storefront">
+      ${SHARE_SVG}<span class="share-label">share this piece</span></button>` : '';
   // Signed out, a piece opens as a preview: the image, its title, and the way
   // in. The artist, price, story, similar works and notes are what an account
   // is for — Sasen's call: the grid is the teaser, the rest is membership.
@@ -3328,6 +3335,7 @@ function openArtPop(it) {
           Joining is free.</p>
         <div class="art-actions">
           <button type="button" class="btn small solid" id="art-join">create an account</button>
+          ${shareControl}
         </div>
         <p class="art-join-note">Already have one?
           <button type="button" class="linkish" id="art-join-signin">sign in</button></p>
@@ -3339,6 +3347,9 @@ function openArtPop(it) {
     const toAuth = () => { closeArtPop(); openAuthPop(); };
     $('art-join').addEventListener('click', toAuth);
     $('art-join-signin').addEventListener('click', toAuth);
+    $('art-share')?.addEventListener('click', () => copyShareLink(
+      artistShareUrl(location.origin, it.artistId, shareArtworkId), $('art-share'), showFlash,
+    ));
     mountComments(it.id); // read-only thread; its composer line offers sign-in
     return;
   }
@@ -3397,6 +3408,7 @@ function openArtPop(it) {
         <button type="button" class="btn small" id="art-save">${likedSet.has(it.id) ? '♥ saved' : '♡ save'}</button>
         <button type="button" class="btn small" id="art-room">see it in my room</button>
         ${a && !notForSale ? '<button type="button" class="btn small solid go" id="art-buy">buy</button>' : ''}
+        ${shareControl}
       </div>
       <p class="art-notice" id="art-notice"></p>
       ${a && it.artistId && !String(it.id).startsWith('demo-') ? '<p class="art-report"><button type="button" id="art-report">report this seller</button></p>' : ''}
@@ -3442,6 +3454,9 @@ function openArtPop(it) {
     closeArtPop();
     seeInRoom(it);
   });
+  $('art-share')?.addEventListener('click', () => copyShareLink(
+    artistShareUrl(location.origin, it.artistId, shareArtworkId), $('art-share'), showFlash,
+  ));
   // Buy: a small pre-checkout panel first, so the buyer sees the shipping cost
   // for THEIR destination before Stripe. Destination is inferred from the
   // profile country (Canada matches, everything else is US) with a one-tap
@@ -3506,6 +3521,11 @@ function openArtPop(it) {
 function closeArtPop() {
   $('art-pop').hidden = true;
   document.body.classList.remove('modal-open');
+  const url = new URL(location.href);
+  if (url.searchParams.has('art')) {
+    url.searchParams.delete('art');
+    history.replaceState({}, '', url);
+  }
 }
 
 // --- comments -------------------------------------------------------------------
@@ -5213,6 +5233,7 @@ let inviteShowHidden = false;
 
 let inviteQuery = '';
 let inviteState = 'all';
+let inviteBatch = '';
 let invitePage = 1;
 
 let inviteEmailTemplates = [];
@@ -5267,6 +5288,7 @@ async function renderInvites() {
   const line = `${s.total} codes · ${s.open} unused · ${s.used} activated · ${s.revoked} revoked · ${s.expired} expired${s.declined ? ` · ${s.declined} declined` : ''}${s.archived ? ` · ${s.archived} deleted` : ''}`;
   $('inv-summary').textContent = line;
 
+  renderInviteBatchPicker();
   renderInviteTable();
   await renderInviteEmails();
 }
@@ -5274,10 +5296,12 @@ async function renderInvites() {
 // Split out of renderInvites so searching and paging repaint the table without
 // asking the server for the list again.
 function renderInviteTable() {
-  const matching = filterInvites(inviteRows, { query: inviteQuery, state: inviteState });
+  const matching = filterInvites(inviteRows, {
+    query: inviteQuery, state: inviteState, batch: inviteBatch,
+  });
   const page = paginateInvites(matching, invitePage);
   invitePage = page.page;                      // a narrowed search clamps the page
-  const narrowed = !!inviteQuery.trim() || inviteState !== 'all';
+  const narrowed = !!inviteQuery.trim() || inviteState !== 'all' || !!inviteBatch;
   $('inv-range').textContent = inviteRangeLabel(page, narrowed);
   $('inv-prev').disabled = page.page <= 1;
   $('inv-next').disabled = page.page >= page.pages;
@@ -5307,7 +5331,8 @@ function renderInviteTable() {
                 : [];
         return `
         <tr class="inv-${i.state}">
-          <td>${esc(who) || '<em>—</em>'}</td>
+          <td>${esc(who) || '<em>—</em>'}${i.label && i.label !== who
+      ? `<small class="inv-batch-label">${esc(i.label)}</small>` : ''}</td>
           <td>${esc(i.email || i.redeemedEmail || '') || '<em>—</em>'}</td>
           <td><code>${esc(i.code)}</code></td>
           <td>${i.redeemedAt
@@ -5356,6 +5381,23 @@ function renderInviteTable() {
   });
 }
 
+function renderInviteBatchPicker() {
+  const picker = $('inv-batch');
+  const batches = inviteBatches(inviteRows);
+  picker.replaceChildren(Object.assign(document.createElement('option'), {
+    value: '', textContent: 'all batches',
+  }), ...batches.map((batch) => Object.assign(document.createElement('option'), {
+    value: batch, textContent: batch,
+  })));
+  if (batches.includes(inviteBatch)) picker.value = inviteBatch;
+  else {
+    inviteBatch = '';
+    picker.value = '';
+  }
+  picker.hidden = batches.length === 0;
+  picker.parentElement.hidden = batches.length === 0;
+}
+
 const inviteEmailPost = async (payload) => {
   const response = await fetch('/api/invite-emails', {
     method: 'POST',
@@ -5401,7 +5443,8 @@ async function saveInviteEmailCard(card, reviewState, { render = true } = {}) {
 }
 
 function renderInviteEmailCards() {
-  const eligible = inviteRows.filter((invite) => invite.state === 'open' && invite.email?.includes('@'));
+  const eligible = inviteRows.filter((invite) => invite.state === 'open'
+    && invite.email?.includes('@') && (!inviteBatch || invite.label === inviteBatch));
   const list = $('inv-email-list');
   if (!eligible.length) {
     list.innerHTML = '<p class="pf-empty">generate named invitations with email addresses to prepare drafts</p>';
@@ -5818,6 +5861,12 @@ function wireInvites() {
     inviteState = $('inv-state').value;
     invitePage = 1;
     renderInviteTable();
+  });
+  $('inv-batch').addEventListener('change', () => {
+    inviteBatch = $('inv-batch').value;
+    invitePage = 1;
+    renderInviteTable();
+    renderInviteEmailCards();
   });
   $('inv-prev').addEventListener('click', () => { invitePage -= 1; renderInviteTable(); });
   $('inv-next').addEventListener('click', () => { invitePage += 1; renderInviteTable(); });
@@ -9987,7 +10036,9 @@ function init() {
   // the view the phone actually gets. An explicit ?tab wins: studio and
   // backstage work fine on a phone.
   const route = initialRoute(location.search, { narrow: isNarrow() });
-  if (route.openArtist) openArtistView(route.artist); // a shared room link walks straight in
+  if (route.openArtist) openArtistView(route.artist, {
+    asVisitor: true, artworkId: route.artwork,
+  }); // a shared room or artwork link walks straight into visitor view
   else if (route.view) switchTab(route.view);
   // No width listener re-runs switchTab any more. It existed only to
   // re-evaluate the desktop gate when a phone rotated or a window was dragged

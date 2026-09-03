@@ -22,11 +22,17 @@ export function matchesInviteQuery(row, query) {
     .some((field) => String(field ?? '').toLowerCase().includes(needle));
 }
 
-export function filterInvites(rows, { query = '', state = 'all' } = {}) {
+export function inviteBatches(rows) {
+  return [...new Set((rows ?? []).map((row) => String(row?.label ?? '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+}
+
+export function filterInvites(rows, { query = '', state = 'all', batch = '' } = {}) {
   const wanted = INVITE_STATES.includes(state) ? state : 'all';
   return (rows ?? []).filter((row) => ((wanted === 'all'
     ? !['declined', 'archived'].includes(row?.state)
     : row?.state === wanted))
+    && (!batch || String(row?.label ?? '') === batch)
     && matchesInviteQuery(row, query));
 }
 

@@ -12,6 +12,45 @@ import {
   unusableLogoColors, logoColorUsable,
 } from './storefront-room.js?v=1';
 
+export const SHARE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/>'
+  + '<path d="M8.4 10.8 15.1 6.9M8.4 13.2l6.7 3.9"/></svg>';
+
+export function artistShareUrl(origin, artistId, artworkId = '') {
+  const url = new URL('/app', origin);
+  url.searchParams.set('tab', 'artist');
+  url.searchParams.set('artist', artistId);
+  if (artworkId) url.searchParams.set('art', artworkId);
+  return url.toString();
+}
+
+export async function copyShareLink(url, btn, showFlash = () => {}) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; }
+  catch { /* clipboard refused: fall through */ }
+  if (!ok) {
+    const field = document.createElement('textarea');
+    field.value = url;
+    field.setAttribute('readonly', '');
+    field.setAttribute('aria-hidden', 'true');
+    field.style.cssText = 'position:fixed;inset:0 auto auto -9999px;opacity:0';
+    document.body.appendChild(field);
+    field.select();
+    try { ok = document.execCommand('copy'); } catch { /* unsupported */ }
+    field.remove();
+  }
+  if (!ok) showFlash('could not copy the link — copy it from the address bar');
+  if (ok && btn) {
+    btn.classList.add('copied');
+    const label = btn.querySelector('.share-label');
+    const prev = label ? label.textContent : '';
+    if (label) label.textContent = 'link copied';
+    setTimeout(() => { btn.classList.remove('copied'); if (label) label.textContent = prev; }, 1600);
+  }
+  return ok;
+}
+
 // Layout, viewing mode, and authority are deliberately separate. A real artist
 // opens their own quiet management view; everyone else opens the dressed room.
 // The signed-in demo is the one deliberate exception to the default: it starts
@@ -64,43 +103,12 @@ export function createStorefrontController(runtime) {
     wireStorefrontVisibility,
   } = runtime;
 
-  // Rooms got URLs, but nothing surfaced it — an artist should not need to
-  // understand query params to share their own page. Quiet icon, transient
-  // "copied" confirmation, and an in-document copy fallback for browsers that
-  // refuse the async clipboard API.
-  const SHARE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
-    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-    + '<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/>'
-    + '<path d="M8.4 10.8 15.1 6.9M8.4 13.2l6.7 3.9"/></svg>';
-
   function roomShareUrl(artistId) {
-    return `${location.origin}/app?tab=artist&artist=${encodeURIComponent(artistId)}`;
+    return artistShareUrl(location.origin, artistId);
   }
 
   async function copyRoomLink(artistId, btn) {
-    const url = roomShareUrl(artistId);
-    let ok = false;
-    try { await navigator.clipboard.writeText(url); ok = true; }
-    catch { /* clipboard refused: fall through */ }
-    if (!ok) {
-      const field = document.createElement('textarea');
-      field.value = url;
-      field.setAttribute('readonly', '');
-      field.setAttribute('aria-hidden', 'true');
-      field.style.cssText = 'position:fixed;inset:0 auto auto -9999px;opacity:0';
-      document.body.appendChild(field);
-      field.select();
-      try { ok = document.execCommand('copy'); } catch { /* unsupported */ }
-      field.remove();
-    }
-    if (!ok) showFlash('could not copy the link — copy it from the address bar');
-    if (ok && btn) {
-      btn.classList.add('copied');
-      const label = btn.querySelector('.share-label');
-      const prev = label ? label.textContent : '';
-      if (label) label.textContent = 'link copied';
-      setTimeout(() => { btn.classList.remove('copied'); if (label) label.textContent = prev; }, 1600);
-    }
+    return copyShareLink(roomShareUrl(artistId), btn, showFlash);
   }
 
   function blobDataUrl(blob) {
@@ -239,7 +247,7 @@ export function createStorefrontController(runtime) {
   }
 
   async function openArtistView(artistId, { asVisitor = null, arrive = true,
-    dressed: forceDressed = false, studioOverride = null } = {}) {
+    dressed: forceDressed = false, studioOverride = null, artworkId = '' } = {}) {
     // Vincent's room is the demo: same renderer, different sources. Works come
     // from the static dataset, the dressing from demoStudio(), and pieces open
     // through openDemoWork so no buy button ever appears on a museum classic.
@@ -603,11 +611,17 @@ export function createStorefrontController(runtime) {
     // re-renders and calls this again. Frames arrive with their piece, matching
     // the entrance: the figure waits until the image has pixels AND the border is
     // painted, with the same 2s floor so a hung atlas cannot leave a hole.
+    const openStorefrontWork = (work) => {
+      const url = new URL(location.href);
+      url.searchParams.set('art', work.id);
+      history.replaceState({}, '', url);
+      if (isDemo) openDemoWork(vgById[work.id]);
+      else openArtPop(listingItem(work));
+    };
     const wireGrid = (grid, items) => {
       grid.querySelectorAll('.gallery-item').forEach((fig) => {
         const at = Number(fig.dataset.i);
-        fig.addEventListener('click', () => (isDemo
-          ? openDemoWork(vgById[works[at].id]) : openArtPop(listingItem(works[at]))));
+        fig.addEventListener('click', () => openStorefrontWork(works[at]));
         const frame = fig.dataset.frame;
         const img = fig.querySelector('img');
         if (!frame || !img) return;
@@ -651,8 +665,7 @@ export function createStorefrontController(runtime) {
 
     featuredList.forEach((f, k) => {
       const fig = $(`av-feat-${k}`);
-      fig?.addEventListener('click', () => (isDemo
-        ? openDemoWork(vgById[f.w.id]) : openArtPop(listingItem(f.w))));
+      fig?.addEventListener('click', () => openStorefrontWork(f.w));
       const img = fig?.querySelector('img');
       if (!fig || !img) return;
       // The piece and its frame arrive as one thing: the figure stays invisible
@@ -691,6 +704,8 @@ export function createStorefrontController(runtime) {
     const share = new URL(location.href);
     share.searchParams.set('tab', 'artist');
     share.searchParams.set('artist', artistId);
+    if (artworkId) share.searchParams.set('art', artworkId);
+    else share.searchParams.delete('art');
     history.replaceState({}, '', share);
     // The wall bleeds in top to bottom as you arrive — the artist's default, and
     // theirs to turn off. Gesso needs no drama and reduced-motion asks for none.
@@ -725,6 +740,8 @@ export function createStorefrontController(runtime) {
       av.classList.add('room-arrive');
     }
     switchTab('artist');
+    const requestedWork = artworkId && works.find((work) => String(work.id) === String(artworkId));
+    if (requestedWork) openStorefrontWork(requestedWork);
   }
 
   // --- artist studio ------------------------------------------------------------------

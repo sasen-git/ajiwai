@@ -3874,6 +3874,7 @@ main > section[id$="-view"].view-settling { opacity: 0; }
 .share-btn:hover { color: var(--ink); }
 .share-btn.copied { color: var(--go-green, #1fa063); font-style: normal; }
 #pf-id .share-btn { margin: 0; }
+.art-actions .art-share { align-self: center; margin-left: 0.15rem; }
 
 /* the demo room says what it is, in the room's own quiet voice */
 .av-demo { font-size: 0.8rem; font-style: italic; color: var(--wall-muted, var(--muted)); margin: 0.35rem 0 0.2rem; }
@@ -5405,6 +5406,14 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   font: inherit;
 }
 .inv-filters select { width: auto; }
+.inv-batch-label {
+  display: block;
+  margin-top: 0.12rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-style: italic;
+  font-weight: normal;
+}
 .inv-pager {
   display: flex;
   align-items: center;

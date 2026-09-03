@@ -7,6 +7,7 @@ import {
   contrastRatio, unusableLogoColors, logoColorUsable,
 } from '../js/storefront-room.js';
 import {
+  artistShareUrl,
   createStorefrontController,
   storefrontDressing,
   storefrontPresentation,
@@ -24,6 +25,15 @@ const test = (name, fn) => {
 
 test('the storefront controller and all of its browser imports load as one module', () => {
   assert.equal(typeof createStorefrontController, 'function');
+});
+
+test('a shared artwork address opens the piece inside its artist storefront', () => {
+  const url = new URL(artistShareUrl('https://ajiw.ai', 'artist one/2', 'work & 3'));
+  assert.equal(url.pathname, '/app');
+  assert.equal(url.searchParams.get('tab'), 'artist');
+  assert.equal(url.searchParams.get('artist'), 'artist one/2');
+  assert.equal(url.searchParams.get('art'), 'work & 3');
+  assert.equal(new URL(artistShareUrl('https://ajiw.ai', 'artist-1')).searchParams.has('art'), false);
 });
 
 test('the storefront controller exposes storefront behavior rather than shell inventory or retired routes', () => {

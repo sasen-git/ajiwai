@@ -74,9 +74,12 @@ export function initialRoute(search, { narrow = false } = {}) {
   const params = new URLSearchParams(search);
   const tab = params.get('tab') || '';
   const artist = params.get('artist') || '';
-  if (tab === 'artist' && artist) return { view: 'artist', artist, openArtist: true };
-  if (tab) return { view: tab, artist: null, openArtist: false };
-  return { view: null, artist: null, openArtist: false };
+  const artwork = params.get('art') || '';
+  if (tab === 'artist' && artist) return {
+    view: 'artist', artist, artwork, openArtist: true,
+  };
+  if (tab) return { view: tab, artist: null, artwork: '', openArtist: false };
+  return { view: null, artist: null, artwork: '', openArtist: false };
 }
 
 // The URL a view switch should leave behind, or null when the address bar
@@ -92,7 +95,10 @@ export function nextRouteUrl(href, view) {
   const url = new URL(href);
   if (url.searchParams.get('tab') === view) return null;
   url.searchParams.set('tab', view);
-  if (view !== 'artist') url.searchParams.delete('artist');
+  if (view !== 'artist') {
+    url.searchParams.delete('artist');
+    url.searchParams.delete('art');
+  }
   return url.toString();
 }
 
