@@ -74,30 +74,53 @@ export function inviteDraftState(record, message) {
 
 // The signature every invitation draft is signed with.
 //
-// Deliberately written here rather than in the Backstage template: the template
-// is converted from plain text with everything escaped, which is what keeps a
-// personal note from injecting markup. Keeping the one piece of real HTML in
-// code preserves that guarantee instead of trading it for an editable logo.
+// This is the design in brand/Ajiwai Email Signature.html, so a draft the app
+// creates and a reply Sasen sends by hand carry the same block. Microsoft Graph
+// has no signature API — not read, not write, not apply, and roaming signatures
+// are not exposed either — so the client's saved signature cannot be fetched
+// and applied here. Emitting identical markup is what makes them match.
+//
+// Deliberately in code rather than in the Backstage template: the template is
+// authored as plain text and escaped on the way out, which is what stops a
+// personal note from injecting markup. Keeping the one piece of real HTML here
+// preserves that guarantee.
 //
 // Written for mail clients, not browsers. Outlook on Windows renders through
-// Word, so this is a table rather than flexbox, the width is an HTML attribute
-// as well as CSS, and the image carries border=\"0\" because Word otherwise draws
-// a border around a linked image. Most clients block remote images by default,
-// so the alt text and the text sign-off above it have to carry the meaning on
-// their own — the logo is a flourish, never the message.
+// Word, so this is a table, the rule is a cell border rather than a styled div,
+// and the logo carries width, height and border as attributes as well as CSS —
+// Word ignores enough CSS to draw a blue box around a linked image otherwise.
+// The image is an absolute https URL because Microsoft's servers have no
+// session in which a blob: reference would mean anything. Most clients block
+// remote images by default, so the alt text and the sign-off above it have to
+// carry the meaning alone.
 export const INVITE_SIGNATURE_HTML = [
-  '<br><br>',
-  '<table role="presentation" cellpadding="0" cellspacing="0" border="0"',
-  ' style="border-collapse:collapse"><tr><td style="padding:14px 0 0;',
-  'border-top:1px solid #e1e1e1">',
-  '<a href="https://ajiw.ai/"><img src="https://ajiw.ai/assets/ajiwai-blue-400.png"',
-  ' width="150" height="36" border="0" alt="ajiwai"',
-  ' style="display:block;border:0;width:150px;height:auto">',
-  '</a></td></tr><tr><td style="padding:8px 0 0;font-family:Georgia,',
-  `'Times New Roman',serif;font-size:13px;line-height:1.5;color:#1a1a1a">`,
-  'Sasen Efrem<br>',
-  '<a href="https://ajiw.ai/" style="color:#0000f6;text-decoration:none">ajiw.ai</a>',
-  '</td></tr></table>',
+  "<br><br>",
+  "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"",
+  " style=\"border-collapse:collapse;font-family:Georgia,'Times New Roman',serif\">",
+  "<tr>",
+  "<td style=\"vertical-align:top;padding:0 26px 0 0\">",
+  "<a href=\"https://ajiw.ai/\">",
+  "<img src=\"https://ajiw.ai/assets/ajiwai-blue-400.png\" alt=\"ajiwai\"",
+  " width=\"132\" height=\"32\" border=\"0\"",
+  " style=\"display:block;width:132px;height:auto;border:0\"></a>",
+  "</td>",
+  "<td style=\"vertical-align:top;padding:0 0 0 26px;border-left:1px solid #dedbd6\">",
+  "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"",
+  " style=\"border-collapse:collapse;font-family:Georgia,'Times New Roman',serif\">",
+  "<tr><td style=\"padding:0 0 2px;font-size:17px;line-height:22px;color:#14141a;",
+  "letter-spacing:0.01em\">Sasen Efrem</td></tr>",
+  "<tr><td style=\"padding:0 0 12px;font-size:12px;line-height:16px;",
+  "letter-spacing:0.14em;text-transform:uppercase;color:#6d6a66\">Founder</td></tr>",
+  "<tr><td style=\"padding:0 0 3px;font-size:14px;line-height:20px\">",
+  "<a href=\"mailto:hello@ajiw.ai\" style=\"color:#0000f6;text-decoration:none\">hello@ajiw.ai</a>",
+  "</td></tr>",
+  "<tr><td style=\"font-size:14px;line-height:20px\">",
+  "<a href=\"https://ajiw.ai/\" style=\"color:#0000f6;text-decoration:none\">ajiw.ai</a>",
+  "</td></tr>",
+  "</table>",
+  "</td>",
+  "</tr>",
+  "</table>",
 ].join('');
 
 // The body a draft is created with: the plain-text message, escaped and

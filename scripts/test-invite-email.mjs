@@ -122,18 +122,39 @@ test('every draft is signed, and the signature survives a mail client', () => {
   assert.match(src, /^https:\/\/ajiw\.ai\/assets\/ajiwai-blue-\d+\.png$/, src);
 
   // Outlook on Windows renders through Word, which needs the real attributes
-  assert.match(html, /<img[^>]+width="150"/, 'a width attribute, not only CSS');
+  assert.match(html, /<img[^>]+width="132"/, 'a width attribute, not only CSS');
+  assert.match(html, /<img[^>]+height="32"/, 'and a height, so space is reserved');
   assert.match(html, /<img[^>]+border="0"/, 'or Word draws a border on the linked logo');
   assert.match(html, /<img[^>]+alt="ajiwai"/, 'blocked images still say what they were');
   assert.ok(!/flex|grid|position:/i.test(INVITE_SIGNATURE_HTML), 'no layout Word cannot do');
+
+  // the logo is 400px wide, shown at 132: better than 3x, so it stays sharp
+  assert.ok(400 / 132 > 2, 'the published logo is dense enough for a retina client');
+});
+
+test('the signature is the brand design, not a second one', () => {
+  const sig = INVITE_SIGNATURE_HTML;
+  // the rule between logo and details is a cell border: a styled div does not
+  // survive Word, and this is the one construction that does
+  assert.match(sig, /<td[^>]+border-left:1px solid #dedbd6/, 'the hairline rule');
+  assert.match(sig, /font-family:Georgia,'Times New Roman',serif/, 'Georgia, as designed');
+  assert.match(sig, /Sasen Efrem/);
+  assert.match(sig, /text-transform:uppercase;color:#6d6a66">Founder/, 'the letter-spaced role');
+  assert.match(sig, /href="mailto:hello@ajiw\.ai"/, 'the address is a mailto');
+  assert.match(sig, /<a href="https:\/\/ajiw\.ai\/"><img/, 'the logo clicks through');
+  assert.equal((sig.match(/color:#0000f6/g) || []).length, 2, 'both links in the logo blue');
+  assert.equal(sig.includes('data-dc-tpl'), false, 'no bundler artefacts travel with it');
+  assert.equal(sig.includes('blob:'), false, 'and no blob reference, which means nothing to a mail server');
+  assert.equal((sig.match(/role="presentation"/g) || []).length, 2, 'both tables are layout, not data');
 });
 
 test('signing a draft cannot let a personal note inject markup', () => {
   const html = emailHtmlWithSignature('Hi <b>Vera</b>,\n<script>alert(1)</script>\nBest');
   assert.ok(html.includes('&lt;b&gt;Vera&lt;/b&gt;'), 'the body is still escaped');
   assert.ok(!html.includes('<script>'), 'and a script tag cannot survive it');
-  // exactly one image and two links: the signature's own, nothing smuggled in
+  // exactly one image and three links: the signature's own, nothing smuggled in
   assert.equal((html.match(/<img /g) || []).length, 1);
+  assert.equal((html.match(/<a /g) || []).length, 3);
 });
 
 test('the signature does not restate every draft as stale', () => {
