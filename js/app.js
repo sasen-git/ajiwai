@@ -3311,8 +3311,8 @@ function openArtPop(it) {
   const shareArtworkId = String(it.id).startsWith('demo-')
     ? String(it.id).slice('demo-'.length) : String(it.id);
   const shareControl = it.artistId ? `<button type="button" class="share-btn art-share" id="art-share"
-      title="Copy a link that opens this piece in the artist's storefront">
-      ${SHARE_SVG}<span class="share-label">share this piece</span></button>` : '';
+      aria-label="Copy a link to this piece"
+      title="Copy a link that opens this piece in the artist's storefront">${SHARE_SVG}</button>` : '';
   // Signed out, a piece opens as a preview: the image, its title, and the way
   // in. The artist, price, story, similar works and notes are what an account
   // is for — Sasen's call: the grid is the teaser, the rest is membership.
@@ -9959,6 +9959,9 @@ window.addEventListener('resize', () => {
 });
 
 function switchTab(name) {
+  // The pre-paint hint has done its job the moment anything switches views;
+  // leaving it on would keep Match My Room hidden when someone navigates to it.
+  document.documentElement.classList.remove('route-artist');
   const prev = analytics.tab();
   const seq = ++viewSeq;
   for (const v of VIEWS) {
@@ -10036,9 +10039,16 @@ function init() {
   // the view the phone actually gets. An explicit ?tab wins: studio and
   // backstage work fine on a phone.
   const route = initialRoute(location.search, { narrow: isNarrow() });
-  if (route.openArtist) openArtistView(route.artist, {
-    asVisitor: true, artworkId: route.artwork,
-  }); // a shared room or artwork link walks straight into visitor view
+  if (route.openArtist) {
+    // Claim the screen before the storefront is fetched. app.html marks Match
+    // My Room as the active section, and openArtistView only switches tabs once
+    // it has the artist, their works and their dressing — so a shared link used
+    // to show most of a second of the wrong feature before the room arrived.
+    // Switching first leaves the section blank while it fills, which reads as
+    // loading rather than as landing somewhere unintended.
+    switchTab('artist');
+    openArtistView(route.artist, { asVisitor: true, artworkId: route.artwork });
+  } // a shared room or artwork link walks straight into visitor view
   else if (route.view) switchTab(route.view);
   // No width listener re-runs switchTab any more. It existed only to
   // re-evaluate the desktop gate when a phone rotated or a window was dragged

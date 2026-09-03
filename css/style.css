@@ -3187,6 +3187,11 @@ img[data-fade].loaded { opacity: 1; }
 main > section[id$="-view"] { transition: opacity .18s ease; }
 main > section[id$="-view"].view-settling { opacity: 0; }
 
+/* Held back before first paint when the address bar already names a storefront,
+   so a shared link never shows Match My Room on its way to the room. Removed by
+   switchTab as soon as the application is running. */
+html.route-artist #match-view { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   main > section[id$="-view"] { transition: none; }
 }

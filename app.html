@@ -10,6 +10,19 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css?v=50">
   <link rel="stylesheet" href="css/header.css?v=2">
+  <!-- A shared link names its view in the query string, but app.html marks Match
+       My Room as the active section, so the browser paints it before app.js has
+       loaded to say otherwise. Deciding here, before first paint, is the only
+       place that is early enough. The class is removed by switchTab, which is
+       the authority on what is on screen once the application is running. -->
+  <script>
+    try {
+      var route = new URLSearchParams(location.search);
+      if (route.get('tab') === 'artist' && route.get('artist')) {
+        document.documentElement.classList.add('route-artist');
+      }
+    } catch (e) { /* a browser without URLSearchParams simply sees the default */ }
+  </script>
   <style>
     /* Shared quiet sub-tab bar (Artist Studio, Tastemaker) */
     /* padding-top is headroom for the raised count on a tab like "Sales 2".

@@ -43,10 +43,26 @@ export async function copyShareLink(url, btn, showFlash = () => {}) {
   if (!ok) showFlash('could not copy the link — copy it from the address bar');
   if (ok && btn) {
     btn.classList.add('copied');
+    // The storefront's control carries a word to change; the one on a piece is
+    // the arrow alone, so its confirmation lives in the label a pointer or a
+    // screen reader would reach instead.
     const label = btn.querySelector('.share-label');
-    const prev = label ? label.textContent : '';
+    const prevText = label ? label.textContent : '';
+    const prevTitle = btn.getAttribute('title');
+    const prevAria = btn.getAttribute('aria-label');
     if (label) label.textContent = 'link copied';
-    setTimeout(() => { btn.classList.remove('copied'); if (label) label.textContent = prev; }, 1600);
+    else {
+      btn.setAttribute('title', 'link copied');
+      btn.setAttribute('aria-label', 'link copied');
+    }
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      if (label) label.textContent = prevText;
+      else {
+        if (prevTitle === null) btn.removeAttribute('title'); else btn.setAttribute('title', prevTitle);
+        if (prevAria === null) btn.removeAttribute('aria-label'); else btn.setAttribute('aria-label', prevAria);
+      }
+    }, 1600);
   }
   return ok;
 }
