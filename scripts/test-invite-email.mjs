@@ -324,13 +324,40 @@ await test('named template validation rejects blanks and duplicate names', async
   assert.equal(result.response.status, 409);
 });
 
-await test('approval fails closed on unresolved placeholders', async () => {
+await test('approval fails closed on unresolved placeholders, and names them', async () => {
   const result = await call(inviteEmailsPost, {
     action: 'saveDraft', inviteCode, personalNote: '', subject: 'Hello {{typo}}',
     body: 'Complete body', reviewState: 'approved',
   });
   assert.equal(result.response.status, 400);
   assert.match(result.data.error, /placeholder/);
+  assert.match(result.data.error, /\{\{typo\}\}/, 'says which one, rather than sending you looking');
+});
+
+// The server used to restate the placeholder rule as its own regex, so a body
+// carrying {{signature}} passed in the browser and was refused on approval.
+// Both sides read the same helper now.
+await test('the signature token does not block approval', async () => {
+  const result = await call(inviteEmailsPost, {
+    action: 'saveDraft', inviteCode, personalNote: '',
+    subject: 'A private invitation to Ajiwai',
+    body: `Hi Vera,\n\nBest,\nSasen\n\n${SIGNATURE_TOKEN}`, reviewState: 'approved',
+  });
+  assert.equal(result.response.status, 200, result.data.error);
+  const row = await db.prepare('SELECT review_state, body FROM invite_email_drafts WHERE invite_code=?')
+    .bind(inviteCode).first();
+  assert.equal(row.review_state, 'approved');
+  assert.ok(row.body.includes(SIGNATURE_TOKEN), 'and the token is stored, to be resolved at send time');
+});
+
+await test('a real placeholder is still caught alongside the signature', async () => {
+  const result = await call(inviteEmailsPost, {
+    action: 'saveDraft', inviteCode, personalNote: '', subject: 'Hi {{first_name}}',
+    body: `Body ${SIGNATURE_TOKEN}`, reviewState: 'approved',
+  });
+  assert.equal(result.response.status, 400);
+  assert.match(result.data.error, /\{\{first_name\}\}/);
+  assert.doesNotMatch(result.data.error, /signature/, 'the signature is not among the complaints');
 });
 
 await test('Outlook bookkeeping accepts only the approved message fingerprint', async () => {

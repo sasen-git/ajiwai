@@ -1,5 +1,5 @@
 import { currentUser, isAdmin, json } from '../lib/session.js';
-import { inviteMessageFingerprint } from '../../js/invite-email.js';
+import { inviteMessageFingerprint, unresolvedInviteTokens } from '../../js/invite-email.js';
 
 const clip = (value, max) => String(value ?? '').slice(0, max);
 
@@ -164,8 +164,16 @@ export async function onRequestPost(context) {
       if (!subject.trim() || !emailBody.trim()) {
         return json({ error: 'subject and email body are required before approving' }, 400);
       }
-      if (/{{\s*[a-z_]+\s*}}/i.test(`${subject}\n${emailBody}`)) {
-        return json({ error: 'resolve every {{placeholder}} before approving' }, 400);
+      // The same rule the editor applies, imported rather than restated. A
+      // second copy of it here is what let {{signature}} pass in the browser and
+      // be refused by the server: that token resolves later, in the HTML, so it
+      // is not outstanding. Naming what is actually missing beats a general
+      // instruction to go and find it.
+      const outstanding = unresolvedInviteTokens(`${subject}\n${emailBody}`);
+      if (outstanding.length) {
+        return json({
+          error: `resolve every {{placeholder}} before approving: ${outstanding.map((name) => `{{${name}}}`).join(', ')}`,
+        }, 400);
       }
     }
     await context.env.DB.prepare(
