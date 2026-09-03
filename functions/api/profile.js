@@ -248,7 +248,8 @@ export async function onRequestPost(context) {
     const WALLS = ['gesso', 'bone', 'dove', 'slate', 'charcoal', 'viridian', 'oxblood', 'prussian'];
     const HANGS = ['gallery', 'eyeline', 'salon'];
     // the ink the wordmark and tabs take over the room; auto reads the banner
-    const CHROMES = ['auto', 'light', 'dark'];
+    // mirrors ROOM_CHROMES in js/storefront-room.js
+    const CHROMES = ['auto', 'light', 'dark', 'none'];
     const LOGO_COLORS = ['auto', 'cobalt', 'black', 'white', 'brown', 'green'];
     const raw = body.studio ?? {};
 

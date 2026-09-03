@@ -54,6 +54,62 @@ export const ROOM_WALLS = [
   ['prussian', 'deep blue'],
 ];
 
+// The colours behind and in front of the wordmark, kept here rather than read
+// back out of the stylesheet: the check below has to run before anything is
+// painted, and at that point the only place these values exist is CSS the
+// browser has not necessarily applied yet. They mirror the tokens in
+// css/style.css (#artist-view[data-wall=...] and the --logo-* palette).
+export const WALL_INK = Object.freeze({
+  gesso: '#f9f9f9', bone: '#f4efe4', dove: '#e7e4de', slate: '#77777a',
+  charcoal: '#2b2b2c', viridian: '#24382d', oxblood: '#4b262a', prussian: '#1f2b3a',
+});
+export const LOGO_INK = Object.freeze({
+  cobalt: '#0000f6', black: '#1a1a1a', white: '#f9f9f9', brown: '#3b2a22', green: '#2a7f00',
+});
+
+const channel = (c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+const luminance = (hex) => {
+  const n = Number.parseInt(String(hex).replace('#', ''), 16);
+  if (!Number.isFinite(n)) return null;
+  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+};
+
+/** WCAG contrast between two hex colours; 1 is invisible, 21 is black on white. */
+export function contrastRatio(a, b) {
+  const la = luminance(a);
+  const lb = luminance(b);
+  if (la == null || lb == null) return null;
+  const [hi, lo] = la > lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// Below this the wordmark stops being a word and becomes a smudge. 3:1 is the
+// WCAG threshold for large text, which is what a wordmark is.
+export const LOGO_CONTRAST_MIN = 3;
+
+/**
+ * The wordmark colours that would disappear into a given wall.
+ *
+ * Only meaningful when the header is actually standing ON the wall. With a
+ * banner it is standing on a photograph instead, and a rule about the wall
+ * would be refusing a choice for a reason that is not on screen — an artist
+ * with a dark banner has every right to a white wordmark over a pale wall.
+ */
+export function unusableLogoColors(wall, { hasBanner = false } = {}) {
+  if (hasBanner) return [];
+  const back = WALL_INK[wall] || WALL_INK.gesso;
+  return Object.keys(LOGO_INK).filter((key) => {
+    const r = contrastRatio(back, LOGO_INK[key]);
+    return r != null && r < LOGO_CONTRAST_MIN;
+  });
+}
+
+/** Is this a colour the artist may still be shown as chosen? */
+export function logoColorUsable(choice, wall, opts) {
+  if (!choice || choice === 'auto') return true;
+  return !unusableLogoColors(wall, opts).includes(choice);
+}
+
 // The wordmark and the tabs sit on the room now, so they need an ink. Auto
 // reads the banner (or the wall when there is none); the other two are for the
 // photograph auto cannot read as one number, dark on the left where the logo
@@ -62,6 +118,10 @@ export const ROOM_CHROMES = [
   ['auto', 'auto', 'reads your photograph, or the wall when there is none'],
   ['light', 'light', 'white lettering, for a dark photograph'],
   ['dark', 'dark', 'dark lettering, for a pale photograph'],
+  // No contrast treatment at all: no shading over the banner, and the lettering
+  // simply takes the wordmark colour chosen below. For an artist whose banner
+  // already reads well on its own, the safeguards are the thing spoiling it.
+  ['none', 'none', 'no shading over your banner; the lettering follows your logo colour'],
 ];
 
 // A deliberately small wordmark palette. `auto` inherits the contrast choice
@@ -78,8 +138,13 @@ export const ROOM_LOGOS = [
 
 const ROOM_LOGO_KEYS = new Set(ROOM_LOGOS.map(([key]) => key));
 
-export function applyLogoColor(choice) {
-  const safe = ROOM_LOGO_KEYS.has(choice) ? choice : 'auto';
+export function applyLogoColor(choice, { wall, hasBanner } = {}) {
+  let safe = ROOM_LOGO_KEYS.has(choice) ? choice : 'auto';
+  // A wall can be changed long after the wordmark colour was chosen, and a
+  // combination stored before this rule existed can be illegible today. Falling
+  // back to 'auto' is what stops a storefront rendering its own name invisibly;
+  // refusing the choice in the editor only covers the choices made from now on.
+  if (wall !== undefined && !logoColorUsable(safe, wall, { hasBanner })) safe = 'auto';
   document.body.dataset.logoColor = safe;
   return safe;
 }
@@ -151,7 +216,9 @@ export function applyCrop(img, crop, metrics = {}) {
 
 export function tintChrome(wall, bannerImg, choice, crop) {
   // The artist's word is final; 'auto' (and anything unrecognised) is read.
-  if (choice === 'light' || choice === 'dark') {
+  // 'none' is a word like any other: it says do not read the photograph and do
+  // not shade it, so there is nothing to measure and the banner is left alone.
+  if (choice === 'light' || choice === 'dark' || choice === 'none') {
     document.body.dataset.chrome = choice;
     return;
   }

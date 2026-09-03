@@ -57,7 +57,13 @@ const constructTouched = [...touched];
 for (const [name, d] of savedGlobals) {
   if (d) Object.defineProperty(globalThis, name, d); else delete globalThis[name];
 }
-Object.defineProperty(globalThis, 'navigator', savedNavigator);
+// Node 21 made `navigator` a global; on Node 20 there is no own descriptor to
+// save, so `savedNavigator` is undefined and handing that to defineProperty
+// throws "Property description must be an object" — the suite died on its own
+// cleanup line, after every check had already passed. Same shape as the loop
+// above it, which already gets this right.
+if (savedNavigator) Object.defineProperty(globalThis, 'navigator', savedNavigator);
+else delete globalThis.navigator;
 Object.assign(globalThis, realTimers);
 
 const { createAuthController, GOOGLE_CLIENT_ID } = mod;

@@ -4295,6 +4295,31 @@ body.room-full[data-chrome='dark'] {
   --room-muted: rgba(26, 26, 26, 0.62);
   --room-scrim: rgba(255, 255, 255, 0.5);
 }
+/* 'none' is the absence of both halves of the treatment: no wash over the
+   photograph, and no contrast decision about the lettering. The ink defers to
+   the wordmark colour chosen below, so the header is one deliberate colour
+   rather than a colour plus a safeguard. With the wordmark on 'auto' there is
+   nothing to defer to, so it falls back to the site's ordinary ink and the
+   header simply looks the way it does everywhere else. */
+body.room-full[data-chrome='none'] {
+  --room-ink: #1a1a1a;
+  --room-muted: rgba(26, 26, 26, 0.62);
+  --room-scrim: transparent;
+}
+body.room-full[data-chrome='none'][data-logo-color='cobalt'] { --room-ink: var(--logo-cobalt); }
+body.room-full[data-chrome='none'][data-logo-color='black']  { --room-ink: var(--logo-black); }
+body.room-full[data-chrome='none'][data-logo-color='white']  { --room-ink: var(--logo-white); }
+body.room-full[data-chrome='none'][data-logo-color='brown']  { --room-ink: var(--logo-brown); }
+body.room-full[data-chrome='none'][data-logo-color='green']  { --room-ink: var(--logo-green); }
+/* --room-muted is the same colour at reading weight, so it has to follow the
+   ink rather than stay near-black under a white or cobalt header. */
+body.room-full[data-chrome='none'][data-logo-color='cobalt'],
+body.room-full[data-chrome='none'][data-logo-color='black'],
+body.room-full[data-chrome='none'][data-logo-color='white'],
+body.room-full[data-chrome='none'][data-logo-color='brown'],
+body.room-full[data-chrome='none'][data-logo-color='green'] {
+  --room-muted: color-mix(in srgb, var(--room-ink) 70%, transparent);
+}
 
 /* Navigation always follows the legibility choice above. The artist's colour
    preference is deliberately scoped to the wordmark so a cobalt or brown logo
@@ -4330,6 +4355,9 @@ body.room-full main::before {
   background: linear-gradient(to bottom, var(--room-scrim), transparent);
   pointer-events: none; z-index: 5;
 }
+/* Not merely transparent: the whole element goes, so there is nothing painted
+   over the photograph at all. */
+body.room-full[data-chrome='none'] main::before { display: none; }
 body.room-full main { position: relative; }
 
 /* the logged-out nudge points at a link that is now white on a photograph */
@@ -4373,6 +4401,12 @@ body.room-full .av-banner-frame {
   font-size: 0.74rem; font-style: italic; line-height: 1.45;
 }
 .rw-chrome { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+/* A wordmark colour that would vanish into the chosen wall. Shown, not removed:
+   the artist should see that the option exists and why it is not available,
+   rather than watch the row silently change length when they pick a wall. */
+.rw-logo-choice.clash { opacity: 0.38; cursor: not-allowed; text-decoration: line-through; }
+.rw-logo-choice.clash .rw-logo-dot { box-shadow: none; }
+.rw-logo-clash { display: block; margin-top: 0.35rem; }
 .rw-chip {
   border: 1px solid var(--line); border-radius: 999px;
   background: var(--card); color: var(--muted);

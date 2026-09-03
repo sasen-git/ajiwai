@@ -29,7 +29,8 @@ export async function onRequestPost(context) {
   // same vocabulary and the same filter as a real artist's room
   const WALLS = ['gesso', 'bone', 'dove', 'slate', 'charcoal', 'viridian', 'oxblood', 'prussian'];
   const HANGS = ['gallery', 'eyeline', 'salon'];
-  const CHROMES = ['auto', 'light', 'dark'];
+  // mirrors ROOM_CHROMES in js/storefront-room.js
+  const CHROMES = ['auto', 'light', 'dark', 'none'];
   const LOGO_COLORS = ['auto', 'cobalt', 'black', 'white', 'brown', 'green'];
   for (const [label, text] of [['wall text', raw.note], ['listening', raw.listening]]) {
     const t = String(text ?? '').trim();

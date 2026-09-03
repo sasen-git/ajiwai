@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   DEMO_VANGOGH_BANNER, ROOM_NARROW, ROOM_WALLS, ROOM_CHROMES, ROOM_LOGOS,
-  ROOM_HANGS, ROOM_HANG_ART,
+  ROOM_HANGS, ROOM_HANG_ART, WALL_INK, LOGO_INK, LOGO_CONTRAST_MIN,
   activeCrop, bannerSource, normaliseCrop, clampCrop, applyCrop, tintChrome, applyLogoColor,
+  contrastRatio, unusableLogoColors, logoColorUsable,
 } from '../js/storefront-room.js';
 import {
   createStorefrontController,
@@ -98,7 +99,7 @@ test('the room vocabulary keeps its established keys and labels', () => {
   assert.equal(ROOM_NARROW, '(max-width: 720px)');
   assert.deepEqual(ROOM_WALLS.map(([key]) => key),
     ['gesso', 'bone', 'dove', 'slate', 'charcoal', 'viridian', 'oxblood', 'prussian']);
-  assert.deepEqual(ROOM_CHROMES.map(([key]) => key), ['auto', 'light', 'dark']);
+  assert.deepEqual(ROOM_CHROMES.map(([key]) => key), ['auto', 'light', 'dark', 'none']);
   assert.deepEqual(ROOM_LOGOS.map(([key]) => key),
     ['auto', 'cobalt', 'black', 'white', 'brown', 'green']);
   assert.deepEqual(ROOM_HANGS.map(([key]) => key), ['gallery', 'eyeline', 'salon']);
@@ -173,6 +174,81 @@ test('manual chrome wins and automatic chrome follows the wall fallback', () => 
   assert.equal(document.body.dataset.chrome, 'light');
   tintChrome('charcoal', null, 'unexpected');
   assert.equal(document.body.dataset.chrome, 'light');
+  delete globalThis.document;
+});
+
+test('"none" is an answer, not an absence: it is never read or overridden', () => {
+  globalThis.document = { body: { dataset: {} } };
+  // it survives the wall fallback, which would otherwise pick for it
+  tintChrome('gesso', null, 'none');
+  assert.equal(document.body.dataset.chrome, 'none', 'a pale wall must not turn it dark');
+  tintChrome('prussian', null, 'none');
+  assert.equal(document.body.dataset.chrome, 'none', 'a dark wall must not turn it light');
+  // and it survives a banner, which is the case it exists for: no measuring,
+  // so a bright photograph cannot talk it into a contrast treatment
+  let measured = false;
+  const banner = {
+    naturalWidth: 1200, naturalHeight: 400,
+    getContext() { measured = true; return null; },
+  };
+  tintChrome('gesso', banner, 'none');
+  assert.equal(document.body.dataset.chrome, 'none');
+  assert.equal(measured, false, 'the photograph is not sampled at all');
+  delete globalThis.document;
+});
+
+test('the contrast measure agrees with the extremes it is anchored on', () => {
+  assert.equal(Math.round(contrastRatio('#000000', '#ffffff')), 21);
+  assert.equal(contrastRatio('#ffffff', '#ffffff'), 1);
+  assert.equal(contrastRatio('#123456', 'not a colour'), null);
+});
+
+test('a wordmark colour that would vanish into the wall is not offered', () => {
+  // the pairs an artist would actually hit
+  assert.deepEqual(unusableLogoColors('gesso'), ['white'], 'white on a white cube');
+  assert.deepEqual(unusableLogoColors('bone'), ['white']);
+  assert.ok(unusableLogoColors('charcoal').includes('black'), 'black on near black');
+  assert.ok(unusableLogoColors('prussian').includes('cobalt'), 'cobalt on deep blue');
+  assert.ok(!unusableLogoColors('charcoal').includes('white'), 'white still works there');
+
+  // Every wall must keep something to choose, or the rule has locked the artist
+  // out of their own palette. On the dark walls that is white and nothing else
+  // — which is simply true of this palette, not a fault in the rule — so the
+  // floor is one named colour, always alongside 'auto'.
+  for (const [wall] of ROOM_WALLS) {
+    const blocked = unusableLogoColors(wall);
+    const left = Object.keys(LOGO_INK).filter((k) => !blocked.includes(k));
+    assert.ok(left.length >= 1, `${wall} left no usable wordmark colour at all`);
+    assert.ok(logoColorUsable('auto', wall), `${wall} must still offer auto`);
+    // and every one it does offer really is legible
+    for (const key of left) {
+      assert.ok(contrastRatio(WALL_INK[wall], LOGO_INK[key]) >= LOGO_CONTRAST_MIN,
+        `${key} on ${wall} is offered but under the threshold`);
+    }
+  }
+  // 'auto' is never blocked: it resolves to the readable ink by construction
+  assert.equal(logoColorUsable('auto', 'charcoal'), true);
+});
+
+test('the wall rule steps aside when the header stands on a photograph', () => {
+  // With a banner the header is not on the wall at all, so refusing a colour
+  // for clashing with the wall would be refusing it for a reason not on screen.
+  assert.deepEqual(unusableLogoColors('gesso', { hasBanner: true }), []);
+  assert.equal(logoColorUsable('white', 'gesso'), false);
+  assert.equal(logoColorUsable('white', 'gesso', { hasBanner: true }), true);
+});
+
+test('an illegible pair already stored falls back rather than rendering invisibly', () => {
+  globalThis.document = { body: { dataset: {} } };
+  // chosen when the wall was dark, still stored after the wall went pale
+  assert.equal(applyLogoColor('white', { wall: 'gesso' }), 'auto');
+  assert.equal(document.body.dataset.logoColor, 'auto');
+  // the same pair is honoured once a banner is under the header
+  assert.equal(applyLogoColor('white', { wall: 'gesso', hasBanner: true }), 'white');
+  // and a legible pair is left alone
+  assert.equal(applyLogoColor('cobalt', { wall: 'gesso' }), 'cobalt');
+  // callers that know nothing about the wall keep the old behaviour
+  assert.equal(applyLogoColor('white'), 'white');
   delete globalThis.document;
 });
 

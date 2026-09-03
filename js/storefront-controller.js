@@ -9,6 +9,7 @@ import {
   DEMO_VANGOGH_BANNER, ROOM_NARROW, ROOM_WALLS, ROOM_CHROMES, ROOM_LOGOS,
   ROOM_HANGS, ROOM_HANG_ART,
   activeCrop, bannerSource, normaliseCrop, clampCrop, applyCrop, tintChrome, applyLogoColor,
+  unusableLogoColors, logoColorUsable,
 } from './storefront-room.js?v=1';
 
 // Layout, viewing mode, and authority are deliberately separate. A real artist
@@ -417,7 +418,10 @@ export function createStorefrontController(runtime) {
     // than part of the wall itself. Rooms saved before this switch existed keep
     // it, while an explicit false removes it in both preview and public views.
     av.dataset.goldCord = studio.goldCord === false ? 'off' : 'on';
-    applyLogoColor(studio.logoColor);
+    // The wall goes with it, so a wordmark colour that has become illegible
+    // (the wall was changed later, or the pair predates the rule) falls back to
+    // auto here rather than rendering a name nobody can read.
+    applyLogoColor(studio.logoColor, { wall, hasBanner: !!studio.banner });
     // The header is not inside the room, so it cannot read --wall-ink. It reads
     // body[data-chrome] instead, which tintChrome resolves to light or dark.
     tintChrome(wall, null, studio.chrome, activeCrop(studio));   // the wall's answer, until the banner has one
@@ -1025,7 +1029,7 @@ export function createStorefrontController(runtime) {
         <div class="rw-appearance">
           <div class="rw-appearance-group">
             <span class="rw-appearance-label">Header text</span>
-            <em class="rw-appearance-note">Controls the navigation and account links over your banner. Auto reads the image and chooses light or dark for contrast.</em>
+            <em class="rw-appearance-note">Controls the navigation and account links over your banner. Auto reads the image and chooses light or dark for contrast; none leaves your banner unshaded and takes its colour from the logo below.</em>
             <div class="rw-chrome" id="rw-chrome" role="group" aria-label="Header text colour">
               ${ROOM_CHROMES.map(([k, label, hint]) => `
                 <button type="button" class="rw-chip${(sel.chrome || 'auto') === k ? ' on' : ''}"
@@ -1036,11 +1040,19 @@ export function createStorefrontController(runtime) {
             <span class="rw-appearance-label">Ajiwai logo</span>
             <em class="rw-appearance-note">Choose the wordmark colour. Auto follows the header text above.</em>
             <div class="rw-logo-options" id="rw-logo-options" role="group" aria-label="Ajiwai logo colour">
-              ${ROOM_LOGOS.map(([k, label, hint]) => `
-                <button type="button" class="rw-logo-choice${(sel.logoColor || 'auto') === k ? ' on' : ''}"
-                  data-logo-color="${k}" title="${hint}" aria-pressed="${(sel.logoColor || 'auto') === k}">
-                  <span class="rw-logo-dot" aria-hidden="true"></span><span>${label}</span></button>`).join('')}
+              ${ROOM_LOGOS.map(([k, label, hint]) => {
+    // A colour that would vanish into the wall is offered as unavailable
+    // rather than quietly left to produce an invisible header.
+    const clash = unusableLogoColors(sel.wall, { hasBanner: !!sel.banner }).includes(k);
+    return `
+                <button type="button" class="rw-logo-choice${(sel.logoColor || 'auto') === k ? ' on' : ''}${clash ? ' clash' : ''}"
+                  data-logo-color="${k}"${clash ? ' disabled aria-disabled="true"' : ''}
+                  title="${clash ? 'too close to your wall colour to read' : hint}"
+                  aria-pressed="${(sel.logoColor || 'auto') === k}">
+                  <span class="rw-logo-dot" aria-hidden="true"></span><span>${label}</span></button>`;
+  }).join('')}
             </div>
+            <em class="rw-appearance-note rw-logo-clash" id="rw-logo-clash" hidden></em>
           </div>
         </div></div>
       <div class="rw-field rw-banner-field"><span>Storefront banner <i class="opt">optional</i></span>
@@ -1132,11 +1144,56 @@ export function createStorefrontController(runtime) {
         o.setAttribute('aria-pressed', String(o === b));
       });
     }));
+    // The wall is the wordmark's background, so changing it changes which
+    // wordmark colours are still readable. Re-decided on every wall change,
+    // because a choice made on a pale wall can be invisible on a dark one and
+    // the artist should find that out here rather than on their storefront.
+    const syncLogoChoices = () => {
+      const clashing = unusableLogoColors(sel.wall, { hasBanner: !!sel.banner });
+      let bumped = false;
+      $('room-body').querySelectorAll('.rw-logo-choice').forEach((o) => {
+        const clash = clashing.includes(o.dataset.logoColor);
+        o.classList.toggle('clash', clash);
+        o.disabled = clash;
+        if (clash) o.setAttribute('aria-disabled', 'true'); else o.removeAttribute('aria-disabled');
+        o.title = clash ? 'too close to your wall colour to read' : (o.dataset.hint || o.title);
+        // the colour they had picked is one of the casualties: take it back to
+        // auto rather than leaving a pressed button that no longer applies
+        if (clash && (sel.logoColor || 'auto') === o.dataset.logoColor) {
+          sel.logoColor = 'auto';
+          bumped = true;
+        }
+      });
+      if (bumped) {
+        $('room-body').querySelectorAll('.rw-logo-choice').forEach((o) => {
+          const on = o.dataset.logoColor === 'auto';
+          o.classList.toggle('on', on);
+          o.setAttribute('aria-pressed', String(on));
+        });
+      }
+      const note = $('rw-logo-clash');
+      if (note) {
+        note.hidden = !clashing.length;
+        // named the way the buttons name them: the keys say "brown" where the
+        // swatch beside it says "deep brown"
+        const label = (k) => (ROOM_LOGOS.find(([key]) => key === k) || [k, k])[1];
+        const shown = clashing.map(label);
+        const names = shown.length > 1
+          ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
+          : shown[0];
+        note.textContent = clashing.length
+          ? `${names} would disappear into this wall, so ${clashing.length === 1 ? 'it is' : 'they are'} unavailable`
+            + (bumped ? '; your wordmark is back on auto' : '')
+          : '';
+      }
+    };
     $('room-body').querySelectorAll('.rw-swatch').forEach((b) => b.addEventListener('click', () => {
       sel.wall = b.dataset.wall;
       $('room-body').querySelectorAll('.rw-swatch').forEach((o) => o.classList.toggle('on', o === b));
       wallLabel();
+      syncLogoChoices();
     }));
+    syncLogoChoices();
     $('rw-gold-cord')?.addEventListener('change', (e) => {
       sel.goldCord = e.currentTarget.checked;
     });
@@ -1351,6 +1408,9 @@ export function createStorefrontController(runtime) {
         sel.banner = localDemo
           ? await blobDataUrl(disp.blob)
           : await putMedia(disp.blob, 'display', disp.w, disp.h);
+        // The header now stands on a photograph rather than the wall, so the
+        // wall's contrast rule stops applying and every colour is available.
+        syncLogoChoices();
         let el = $('rw-banner-img');
         if (!el) {
           el = document.createElement('img');
@@ -1384,6 +1444,7 @@ export function createStorefrontController(runtime) {
     });
     $('rw-banner-clear')?.addEventListener('click', () => {
       sel.banner = '';
+      syncLogoChoices();
       $('rw-banner-img')?.remove();
       $('rw-banner-add').textContent = 'upload a banner photograph';
       $('rw-banner-clear').hidden = true;
