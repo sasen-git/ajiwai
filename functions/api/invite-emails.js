@@ -19,6 +19,8 @@ const asDraft = (row) => ({
   outlookDraftId: row.outlook_draft_id || '',
   outlookFingerprint: row.outlook_fingerprint || '',
   outlookDraftedAt: row.outlook_drafted_at || null,
+  outlookSentAt: row.outlook_sent_at || null,
+  outlookCheckedAt: row.outlook_checked_at || null,
   updatedAt: row.updated_at || null,
 });
 
@@ -51,7 +53,8 @@ export async function onRequestGet(context) {
          FROM invite_email_settings WHERE id = 1`),
     context.env.DB.prepare(
       `SELECT invite_code, personal_note, subject, body, review_state,
-              outlook_draft_id, outlook_fingerprint, outlook_drafted_at, updated_at
+              outlook_draft_id, outlook_fingerprint, outlook_drafted_at,
+              outlook_sent_at, outlook_checked_at, updated_at
          FROM invite_email_drafts ORDER BY updated_at DESC`),
     context.env.DB.prepare(
       `SELECT id, name, subject_template, body_template, created_at, updated_at
@@ -214,6 +217,30 @@ export async function onRequestPost(context) {
         WHERE invite_code = ?`)
       .bind(outlookDraftId, expected, now, gate.user.id, now, code).run();
     return json({ ok: true, outlookDraftId, fingerprint: expected, draftedAt: now });
+  }
+
+  // What Outlook currently holds for this draft, as reported by the browser
+  // that just asked it. The server does not talk to Graph: the delegated token
+  // belongs to the admin's browser and deliberately never comes here.
+  //
+  // 'sent' and 'missing' are kept apart. A sent message is finished business and
+  // can be put away; a missing one only means the id no longer resolves, which
+  // for a pre-immutable id is also what sending looks like, so it is recorded as
+  // checked and left visible rather than being quietly hidden.
+  if (body.action === 'recordOutlookState') {
+    const state = String(body.state || '');
+    if (!['draft', 'sent', 'missing'].includes(state)) {
+      return json({ error: 'unknown Outlook state' }, 400);
+    }
+    const sentAt = state === 'sent'
+      ? (Number.isFinite(Number(body.sentAt)) && Number(body.sentAt) > 0 ? Number(body.sentAt) : now)
+      : null;
+    await context.env.DB.prepare(
+      `UPDATE invite_email_drafts
+          SET outlook_sent_at = ?, outlook_checked_at = ?, updated_at = ?
+        WHERE invite_code = ?`)
+      .bind(sentAt, now, now, code).run();
+    return json({ ok: true, state, sentAt, checkedAt: now });
   }
 
   if (body.action === 'forgetOutlook') {

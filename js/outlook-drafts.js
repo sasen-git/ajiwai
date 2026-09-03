@@ -5,6 +5,16 @@ const AUTHORIZE = 'https://login.microsoftonline.com/common/oauth2/v2.0/authoriz
 const TOKEN = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const GRAPH_MESSAGES = 'https://graph.microsoft.com/v1.0/me/messages';
 
+// An ordinary Exchange id is tied to the folder its message sits in, so sending
+// a draft — which moves it to Sent Items — leaves the recorded id pointing at
+// nothing. That makes "sent" and "deleted" indistinguishable, both simply gone.
+// Asking for an immutable id keeps it stable across the move, so a draft can
+// still be found after it is sent and isDraft can answer which happened.
+//
+// Only ids minted under this header are immutable; ones recorded before it stay
+// folder-bound and keep their old behaviour until the draft is rewritten.
+export const IMMUTABLE_ID = { prefer: 'IdType="ImmutableId"' };
+
 const bytesToBase64Url = (bytes) => {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -94,7 +104,9 @@ export async function outlookDraftStatus({ accessToken, draftId, fetchImpl = fet
   if (!draftId) return { state: 'none' };
   const url = `${GRAPH_MESSAGES}/${encodeURIComponent(draftId)}`
     + '?$select=id,isDraft,sentDateTime,subject';
-  const response = await fetchImpl(url, { headers: { authorization: `Bearer ${accessToken}` } });
+  const response = await fetchImpl(url, {
+    headers: { authorization: `Bearer ${accessToken}`, prefer: IMMUTABLE_ID.prefer },
+  });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (outlookItemMissing(response.status, data)) return { state: 'missing' };
@@ -122,6 +134,7 @@ export async function createOrUpdateOutlookDraft({
     headers: {
       authorization: `Bearer ${accessToken}`,
       'content-type': 'application/json',
+      prefer: IMMUTABLE_ID.prefer,
     },
     body: JSON.stringify(payload),
   });

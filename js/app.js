@@ -15,7 +15,9 @@ import {
 import { openUploadStudio, loadImage as loadImageFile, variant, putMedia } from './upload-studio.js?v=2';
 import { openBulkUpload } from './bulk-upload.js?v=1';
 import { checkComment, MAX_COMMENT } from './contact-filter.js?v=1';
-import { SIGNATURE_TOKEN } from './invite-email.js?v=1';
+import {
+  SIGNATURE_TOKEN, countSentDrafts, visibleInviteDrafts,
+} from './invite-email.js?v=1';
 import {
   filterInvites, inviteRangeLabel, paginateInvites,
 } from './invite-list.js?v=1';
@@ -33,7 +35,9 @@ import { resendInviteContacts, resendInviteCsv } from './invite-export.js?v=1';
 import {
   inviteDraftState, inviteMessageFingerprint, renderInviteMessage,
 } from './invite-email.js?v=1';
-import { connectOutlook, createOrUpdateOutlookDraft } from './outlook-drafts.js?v=1';
+import {
+  connectOutlook, createOrUpdateOutlookDraft, outlookDraftStatus,
+} from './outlook-drafts.js?v=1';
 import {
   captureGesture, clearDragState, createRoomLoadGuard, createSaveGuard,
   restoreGesture, runRoomLoad,
@@ -5202,6 +5206,9 @@ let inviteRows = [];
 let inviteEmailTemplate = { subject: '', body: '' };
 // What the invite table is currently showing. The whole list is already in
 // memory, so narrowing it is a render rather than another request.
+// Sent invitations are put away by default; the toggle brings them back.
+let inviteShowSent = false;
+
 let inviteQuery = '';
 let inviteState = 'all';
 let invitePage = 1;
@@ -5338,6 +5345,15 @@ function renderInviteEmailCards() {
     return;
   }
 
+  const hiddenSent = countSentDrafts([...inviteEmailDrafts.values()]);
+  const showSent = $('inv-show-sent');
+  if (showSent) {
+    showSent.checked = inviteShowSent;
+    showSent.parentElement.hidden = hiddenSent === 0;
+    showSent.parentElement.title = hiddenSent
+      ? `${hiddenSent} sent invitation${hiddenSent === 1 ? '' : 's'} put away`
+      : '';
+  }
   const summary = { approved: 0, outlook: 0, stale: 0 };
   for (const invite of eligible) {
     const draft = inviteEmailDrafts.get(invite.code) || {};
@@ -5349,16 +5365,18 @@ function renderInviteEmailCards() {
   }
   $('inv-email-summary').textContent = `${eligible.length} emails · ${summary.approved} approved · ${summary.outlook} in Outlook${summary.stale ? ` · ${summary.stale} need updating` : ''}`;
 
-  list.innerHTML = eligible.map((invite) => {
+  list.innerHTML = eligible.filter((invite) => visibleInviteDrafts(
+    [inviteEmailDrafts.get(invite.code) || {}], { includeSent: inviteShowSent },
+  ).length).map((invite) => {
     const draft = inviteEmailDrafts.get(invite.code) || {};
     const message = inviteMessageFor(invite, draft);
     const status = inviteEmailCardStatus(draft, message);
     const approved = draft.reviewState === 'approved';
-    return `<details class="inv-email-card" data-code="${esc(invite.code)}">
+    return `<details class="inv-email-card${draft.outlookSentAt ? ' is-sent' : ''}" data-code="${esc(invite.code)}">
       <summary>
         <span><strong>${esc(invite.name || invite.label || invite.email)}</strong>
           <small>${esc(invite.email)}</small></span>
-        <span class="inv-email-state ${approved ? 'approved' : ''}">${esc(status)}</span>
+        <span class="inv-email-state ${status === 'sent' ? 'sent' : (approved ? 'approved' : '')}">${esc(status)}</span>
       </summary>
       <div class="inv-email-fields">
         <label><span>personal note</span>
@@ -5694,6 +5712,53 @@ function wireInvites() {
   });
   $('inv-prev').addEventListener('click', () => { invitePage -= 1; renderInviteTable(); });
   $('inv-next').addEventListener('click', () => { invitePage += 1; renderInviteTable(); });
+
+  // Ask Outlook which of these have already gone. The token lives in this
+  // browser for the length of the check and is never sent to our server; only
+  // the answer is, one draft at a time.
+  $('inv-check-outlook').addEventListener('click', async () => {
+    const button = $('inv-check-outlook');
+    const known = [...inviteEmailDrafts.values()].filter((d) => d.outlookDraftId);
+    if (!known.length) { showFlash('no Outlook drafts to check yet'); return; }
+    if (!outlookClientId) {
+      $('inv-outlook-status').textContent = 'Outlook needs its Microsoft application id configured before it can connect.';
+      return;
+    }
+    button.disabled = true;
+    try {
+      $('inv-outlook-status').textContent = 'waiting for Microsoft…';
+      const { accessToken } = await connectOutlook({
+        clientId: outlookClientId,
+        redirectUri: `${location.origin}/outlook-callback.html`,
+      });
+      let sent = 0;
+      let checked = 0;
+      for (const draft of known) {
+        checked += 1;
+        $('inv-outlook-status').textContent = `checking ${checked} of ${known.length}…`;
+        const status = await outlookDraftStatus({ accessToken, draftId: draft.outlookDraftId });
+        if (status.state === 'none') continue;
+        const sentAt = status.sentAt ? Date.parse(status.sentAt) : 0;
+        await inviteEmailPost({
+          action: 'recordOutlookState', inviteCode: draft.inviteCode,
+          state: status.state, sentAt: Number.isFinite(sentAt) ? sentAt : 0,
+        });
+        if (status.state === 'sent') sent += 1;
+      }
+      await renderInviteEmails();
+      $('inv-outlook-status').textContent = sent
+        ? `${sent} of ${known.length} already sent, and put away`
+        : `none of the ${known.length} have been sent yet`;
+    } catch (error) {
+      $('inv-outlook-status').textContent = error.message;
+    }
+    button.disabled = false;
+  });
+
+  $('inv-show-sent').addEventListener('change', () => {
+    inviteShowSent = $('inv-show-sent').checked;
+    renderInviteEmailCards();
+  });
 
   $('inv-insert-signature').addEventListener('click', () => {
     const box = $('inv-email-body');

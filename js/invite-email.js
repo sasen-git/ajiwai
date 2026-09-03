@@ -85,9 +85,23 @@ export function inviteMessageFingerprint({ to = '', subject = '', body = '' } = 
 }
 
 export function inviteDraftState(record, message) {
+  // Sent outranks everything else it could say. Once the email has gone there is
+  // nothing left to prepare, and describing it as needing an Outlook update
+  // because the template moved on afterwards would be worse than useless.
+  if (record?.outlookSentAt) return 'sent';
   if (!record?.outlookDraftId) return record?.reviewState === 'approved' ? 'approved' : 'editing';
   return record.outlookFingerprint === inviteMessageFingerprint(message)
     ? 'in Outlook' : 'needs Outlook update';
+}
+
+// A sent invitation is put away by default. Nothing is deleted: the toggle in
+// the review list brings them back, and the record keeps when it went.
+export function visibleInviteDrafts(rows, { includeSent = false } = {}) {
+  return (rows ?? []).filter((row) => includeSent || !row?.outlookSentAt);
+}
+
+export function countSentDrafts(rows) {
+  return (rows ?? []).filter((row) => row?.outlookSentAt).length;
 }
 
 // The signature every invitation draft is signed with.

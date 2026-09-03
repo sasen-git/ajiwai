@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { Miniflare } from 'miniflare';
 import { makeSession } from '../functions/lib/session.js';
 import {
-  INVITE_SIGNATURE_HTML, SIGNATURE_TOKEN, emailHtmlWithSignature, inviteDraftState,
+  INVITE_SIGNATURE_HTML, SIGNATURE_TOKEN, countSentDrafts, emailHtmlWithSignature, inviteDraftState,
+  visibleInviteDrafts,
   inviteMessageFingerprint, inviteUrl, mergeInviteTemplate,
   renderInviteMessage, textEmailToHtml, unresolvedInviteTokens,
 } from '../js/invite-email.js';
 import {
-  OUTLOOK_SCOPE, createOrUpdateOutlookDraft, outlookAuthorizeUrl, outlookDraftPayload,
-  outlookDraftStatus, outlookItemMissing,
+  IMMUTABLE_ID, OUTLOOK_SCOPE, createOrUpdateOutlookDraft, outlookAuthorizeUrl,
+  outlookDraftPayload, outlookDraftStatus, outlookItemMissing,
 } from '../js/outlook-drafts.js';
 import {
   onRequestGet as inviteEmailsGet, onRequestPost as inviteEmailsPost,
@@ -169,6 +170,62 @@ await test('Outlook can be asked whether a draft is still a draft, sent, or gone
   assert.deepEqual(await outlookDraftStatus({ accessToken: 't', draftId: '' }), { state: 'none' });
 });
 
+// An ordinary Exchange id is folder-bound, so sending a draft leaves the stored
+// id pointing at nothing and "sent" is indistinguishable from "deleted". An
+// immutable id survives the move, so isDraft can answer which happened.
+await test('drafts are created with an immutable id so they can be found after sending', async () => {
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push({ url, prefer: init.headers?.prefer });
+    return { ok: true, status: 201, json: async () => ({ id: 'immutable-1' }) };
+  };
+  await createOrUpdateOutlookDraft({
+    accessToken: 't', draftId: '', message: { to: 'v@example.com', subject: 's', body: 'b' },
+    inviteCode: 'AJW-ONE', fetchImpl,
+  });
+  assert.equal(seen[0].prefer, 'IdType="ImmutableId"', 'creation asks for one');
+  assert.match(IMMUTABLE_ID.prefer, /ImmutableId/);
+
+  const looked = [];
+  await outlookDraftStatus({
+    accessToken: 't', draftId: 'immutable-1',
+    fetchImpl: async (url, init) => {
+      looked.push(init.headers?.prefer);
+      return { ok: true, status: 200, json: async () => ({ id: 'immutable-1', isDraft: true }) };
+    },
+  });
+  assert.equal(looked[0], 'IdType="ImmutableId"', 'and the lookup speaks the same dialect');
+});
+
+test('a sent invitation reads as sent, whatever else changed after it left', () => {
+  const message = { to: 'v@example.com', subject: 'Hello', body: 'Hi' };
+  const sent = {
+    reviewState: 'approved', outlookDraftId: 'AAMk-1',
+    outlookFingerprint: 'stale000', outlookSentAt: 1788400000000,
+  };
+  assert.equal(inviteDraftState(sent, message), 'sent',
+    'a template that moved on afterwards must not demote this to "needs Outlook update"');
+  assert.equal(inviteDraftState({ ...sent, outlookSentAt: null }, message), 'needs Outlook update');
+  assert.equal(inviteDraftState({ reviewState: 'approved' }, message), 'approved');
+  assert.equal(inviteDraftState({ reviewState: 'editing' }, message), 'editing');
+});
+
+test('sent invitations are put away, not thrown away', () => {
+  const rows = [
+    { inviteCode: 'A', outlookSentAt: 1788400000000 },
+    { inviteCode: 'B', outlookSentAt: null },
+    { inviteCode: 'C', outlookSentAt: 1788400000001 },
+    { inviteCode: 'D' },
+  ];
+  assert.deepEqual(visibleInviteDrafts(rows).map((r) => r.inviteCode), ['B', 'D'],
+    'by default the list shows what is still to do');
+  assert.deepEqual(visibleInviteDrafts(rows, { includeSent: true }).map((r) => r.inviteCode),
+    ['A', 'B', 'C', 'D'], 'and the toggle brings them all back');
+  assert.equal(countSentDrafts(rows), 2, 'so the toggle can say how many are hidden');
+  assert.deepEqual(visibleInviteDrafts(null), []);
+  assert.equal(countSentDrafts(null), 0);
+});
+
 test('the signature token, and only it, signs a draft', () => {
   const signed = outlookDraftPayload({
     to: 'vera@example.com', subject: 'A private invitation to Ajiwai',
@@ -274,6 +331,7 @@ for (const sql of [
     subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
     review_state TEXT NOT NULL DEFAULT 'editing', outlook_draft_id TEXT DEFAULT '',
     outlook_fingerprint TEXT DEFAULT '', outlook_drafted_at INTEGER,
+    outlook_sent_at INTEGER, outlook_checked_at INTEGER,
     updated_by TEXT DEFAULT '', updated_at INTEGER NOT NULL
   )`,
   `CREATE TABLE invite_email_templates (
@@ -421,6 +479,37 @@ await test('a real placeholder is still caught alongside the signature', async (
   assert.equal(result.response.status, 400);
   assert.match(result.data.error, /\{\{first_name\}\}/);
   assert.doesNotMatch(result.data.error, /signature/, 'the signature is not among the complaints');
+});
+
+await test('the server records what Outlook said about a draft', async () => {
+  let result = await call(inviteEmailsPost, {
+    action: 'recordOutlookState', inviteCode, state: 'sent', sentAt: 1788400000000,
+  });
+  assert.equal(result.response.status, 200, result.data.error);
+  let row = await db.prepare('SELECT outlook_sent_at, outlook_checked_at FROM invite_email_drafts WHERE invite_code=?')
+    .bind(inviteCode).first();
+  assert.equal(row.outlook_sent_at, 1788400000000, 'when Outlook says it went, not when we asked');
+  assert.ok(row.outlook_checked_at, 'and when we asked');
+
+  // still a draft: the send time is cleared, so a message that was never sent
+  // cannot stay hidden because of one stale answer
+  result = await call(inviteEmailsPost, { action: 'recordOutlookState', inviteCode, state: 'draft' });
+  assert.equal(result.response.status, 200);
+  row = await db.prepare('SELECT outlook_sent_at, outlook_checked_at FROM invite_email_drafts WHERE invite_code=?')
+    .bind(inviteCode).first();
+  assert.equal(row.outlook_sent_at, null);
+  assert.ok(row.outlook_checked_at);
+
+  // missing is recorded as checked but NOT as sent: for a folder-bound id it is
+  // also what deleting looks like, and hiding a deleted draft would lose it
+  result = await call(inviteEmailsPost, { action: 'recordOutlookState', inviteCode, state: 'missing' });
+  assert.equal(result.response.status, 200);
+  row = await db.prepare('SELECT outlook_sent_at FROM invite_email_drafts WHERE invite_code=?')
+    .bind(inviteCode).first();
+  assert.equal(row.outlook_sent_at, null, 'gone is not the same as sent');
+
+  result = await call(inviteEmailsPost, { action: 'recordOutlookState', inviteCode, state: 'burned' });
+  assert.equal(result.response.status, 400, 'an unknown state is refused');
 });
 
 await test('Outlook bookkeeping accepts only the approved message fingerprint', async () => {

@@ -5373,3 +5373,15 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 /* A pager with one page is noise, so it takes no room when it is not needed. */
 .inv-pager[hidden] { display: none; }
 .inv-pager button[disabled] { opacity: 0.4; cursor: default; }
+
+/* The sent toggle sits with the other review tools rather than above them. */
+.inv-show-sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.inv-email-card.is-sent > summary { opacity: 0.62; }
+.inv-email-state.sent { color: var(--success, #2a7f00); }
