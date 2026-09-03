@@ -37,6 +37,7 @@ import {
 } from './invite-email.js?v=1';
 import {
   connectOutlook, createOrUpdateOutlookDraft, outlookDraftStatus,
+  outlookSentInvites,
 } from './outlook-drafts.js?v=1';
 import {
   captureGesture, clearDragState, createRoomLoadGuard, createSaveGuard,
@@ -5841,6 +5842,8 @@ function wireInvites() {
       });
       let sent = 0;
       let checked = 0;
+      const missing = [];
+      let recoveredCount = 0;
       for (const draft of known) {
         checked += 1;
         $('inv-outlook-status').textContent = `checking ${checked} of ${known.length}…`;
@@ -5852,11 +5855,31 @@ function wireInvites() {
           state: status.state, sentAt: Number.isFinite(sentAt) ? sentAt : 0,
         });
         if (status.state === 'sent') sent += 1;
+        if (status.state === 'missing') missing.push(draft);
+      }
+      if (missing.length) {
+        $('inv-outlook-status').textContent = `checking Sent Items for ${missing.length} moved message${missing.length === 1 ? '' : 's'}…`;
+        const recovered = await outlookSentInvites({
+          accessToken, inviteCodes: missing.map((draft) => draft.inviteCode),
+        });
+        for (const draft of missing) {
+          if (!recovered.has(draft.inviteCode)) continue;
+          const parsed = recovered.get(draft.inviteCode) ? Date.parse(recovered.get(draft.inviteCode)) : 0;
+          await inviteEmailPost({
+            action: 'recordOutlookState', inviteCode: draft.inviteCode,
+            state: 'sent', sentAt: Number.isFinite(parsed) ? parsed : 0,
+          });
+          sent += 1;
+          recoveredCount += 1;
+        }
       }
       await renderInviteEmails();
+      const unresolved = missing.length - recoveredCount;
       $('inv-outlook-status').textContent = sent
-        ? `${sent} of ${known.length} already sent, and put away`
-        : `none of the ${known.length} have been sent yet`;
+        ? `${sent} of ${known.length} confirmed sent, and put away${unresolved ? ` · ${unresolved} could not be confirmed` : ''}`
+        : unresolved
+          ? `could not confirm ${unresolved} moved message${unresolved === 1 ? '' : 's'}; each may have been sent or deleted`
+          : `none of the ${known.length} have been sent yet`;
     } catch (error) {
       $('inv-outlook-status').textContent = error.message;
     }

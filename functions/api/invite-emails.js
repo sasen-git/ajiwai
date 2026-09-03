@@ -236,11 +236,23 @@ export async function onRequestPost(context) {
     const sentAt = state === 'sent'
       ? (Number.isFinite(Number(body.sentAt)) && Number(body.sentAt) > 0 ? Number(body.sentAt) : now)
       : null;
-    await context.env.DB.prepare(
-      `UPDATE invite_email_drafts
-          SET outlook_sent_at = ?, outlook_checked_at = ?, updated_at = ?
-        WHERE invite_code = ?`)
-      .bind(sentAt, now, now, code).run();
+    if (state === 'missing') {
+      // A missing id is inconclusive: the draft may have been deleted, or its
+      // sent copy may not be addressable by the saved id. Never erase an
+      // earlier positive Sent Items result merely because a later lookup is
+      // inconclusive.
+      await context.env.DB.prepare(
+        `UPDATE invite_email_drafts
+            SET outlook_checked_at = ?, updated_at = ?
+          WHERE invite_code = ?`)
+        .bind(now, now, code).run();
+    } else {
+      await context.env.DB.prepare(
+        `UPDATE invite_email_drafts
+            SET outlook_sent_at = ?, outlook_checked_at = ?, updated_at = ?
+          WHERE invite_code = ?`)
+        .bind(sentAt, now, now, code).run();
+    }
     return json({ ok: true, state, sentAt, checkedAt: now });
   }
 

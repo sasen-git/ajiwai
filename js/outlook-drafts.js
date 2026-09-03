@@ -4,6 +4,8 @@ export const OUTLOOK_SCOPE = 'https://graph.microsoft.com/Mail.ReadWrite';
 const AUTHORIZE = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize';
 const TOKEN = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const GRAPH_MESSAGES = 'https://graph.microsoft.com/v1.0/me/messages';
+const GRAPH_SENT_MESSAGES = 'https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages';
+const INVITE_HEADER = 'x-ajiwai-invite-code';
 
 // An ordinary Exchange id is tied to the folder its message sits in, so sending
 // a draft — which moves it to Sent Items — leaves the recorded id pointing at
@@ -78,8 +80,43 @@ export function outlookDraftPayload({ to, subject, body, inviteCode }) {
     subject: String(subject || ''),
     body: { contentType: 'HTML', content: emailHtmlWithSignature(body) },
     toRecipients: [{ emailAddress: { address: String(to || '').trim().toLowerCase() } }],
-    internetMessageHeaders: [{ name: 'x-ajiwai-invite-code', value: String(inviteCode || '') }],
+    internetMessageHeaders: [{ name: INVITE_HEADER, value: String(inviteCode || '') }],
   };
+}
+
+// A draft id should survive sending when it was created as immutable, but some
+// Outlook clients/accounts still leave the saved id unresolved after the move.
+// Every Ajiwai draft already carries its invite code in an Internet header, so
+// one bounded Sent Items scan can recover those messages without guessing from
+// a subject line or recipient address.
+export async function outlookSentInvites({
+  accessToken, inviteCodes = [], fetchImpl = fetch, maxPages = 5,
+}) {
+  if (!accessToken) throw new Error('connect Outlook first');
+  const wanted = new Set(inviteCodes.map((code) => String(code || '').trim().toUpperCase()).filter(Boolean));
+  const found = new Map();
+  if (!wanted.size) return found;
+  const query = new URLSearchParams({
+    '$top': '100',
+    '$orderby': 'sentDateTime desc',
+    '$select': 'id,sentDateTime,internetMessageHeaders',
+  });
+  let url = `${GRAPH_SENT_MESSAGES}?${query}`;
+  for (let page = 0; page < maxPages && url && found.size < wanted.size; page++) {
+    const response = await fetchImpl(url, {
+      headers: { authorization: `Bearer ${accessToken}`, prefer: IMMUTABLE_ID.prefer },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data?.error?.message || `Outlook refused the Sent Items lookup (${response.status})`);
+    for (const message of data.value || []) {
+      const header = (message.internetMessageHeaders || []).find((item) =>
+        String(item?.name || '').toLowerCase() === INVITE_HEADER);
+      const code = String(header?.value || '').trim().toUpperCase();
+      if (wanted.has(code) && !found.has(code)) found.set(code, message.sentDateTime || '');
+    }
+    url = typeof data['@odata.nextLink'] === 'string' ? data['@odata.nextLink'] : '';
+  }
+  return found;
 }
 
 // A stored draft id stops resolving the moment the message leaves the Drafts

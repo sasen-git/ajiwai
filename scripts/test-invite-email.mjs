@@ -10,7 +10,7 @@ import {
 } from '../js/invite-email.js';
 import {
   IMMUTABLE_ID, OUTLOOK_SCOPE, createOrUpdateOutlookDraft, outlookAuthorizeUrl,
-  outlookDraftPayload, outlookDraftStatus, outlookItemMissing,
+  outlookDraftPayload, outlookDraftStatus, outlookItemMissing, outlookSentInvites,
 } from '../js/outlook-drafts.js';
 import {
   onRequestGet as inviteEmailsGet, onRequestPost as inviteEmailsPost,
@@ -168,6 +168,43 @@ await test('Outlook can be asked whether a draft is still a draft, sent, or gone
   assert.equal(sent.sentAt, '2026-09-02T10:00:00Z');
   assert.deepEqual(await status(false, {}, 404), { state: 'missing' });
   assert.deepEqual(await outlookDraftStatus({ accessToken: 't', draftId: '' }), { state: 'none' });
+});
+
+await test('missing draft ids are recovered from Ajiwai headers in Sent Items', async () => {
+  const calls = [];
+  const pages = [
+    {
+      value: [
+        { sentDateTime: '2026-09-03T14:00:00Z', internetMessageHeaders: [
+          { name: 'X-Ajiwai-Invite-Code', value: 'ajw-one' },
+        ] },
+        { sentDateTime: '2026-09-03T13:00:00Z', internetMessageHeaders: [
+          { name: 'x-unrelated', value: 'AJW-TWO' },
+        ] },
+      ],
+      '@odata.nextLink': 'https://graph.microsoft.com/v1.0/next-page',
+    },
+    {
+      value: [{ sentDateTime: '2026-09-03T12:00:00Z', internetMessageHeaders: [
+        { name: 'x-ajiwai-invite-code', value: 'AJW-TWO' },
+      ] }],
+    },
+  ];
+  const found = await outlookSentInvites({
+    accessToken: 'temporary-token', inviteCodes: ['AJW-ONE', 'AJW-TWO'],
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return { ok: true, status: 200, json: async () => pages.shift() };
+    },
+  });
+  assert.deepEqual([...found], [
+    ['AJW-ONE', '2026-09-03T14:00:00Z'],
+    ['AJW-TWO', '2026-09-03T12:00:00Z'],
+  ]);
+  assert.equal(calls.length, 2, 'pagination continues until every missing invite is found');
+  assert.match(calls[0].url, /mailFolders\/sentitems\/messages/);
+  assert.match(calls[0].url, /internetMessageHeaders/);
+  assert.equal(calls[0].init.headers.prefer, IMMUTABLE_ID.prefer);
 });
 
 // An ordinary Exchange id is folder-bound, so sending a draft leaves the stored
@@ -634,13 +671,22 @@ await test('the server records what Outlook said about a draft', async () => {
   assert.equal(row.outlook_sent_at, null);
   assert.ok(row.outlook_checked_at);
 
-  // missing is recorded as checked but NOT as sent: for a folder-bound id it is
-  // also what deleting looks like, and hiding a deleted draft would lose it
+  // Missing is inconclusive: for a folder-bound id it is also what deleting
+  // looks like. It must not invent a send, or erase an earlier positive one.
   result = await call(inviteEmailsPost, { action: 'recordOutlookState', inviteCode, state: 'missing' });
   assert.equal(result.response.status, 200);
   row = await db.prepare('SELECT outlook_sent_at FROM invite_email_drafts WHERE invite_code=?')
     .bind(inviteCode).first();
   assert.equal(row.outlook_sent_at, null, 'gone is not the same as sent');
+
+  await call(inviteEmailsPost, {
+    action: 'recordOutlookState', inviteCode, state: 'sent', sentAt: 1788400000000,
+  });
+  await call(inviteEmailsPost, { action: 'recordOutlookState', inviteCode, state: 'missing' });
+  row = await db.prepare('SELECT outlook_sent_at FROM invite_email_drafts WHERE invite_code=?')
+    .bind(inviteCode).first();
+  assert.equal(row.outlook_sent_at, 1788400000000,
+    'an inconclusive later lookup cannot undo a confirmed send');
 
   result = await call(inviteEmailsPost, { action: 'recordOutlookState', inviteCode, state: 'burned' });
   assert.equal(result.response.status, 400, 'an unknown state is refused');
