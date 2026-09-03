@@ -34,12 +34,29 @@ export function createProfileController({
   onOnboardingComplete = () => {},
 } = {}) {
 
-  const VIS_SELECT = (id, val) => `
+  // Setting up an account, these start on "show on my profile": someone filling
+  // in where they are from and who they are is answering in order to be seen,
+  // and a form that collects all of it and then displays none of it is not the
+  // deal they thought they were making. They can still turn any of it down
+  // before the step is saved, and each one is its own answer.
+  //
+  // ONLY while the account is being created. In the editor the same control
+  // appears against a profile that already exists, where an unset field means
+  // "I have never chosen" — a great many of them, from before this control had
+  // a default — and preselecting `show` there would publish someone's ethnicity
+  // because they opened their profile to fix a typo and pressed save. An
+  // existing blank stays private; the choice is only ever offered, never made
+  // on their behalf after the fact.
+  const VIS_SELECT = (id, val) => {
+    const fallback = wiz.edit ? 'private' : 'show';
+    const on = val || fallback;
+    return `
     <select class="vis-pick" id="${id}">
-      <option value="show"${val === 'show' ? ' selected' : ''}>show on my profile</option>
-      <option value="discover"${val === 'discover' ? ' selected' : ''}>discovery only, not displayed</option>
-      <option value="private"${val === 'private' || !val ? ' selected' : ''}>keep completely private</option>
+      <option value="show"${on === 'show' ? ' selected' : ''}>show on my profile</option>
+      <option value="discover"${on === 'discover' ? ' selected' : ''}>discovery only, not displayed</option>
+      <option value="private"${on === 'private' ? ' selected' : ''}>keep completely private</option>
     </select>`;
+  };
 
   const linkFieldsRow = (id, values = []) => `
     <div class="link-fields" id="${id}">

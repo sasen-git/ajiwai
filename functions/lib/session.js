@@ -77,6 +77,9 @@ export function publicUser(u, env) {
     email: u.email,
     name: u.name,
     isAdmin: isAdmin(env, u),
+    // Every signed-in account is participating in the current beta and needs
+    // the feedback control referenced by the first-visit guide.
+    beta: true,
     roles: u.roles ? u.roles.split(',') : [],
     country: u.country,
     avatar: u.avatar || '',

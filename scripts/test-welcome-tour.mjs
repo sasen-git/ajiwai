@@ -1,6 +1,7 @@
 // One-time welcome tour: role-aware copy, eligibility, navigation and durable
 // completion. Runs in Node against a small injected browser surface.
 import assert from 'node:assert/strict';
+import { publicUser } from '../functions/lib/session.js';
 
 const touched = [];
 const savedDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -38,6 +39,11 @@ await test('artist and buyer tours describe the right destinations', () => {
   assert.equal(artist.at(-1).action, 'artist');
   assert.equal(buyer.at(-1).action, 'buyer');
   assert.match(buyer.find((step) => step.key === 'taste').copy, /still being built/);
+});
+
+await test('every signed-in account is given the Beta feedback control', () => {
+  const user = publicUser({ id: 'u1', email: 'new@example.test', roles: 'artist' }, {});
+  assert.equal(user.beta, true);
 });
 
 function makeHarness({ account, post } = {}) {
@@ -176,6 +182,16 @@ await test('thin-arrow navigation moves forward and back without completing', as
   h.env.restore();
 });
 
+await test('a missing Beta chip never redirects the Feedback pointer to the logo', async () => {
+  const h = makeHarness({ account: freshArtist });
+  h.$('beta-chip').hidden = true;
+  h.controller.maybeStart();
+  await h.$('wt-next').click();
+  assert.equal(h.$('site-logo').classList.contains('wt-target'), false);
+  assert.equal(h.$('wt-arrow').getAttribute('hidden'), '');
+  h.env.restore();
+});
+
 await test('skip persists once, closes, and releases the page', async () => {
   let writes = 0;
   const h = makeHarness({ account: freshArtist, post: async () => {
@@ -246,4 +262,4 @@ await test('the buyer finish opens Explore without an upload action', async () =
   h.env.restore();
 });
 
-console.log('\n10 welcome-tour checks passed');
+console.log('\n12 welcome-tour checks passed');

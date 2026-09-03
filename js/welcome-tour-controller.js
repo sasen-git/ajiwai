@@ -93,7 +93,11 @@ export function createWelcomeTourController({
   function targetFor(step) {
     if (step.key === 'welcome') return null;
     const found = query(step.target);
-    return found && !found.hidden ? found : query('#site-logo');
+    // A missing landmark must not silently turn into a different instruction.
+    // In particular, the Feedback step used to circle the whole wordmark when
+    // its Beta chip was absent, even though the copy still told people to
+    // click Beta.
+    return found && !found.hidden ? found : null;
   }
 
   function placeArrow() {

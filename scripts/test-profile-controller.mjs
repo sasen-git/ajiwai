@@ -293,6 +293,58 @@ await asyncTest('both gets the artist steps AND the preferences step', async () 
   assert.ok(stepTitle(asArtist), 'and still gets the artist steps');
 });
 
+await asyncTest('identity visibility defaults to show only during account creation', async () => {
+  const onboarding = harness({
+    account: {
+      ...FRESH,
+      termsAt: 1700000000,
+      avatar: 'data:image/jpeg;base64,PROFILE',
+    },
+    respond: (c, e) => ({
+      ok: true,
+      user: { ...e.account, roles: c.body.roles ?? e.account.roles },
+    }),
+  });
+  await chooseRole(onboarding, 'artist');
+  fillBasics(onboarding, { 'wz-name': 'New Artist' });
+  await onboarding.dom.$('wz-next')._fire('click');
+  await settle();
+
+  onboarding.chips = {
+    'wz-types': { values: ['Painting'], custom: '' },
+    'wz-styles': { values: ['Impressionist'], custom: '' },
+  };
+  fill(onboarding, {
+    'wz-materials': 'oil paint',
+    'wz-themes': 'night skies',
+    'wz-training': 'self-taught',
+    'wz-stage': 'emerging',
+  });
+  await onboarding.dom.$('wz-next')._fire('click');
+  await settle();
+  assert.equal(stepTitle(onboarding), 'Identity & background');
+  const creationHtml = onboarding.dom.$('wizard').innerHTML;
+  for (const id of ['wz-eth-vis', 'wz-gen-vis', 'wz-com-vis']) {
+    const select = creationHtml.match(new RegExp(`<select class="vis-pick" id="${id}">([\\s\\S]*?)<\\/select>`))?.[1] ?? '';
+    assert.match(select, /<option value="show" selected>/, `${id} starts shown during onboarding`);
+  }
+
+  const editing = harness({
+    account: {
+      ...ARTIST,
+      identity: { gender: { values: ['Woman'], custom: '', vis: 'discover' } },
+    },
+  });
+  editing.controller.startWizard('identity');
+  const editHtml = editing.dom.$('wizard').innerHTML;
+  for (const id of ['wz-eth-vis', 'wz-com-vis']) {
+    const select = editHtml.match(new RegExp(`<select class="vis-pick" id="${id}">([\\s\\S]*?)<\\/select>`))?.[1] ?? '';
+    assert.match(select, /<option value="private" selected>/, `${id} stays private when an existing choice is unset`);
+  }
+  const gender = editHtml.match(/<select class="vis-pick" id="wz-gen-vis">([\s\S]*?)<\/select>/)?.[1] ?? '';
+  assert.match(gender, /<option value="discover" selected>/, 'an existing explicit choice is preserved');
+});
+
 // --- exact payloads ---------------------------------------------------------
 
 // Basics is the one step with several required answers; this fills a valid set.
