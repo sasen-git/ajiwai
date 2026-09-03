@@ -72,6 +72,40 @@ export function inviteDraftState(record, message) {
     ? 'in Outlook' : 'needs Outlook update';
 }
 
+// The signature every invitation draft is signed with.
+//
+// Deliberately written here rather than in the Backstage template: the template
+// is converted from plain text with everything escaped, which is what keeps a
+// personal note from injecting markup. Keeping the one piece of real HTML in
+// code preserves that guarantee instead of trading it for an editable logo.
+//
+// Written for mail clients, not browsers. Outlook on Windows renders through
+// Word, so this is a table rather than flexbox, the width is an HTML attribute
+// as well as CSS, and the image carries border=\"0\" because Word otherwise draws
+// a border around a linked image. Most clients block remote images by default,
+// so the alt text and the text sign-off above it have to carry the meaning on
+// their own — the logo is a flourish, never the message.
+export const INVITE_SIGNATURE_HTML = [
+  '<br><br>',
+  '<table role="presentation" cellpadding="0" cellspacing="0" border="0"',
+  ' style="border-collapse:collapse"><tr><td style="padding:14px 0 0;',
+  'border-top:1px solid #e1e1e1">',
+  '<a href="https://ajiw.ai/"><img src="https://ajiw.ai/assets/ajiwai-blue-400.png"',
+  ' width="150" height="36" border="0" alt="ajiwai"',
+  ' style="display:block;border:0;width:150px;height:auto">',
+  '</a></td></tr><tr><td style="padding:8px 0 0;font-family:Georgia,',
+  `'Times New Roman',serif;font-size:13px;line-height:1.5;color:#1a1a1a">`,
+  'Sasen Efrem<br>',
+  '<a href="https://ajiw.ai/" style="color:#0000f6;text-decoration:none">ajiw.ai</a>',
+  '</td></tr></table>',
+].join('');
+
+// The body a draft is created with: the plain-text message, escaped and
+// converted, with the signature after it.
+export function emailHtmlWithSignature(value) {
+  return textEmailToHtml(value) + INVITE_SIGNATURE_HTML;
+}
+
 export function textEmailToHtml(value) {
   const escaped = String(value || '')
     .replaceAll('&', '&amp;')

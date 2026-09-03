@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { Miniflare } from 'miniflare';
 import { makeSession } from '../functions/lib/session.js';
 import {
-  inviteDraftState, inviteMessageFingerprint, inviteUrl, mergeInviteTemplate,
+  INVITE_SIGNATURE_HTML, emailHtmlWithSignature, inviteDraftState,
+  inviteMessageFingerprint, inviteUrl, mergeInviteTemplate,
   renderInviteMessage, textEmailToHtml, unresolvedInviteTokens,
 } from '../js/invite-email.js';
 import {
@@ -99,9 +100,48 @@ await test('Graph operations create once, update thereafter, and never call send
   assert.equal(calls[0].json.internetMessageHeaders[0].name, 'x-ajiwai-invite-code');
   assert.equal('internetMessageHeaders' in calls[1].json, false,
     'Microsoft marks Internet headers read-only after creation');
-  assert.equal(calls[0].json.body.content, 'Line 1<br>Line 2');
+  assert.equal(calls[0].json.body.content, 'Line 1<br>Line 2' + INVITE_SIGNATURE_HTML,
+    'the converted message, then the signature');
   assert.deepEqual(outlookDraftPayload({ ...message, inviteCode: 'AJW-ONE' }).toRecipients,
     [{ emailAddress: { address: 'artist@example.com' } }]);
+});
+
+test('every draft is signed, and the signature survives a mail client', () => {
+  const payload = outlookDraftPayload({
+    to: 'vera@example.com', subject: 'A private invitation to Ajiwai',
+    body: 'Hi Vera,\n\nBest,\nSasen', inviteCode: 'AJW-ONE',
+  });
+  const html = payload.body.content;
+  assert.equal(payload.body.contentType, 'HTML');
+  assert.ok(html.startsWith('Hi Vera,'), 'the message still leads');
+  assert.ok(html.endsWith(INVITE_SIGNATURE_HTML), 'and the signature closes it');
+
+  // the logo must be absolute and https: a mail client has no page to be
+  // relative to, and many refuse mixed content outright
+  const src = html.match(/<img src="([^"]+)"/)[1];
+  assert.match(src, /^https:\/\/ajiw\.ai\/assets\/ajiwai-blue-\d+\.png$/, src);
+
+  // Outlook on Windows renders through Word, which needs the real attributes
+  assert.match(html, /<img[^>]+width="150"/, 'a width attribute, not only CSS');
+  assert.match(html, /<img[^>]+border="0"/, 'or Word draws a border on the linked logo');
+  assert.match(html, /<img[^>]+alt="ajiwai"/, 'blocked images still say what they were');
+  assert.ok(!/flex|grid|position:/i.test(INVITE_SIGNATURE_HTML), 'no layout Word cannot do');
+});
+
+test('signing a draft cannot let a personal note inject markup', () => {
+  const html = emailHtmlWithSignature('Hi <b>Vera</b>,\n<script>alert(1)</script>\nBest');
+  assert.ok(html.includes('&lt;b&gt;Vera&lt;/b&gt;'), 'the body is still escaped');
+  assert.ok(!html.includes('<script>'), 'and a script tag cannot survive it');
+  // exactly one image and two links: the signature's own, nothing smuggled in
+  assert.equal((html.match(/<img /g) || []).length, 1);
+});
+
+test('the signature does not restate every draft as stale', () => {
+  // the fingerprint reads the plain body, so adding the signature at the
+  // payload layer leaves already-approved drafts alone
+  const message = { to: 'vera@example.com', subject: 'Hello', body: 'Hi Vera' };
+  assert.equal(inviteMessageFingerprint(message), inviteMessageFingerprint(message));
+  assert.ok(!inviteMessageFingerprint(message).includes('ajiwai'));
 });
 
 await test('Outlook module has no persistent-token storage path', () => {

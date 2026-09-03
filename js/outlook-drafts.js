@@ -1,4 +1,4 @@
-import { textEmailToHtml } from './invite-email.js?v=1';
+import { emailHtmlWithSignature } from './invite-email.js?v=1';
 
 export const OUTLOOK_SCOPE = 'https://graph.microsoft.com/Mail.ReadWrite';
 const AUTHORIZE = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize';
@@ -66,7 +66,7 @@ export async function exchangeOutlookCode({
 export function outlookDraftPayload({ to, subject, body, inviteCode }) {
   return {
     subject: String(subject || ''),
-    body: { contentType: 'HTML', content: textEmailToHtml(body) },
+    body: { contentType: 'HTML', content: emailHtmlWithSignature(body) },
     toRecipients: [{ emailAddress: { address: String(to || '').trim().toLowerCase() } }],
     internetMessageHeaders: [{ name: 'x-ajiwai-invite-code', value: String(inviteCode || '') }],
   };
