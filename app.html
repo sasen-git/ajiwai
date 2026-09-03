@@ -909,7 +909,25 @@
             <button id="inv-resend-export" class="ghost-btn" type="button">Resend invite CSV</button>
           </div>
         </div>
+        <div class="inv-filters">
+          <label class="inv-search"><span class="sr-only">search codes</span>
+            <input id="inv-search" type="search" placeholder="search by name, email or code"
+              autocomplete="off" maxlength="120"></label>
+          <label><span class="sr-only">show</span>
+            <select id="inv-state">
+              <option value="all">all codes</option>
+              <option value="open">unused</option>
+              <option value="used">activated</option>
+              <option value="revoked">revoked</option>
+              <option value="expired">expired</option>
+            </select></label>
+        </div>
         <div id="inv-list"></div>
+        <div class="inv-pager" id="inv-pager">
+          <button id="inv-prev" class="ghost-btn" type="button">← previous</button>
+          <span id="inv-range" class="inv-summary"></span>
+          <button id="inv-next" class="ghost-btn" type="button">next →</button>
+        </div>
 
         <div class="inv-email-workspace">
           <div class="inv-email-heading">

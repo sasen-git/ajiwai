@@ -16,6 +16,9 @@ import { openUploadStudio, loadImage as loadImageFile, variant, putMedia } from 
 import { openBulkUpload } from './bulk-upload.js?v=1';
 import { checkComment, MAX_COMMENT } from './contact-filter.js?v=1';
 import { SIGNATURE_TOKEN } from './invite-email.js?v=1';
+import {
+  filterInvites, inviteRangeLabel, paginateInvites,
+} from './invite-list.js?v=1';
 import { createStorefrontController } from './storefront-controller.js?v=1';
 import { readTags } from './tags.js?v=1';
 import { MEDIUM_GROUPS, mediumMatches } from './art-taxonomy.js?v=2';
@@ -5197,6 +5200,12 @@ function showAdminSub(which) {
 // Generate, hand out and revoke the per-artist codes for the invite drive.
 let inviteRows = [];
 let inviteEmailTemplate = { subject: '', body: '' };
+// What the invite table is currently showing. The whole list is already in
+// memory, so narrowing it is a render rather than another request.
+let inviteQuery = '';
+let inviteState = 'all';
+let invitePage = 1;
+
 let inviteEmailTemplates = [];
 let inviteEmailDrafts = new Map();
 let outlookClientId = '';
@@ -5214,13 +5223,29 @@ async function renderInvites() {
   const line = `${s.total} codes · ${s.open} unused · ${s.used} activated · ${s.revoked} revoked · ${s.expired} expired`;
   $('inv-summary').textContent = line;
 
-  $('inv-list').innerHTML = inviteRows.length ? `
+  renderInviteTable();
+  await renderInviteEmails();
+}
+
+// Split out of renderInvites so searching and paging repaint the table without
+// asking the server for the list again.
+function renderInviteTable() {
+  const matching = filterInvites(inviteRows, { query: inviteQuery, state: inviteState });
+  const page = paginateInvites(matching, invitePage);
+  invitePage = page.page;                      // a narrowed search clamps the page
+  const narrowed = !!inviteQuery.trim() || inviteState !== 'all';
+  $('inv-range').textContent = inviteRangeLabel(page, narrowed);
+  $('inv-prev').disabled = page.page <= 1;
+  $('inv-next').disabled = page.page >= page.pages;
+  $('inv-pager').hidden = page.pages <= 1;
+
+  $('inv-list').innerHTML = page.rows.length ? `
     <table class="inv-table">
       <thead><tr>
         <th>person</th><th>email</th><th>code</th>
         <th>activated</th><th>artist ref</th><th></th>
       </tr></thead>
-      <tbody>${inviteRows.map((i) => {
+      <tbody>${page.rows.map((i) => {
         const who = i.name || i.label || '';
         // the reference id is the users.id — the same key the analytics tab
         // shows against a visit, so a code can be traced to real activity
@@ -5241,7 +5266,9 @@ async function renderInvites() {
                 data-act="${i.revokedAt ? 'restore' : 'revoke'}">${i.revokedAt ? 'restore' : 'revoke'}</button></td>
         </tr>`;
       }).join('')}</tbody>
-    </table>` : '<p class="pf-empty">no codes yet: add people above and generate</p>';
+    </table>` : `<p class="pf-empty">${narrowed
+      ? 'no codes match that search'
+      : 'no codes yet: add people above and generate'}</p>`;
 
   $('inv-list').querySelectorAll('[data-inv]').forEach((b) => {
     b.addEventListener('click', async () => {
@@ -5256,7 +5283,6 @@ async function renderInvites() {
   $('inv-list').querySelectorAll('.inv-ref').forEach((c) => {
     c.addEventListener('click', () => navigator.clipboard?.writeText(c.title).catch(() => {}));
   });
-  await renderInviteEmails();
 }
 
 const inviteEmailPost = async (payload) => {
@@ -5653,6 +5679,22 @@ function wireInvites() {
   // ends rather than always at the very bottom. The token is what switches the
   // signature on: a template without it sends unsigned, and the card you approve
   // shows the token, so what you approve is what leaves.
+  // Searching and paging repaint from the list already in memory. Any change to
+  // what is being looked for returns to the first page: staying on page four of
+  // a search that now has one page is how a filter looks broken.
+  $('inv-search').addEventListener('input', () => {
+    inviteQuery = $('inv-search').value;
+    invitePage = 1;
+    renderInviteTable();
+  });
+  $('inv-state').addEventListener('change', () => {
+    inviteState = $('inv-state').value;
+    invitePage = 1;
+    renderInviteTable();
+  });
+  $('inv-prev').addEventListener('click', () => { invitePage -= 1; renderInviteTable(); });
+  $('inv-next').addEventListener('click', () => { invitePage += 1; renderInviteTable(); });
+
   $('inv-insert-signature').addEventListener('click', () => {
     const box = $('inv-email-body');
     const at = Number.isInteger(box.selectionStart) ? box.selectionStart : box.value.length;
