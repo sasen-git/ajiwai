@@ -72,6 +72,41 @@ export function outlookDraftPayload({ to, subject, body, inviteCode }) {
   };
 }
 
+// A stored draft id stops resolving the moment the message leaves the Drafts
+// folder — sending it moves it to Sent Items, and an Exchange id is tied to the
+// folder, so what comes back is "The specified object was not found in the
+// store". Deleting the draft by hand looks identical. Neither is an error worth
+// showing: the message is simply not where it was, and the answer is to write a
+// new draft rather than to keep trying to patch a message that is gone.
+export function outlookItemMissing(status, data) {
+  if (status === 404) return true;
+  const code = String(data?.error?.code || '');
+  const message = String(data?.error?.message || '');
+  return /ErrorItemNotFound|ItemNotFound|ErrorInvalidIdMalformed/i.test(code)
+    || /not found in the store|failed to get the correct properties/i.test(message);
+}
+
+// What Outlook currently holds for a draft we created: still a draft, already
+// sent, or gone. isDraft flips to false the moment it is sent, which is the
+// only reliable signal available — the id alone cannot tell sent from deleted.
+export async function outlookDraftStatus({ accessToken, draftId, fetchImpl = fetch }) {
+  if (!accessToken) throw new Error('connect Outlook first');
+  if (!draftId) return { state: 'none' };
+  const url = `${GRAPH_MESSAGES}/${encodeURIComponent(draftId)}`
+    + '?$select=id,isDraft,sentDateTime,subject';
+  const response = await fetchImpl(url, { headers: { authorization: `Bearer ${accessToken}` } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (outlookItemMissing(response.status, data)) return { state: 'missing' };
+    throw new Error(data?.error?.message || `Outlook refused the lookup (${response.status})`);
+  }
+  return {
+    state: data.isDraft === false ? 'sent' : 'draft',
+    sentAt: data.sentDateTime || '',
+    id: data.id || draftId,
+  };
+}
+
 export async function createOrUpdateOutlookDraft({
   accessToken, draftId = '', message, inviteCode, fetchImpl = fetch,
 }) {
@@ -92,6 +127,13 @@ export async function createOrUpdateOutlookDraft({
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    // The draft we meant to update is not there any more. Write a fresh one and
+    // hand back its id, rather than reporting a failure the person cannot act on.
+    if (updating && outlookItemMissing(response.status, data)) {
+      return createOrUpdateOutlookDraft({
+        accessToken, draftId: '', message, inviteCode, fetchImpl,
+      }).then((made) => ({ ...made, replaced: true }));
+    }
     throw new Error(data?.error?.message || `Outlook refused the draft (${response.status})`);
   }
   return { id: data.id || draftId, updated: updating };

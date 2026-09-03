@@ -9,6 +9,7 @@ import {
 } from '../js/invite-email.js';
 import {
   OUTLOOK_SCOPE, createOrUpdateOutlookDraft, outlookAuthorizeUrl, outlookDraftPayload,
+  outlookDraftStatus, outlookItemMissing,
 } from '../js/outlook-drafts.js';
 import {
   onRequestGet as inviteEmailsGet, onRequestPost as inviteEmailsPost,
@@ -104,6 +105,68 @@ await test('Graph operations create once, update thereafter, and never call send
     'a message without {{signature}} goes out unsigned');
   assert.deepEqual(outlookDraftPayload({ ...message, inviteCode: 'AJW-ONE' }).toRecipients,
     [{ emailAddress: { address: 'artist@example.com' } }]);
+});
+
+// Sending a draft moves it out of Drafts, and an Exchange id is tied to the
+// folder, so the id we stored stops resolving. Outlook says "The specified
+// object was not found in the store", which is not something the sender can act
+// on — the message is simply not where it was.
+test('Exchange\'s several ways of saying the item is gone are all recognised', () => {
+  assert.equal(outlookItemMissing(404, {}), true, 'a plain 404');
+  assert.equal(outlookItemMissing(400, { error: { code: 'ErrorItemNotFound' } }), true);
+  assert.equal(outlookItemMissing(500, {
+    error: { message: 'The specified object was not found in the store., The process failed to get the correct properties.' },
+  }), true, 'the message the sender actually saw');
+  assert.equal(outlookItemMissing(400, { error: { code: 'ErrorInvalidIdMalformed' } }), true);
+  assert.equal(outlookItemMissing(403, { error: { code: 'ErrorAccessDenied' } }), false,
+    'a refusal is not a missing item and must still surface');
+  assert.equal(outlookItemMissing(429, {}), false, 'nor is being throttled');
+});
+
+await test('a draft that has gone is rewritten rather than reported as an error', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, method: init.method });
+    if (init.method === 'PATCH') {
+      return {
+        ok: false, status: 500,
+        json: async () => ({ error: { message: 'The specified object was not found in the store., The process failed to get the correct properties.' } }),
+      };
+    }
+    return { ok: true, status: 201, json: async () => ({ id: 'draft-rewritten' }) };
+  };
+  const result = await createOrUpdateOutlookDraft({
+    accessToken: 'temporary-token', draftId: 'AAMk-gone',
+    message: { to: 'v@example.com', subject: 's', body: 'b' },
+    inviteCode: 'AJW-ONE', fetchImpl,
+  });
+  assert.deepEqual(calls.map((c) => c.method), ['PATCH', 'POST'], 'patch first, then write a new one');
+  assert.equal(result.id, 'draft-rewritten');
+  assert.equal(result.replaced, true, 'and say so, so the new id is recorded');
+  assert.equal(result.updated, false);
+});
+
+await test('a refusal that is not a missing item still fails loudly', async () => {
+  await assert.rejects(() => createOrUpdateOutlookDraft({
+    accessToken: 'temporary-token', draftId: 'AAMk-there',
+    message: { to: 'v@example.com', subject: 's', body: 'b' },
+    inviteCode: 'AJW-ONE',
+    fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({ error: { code: 'ErrorAccessDenied', message: 'no' } }) }),
+  }), /no/, 'a permissions problem must not be silently papered over with a new draft');
+});
+
+await test('Outlook can be asked whether a draft is still a draft, sent, or gone', async () => {
+  const status = async (ok, body, httpStatus = 200) => outlookDraftStatus({
+    accessToken: 'temporary-token', draftId: 'AAMk-1',
+    fetchImpl: async () => ({ ok, status: httpStatus, json: async () => body }),
+  });
+  assert.deepEqual(await status(true, { id: 'AAMk-1', isDraft: true }),
+    { state: 'draft', sentAt: '', id: 'AAMk-1' });
+  const sent = await status(true, { id: 'AAMk-1', isDraft: false, sentDateTime: '2026-09-02T10:00:00Z' });
+  assert.equal(sent.state, 'sent');
+  assert.equal(sent.sentAt, '2026-09-02T10:00:00Z');
+  assert.deepEqual(await status(false, {}, 404), { state: 'missing' });
+  assert.deepEqual(await outlookDraftStatus({ accessToken: 't', draftId: '' }), { state: 'none' });
 });
 
 test('the signature token, and only it, signs a draft', () => {
