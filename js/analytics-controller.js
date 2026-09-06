@@ -37,12 +37,24 @@ export function isMobileDevice({
 // the event name.
 export const MAX_CLICK_LABEL = 40;
 
+export function analyticsEventLabel(value) {
+  const label = String(value || '');
+  if (/^gsi[_-].*overlay/i.test(label)) return 'Google sign-in prompt';
+  if (/^gsi[_-]/i.test(label)) return 'Google sign-in';
+  return label;
+}
+
 // Pure: what a clicked element is called in an event. Explicit `data-t` wins,
 // then a tab's own name, then the id, then trimmed and clipped text, and the
 // tag name only when an element has nothing else to identify it. Takes any
 // element-like object, so it is testable without a DOM.
 export function clickLabel(el) {
   if (!el) return '';
+  const id = el.id || '';
+  // Google Identity Services creates opaque ids such as
+  // gsi_846082_979117-overlay. They are implementation details, not useful
+  // behavior labels, and can repeat several times during one sign-in prompt.
+  if (/^gsi[_-]/i.test(id)) return analyticsEventLabel(id);
   return el.getAttribute('data-t')
     || (el.dataset && el.dataset.tab && `tab:${el.dataset.tab}`)
     || el.id
@@ -142,6 +154,21 @@ export function createAnalyticsController({ endpoint = '/api/track' } = {}) {
       }, true);
     },
     page(name, from) { push('pageview', name, { frm: from ?? null }); curTab = name; },
+    // Called immediately after an admin session is established. It forces one
+    // authenticated batch even when the ordinary four-second timer has not
+    // elapsed, so the server can claim this browser and hide its earlier,
+    // anonymous part from the analytics readout.
+    claimOwnSession() {
+      if (visitor) {
+        push('identify', curTab);
+        flush(false);
+      }
+      // Admin browsers default to excluded on every fresh authenticated
+      // session. The Analytics checkbox reads this same durable flag.
+      try { localStorage.setItem('aj_notrack', '1'); } catch { /* ignore */ }
+      queue = [];
+      visitor = undefined;
+    },
     tab() { return curTab; },
     mobile() { return device === 'mobile'; },
     excluded() { try { return localStorage.getItem('aj_notrack') === '1'; } catch { return false; } },

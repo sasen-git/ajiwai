@@ -88,10 +88,10 @@ globalThis.setTimeout = realSetTimeout;
 globalThis.setInterval = realSetInterval;
 
 const {
-  createAnalyticsController, isMobileDevice, clickLabel,
+  analyticsEventLabel, createAnalyticsController, isMobileDevice, clickLabel,
   MOBILE_QUERY, MAX_CLICK_LABEL,
 } = analyticsModule;
-const { orderAnalyticsVisitors } = await import('../functions/api/analytics.js');
+const { analyticsVisibilityClause, orderAnalyticsVisitors } = await import('../functions/api/analytics.js');
 
 test('importing the module touches no browser global, timer, or fetch', () => {
   assert.deepEqual(importTouched, []);
@@ -104,14 +104,22 @@ test('creating a controller touches nothing either — only init() reaches out',
 
 // --- public surface ---------------------------------------------------------
 
-test('the controller exposes exactly the six shell methods', () => {
+test('the controller exposes exactly the seven shell methods', () => {
   const controller = createAnalyticsController();
   assert.deepEqual(Object.keys(controller).sort(), [
-    'excluded', 'init', 'mobile', 'page', 'setExcluded', 'tab',
+    'claimOwnSession', 'excluded', 'init', 'mobile', 'page', 'setExcluded', 'tab',
   ]);
   for (const [name, value] of Object.entries(controller)) {
     assert.equal(typeof value, 'function', `${name} should be a function`);
   }
+});
+
+test('opaque Google overlay ids become one readable analytics label', () => {
+  const element = (id) => ({ id, getAttribute: () => '', dataset: {}, textContent: '', tagName: 'DIV' });
+  assert.equal(clickLabel(element('gsi_846082_979117-overlay')), 'Google sign-in prompt');
+  assert.equal(clickLabel(element('gsi_123-button')), 'Google sign-in');
+  assert.equal(analyticsEventLabel('gsi_846082_979117-overlay'), 'Google sign-in prompt',
+    'old events already stored get the same readable label');
 });
 
 test('a returning visitor moves to the top without splitting their sessions', () => {
@@ -131,6 +139,13 @@ test('a returning visitor moves to the top without splitting their sessions', ()
   assert.deepEqual(ordered.map((visitor) => visitor.visitor), ['returned', 'newer-first-seen']);
   assert.equal(ordered[0].visits.length, 2, 'both sessions remain inside one visitor card');
   assert.deepEqual(ordered[0].visits.map((visit) => visit.session), ['latest', 'older']);
+});
+
+test('showing bots never brings the admin\'s own browsers back into the totals', () => {
+  assert.match(analyticsVisibilityClause({ showBots: true }), /own_visitors/);
+  assert.doesNotMatch(analyticsVisibilityClause({ showBots: true }), /bot = 0/);
+  assert.match(analyticsVisibilityClause({ showBots: false }), /bot = 0/);
+  assert.match(analyticsVisibilityClause({ showBots: false }), /own_visitors/);
 });
 
 // --- pure: device classification -------------------------------------------
@@ -306,6 +321,20 @@ await asyncTest('the endpoint defaults to /api/track', () => withBrowser({}, asy
   analytics.init();
   for (let i = 0; i < 11; i += 1) analytics.page(`v${i}`);
   assert.equal(env.fetches[0].url, '/api/track');
+}));
+
+await asyncTest('an admin session is claimed immediately and excluded by default', () => withBrowser({}, async (env) => {
+  const analytics = createAnalyticsController();
+  analytics.init();
+  assert.equal(env.fetches.length, 0);
+  analytics.claimOwnSession();
+  assert.equal(env.fetches.length, 1);
+  const body = JSON.parse(env.fetches[0].init.body);
+  assert.equal(body.events.at(-1).type, 'identify');
+  assert.ok(body.visitor, 'the claim carries the stable browser id');
+  assert.equal(analytics.excluded(), true, 'the analytics checkbox defaults to ignoring this browser');
+  for (let i = 0; i < 20; i += 1) analytics.page(`after-${i}`);
+  assert.equal(env.fetches.length, 1, 'nothing after the claim is counted');
 }));
 
 await asyncTest('only the first batch of a new browser is flagged new', () => withBrowser({}, async (env) => {

@@ -30,6 +30,7 @@ export function createAuthController({
   // studio/orders deep-return flags, still owned by app.js
   pendingReturns = { studio: false, orders: false },
   googleClientId = GOOGLE_CLIENT_ID,
+  onAdminSession = () => {},
 } = {}) {
   // The account, and the subscribers told whenever it changes. assign() is the
   // only writer; every path below goes through it so no consumer can observe a
@@ -68,6 +69,7 @@ export function createAuthController({
       user.isAdmin = account.isAdmin;
     }
     assign(user);
+    if (user?.isAdmin) onAdminSession(user);
     if (user && !user.demo) {
       try { sessionStorage.removeItem('ajw_demo'); sessionStorage.removeItem('ajw_demo_studio'); } catch { /* ok */ }
     }
@@ -249,18 +251,19 @@ export function createAuthController({
   // gives up after ~20s: past that the script is not coming, and the email path
   // below is a complete way in on its own.
   function warmGoogle(waited = 0) {
-    if (initGoogle() || waited > 20000) return;
+    if (initGoogle()) { mountGoogleButton(); return; }
+    if (waited > 20000) return;
     const step = waited < 2000 ? 60 : 400;
     setTimeout(() => warmGoogle(waited + step), step);
   }
 
   function mountGoogleButton() {
-    if ($('auth-pop').hidden) return; // stop retrying once the modal closes
     applyInviteGate();
     if (mountGoogleButton._mounted) return;
     if (!initGoogle()) { setTimeout(mountGoogleButton, 60); return; } // still loading
-    // The CSS fades in whatever this injects, so a late script still arrives
-    // gently and the button is never dependent on JS to become visible.
+    // Render while the card is still hidden whenever the script is already
+    // available. The iframe then exists before the modal fade begins instead
+    // of being painted and re-painted in front of the person.
     window.google.accounts.id.renderButton($('gsi-button'),
       { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with' });
     mountGoogleButton._mounted = true;

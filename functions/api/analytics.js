@@ -22,6 +22,12 @@ export function orderAnalyticsVisitors(visitors = []) {
   })).sort((a, b) => Number(b.lastSeen || 0) - Number(a.lastSeen || 0));
 }
 
+export function analyticsVisibilityClause({ showBots = false, ownFilter = true } = {}) {
+  const own = ownFilter ? ' AND visitor NOT IN (SELECT visitor FROM own_visitors)' : '';
+  if (showBots) return own;
+  return ' AND bot = 0 AND visitor NOT IN (SELECT visitor FROM hidden_visitors)' + own;
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const user = await currentUser(context);
@@ -38,9 +44,7 @@ export async function onRequestGet(context) {
   // our accounts signs in on them). Filtering on own_visitors rather than on
   // user_id is what makes a visit ours retroactively: the anonymous half,
   // recorded before we signed in, sits under the same visitor id.
-  const hidden = (own) => (showBots ? ''
-    : ' AND bot = 0 AND visitor NOT IN (SELECT visitor FROM hidden_visitors)'
-      + (own ? ' AND visitor NOT IN (SELECT visitor FROM own_visitors)' : ''));
+  const hidden = (own) => analyticsVisibilityClause({ showBots, ownFilter: own });
   const db = env.DB;
 
   // own_visitors arrives in v39. Schema is applied before the deploy that needs

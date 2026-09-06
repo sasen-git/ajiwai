@@ -26,7 +26,7 @@ import {
 } from './storefront-controller.js?v=1';
 import { readTags } from './tags.js?v=1';
 import { MEDIUM_GROUPS, mediumMatches } from './art-taxonomy.js?v=2';
-import { createAnalyticsController } from './analytics-controller.js?v=1';
+import { analyticsEventLabel, createAnalyticsController } from './analytics-controller.js?v=1';
 import {
   VIEWS, desktopOnlyMessage, initialRoute, isNarrowWidth, isRoomFull, nextRouteUrl,
 } from './app-shell.js?v=1';
@@ -6272,7 +6272,7 @@ async function renderAnalytics() {
   }));
   anRows('an-cities', d.cities, (c) => [`${c.city}${c.country ? `, ${c.country}` : ''}`, `${c.visitors} · ${c.views} views`]);
   anRows('an-pages', d.pages, (p) => [p.name, `${p.views} · ${p.visitors} ppl`]);
-  anRows('an-clicks', d.clicks, (c) => [c.name, c.count]);
+  anRows('an-clicks', d.clicks, (c) => [analyticsEventLabel(c.name), c.count]);
   anRows('an-trans', d.transitions, (t) => [`${t.frm} → ${t.name}`, t.count]);
 
   const list = $('an-visitors');
@@ -6366,7 +6366,12 @@ function renderVisitor(v) {
 function renderVisit(visit, num) {
   const wrap = document.createElement('div');
   wrap.className = 'an-visit';
-  const steps = visit.events.filter((e) => e.type === 'pageview' || e.type === 'click');
+  const steps = visit.events.filter((e) => e.type === 'pageview' || e.type === 'click')
+    .map((event) => ({ ...event, name: analyticsEventLabel(event.name) }))
+    .filter((event, index, all) => !(event.type === 'click'
+      && event.name === 'Google sign-in prompt'
+      && all[index - 1]?.type === event.type
+      && all[index - 1]?.name === event.name));
   const parts = [];
   steps.forEach((e, i) => {
     if (i) parts.push('<span class="an-sep">›</span>');
@@ -10290,6 +10295,13 @@ const {
     set studio(v) { pendingStudioReturn = v; },
     get orders() { return pendingOrdersReturn; },
     set orders(v) { pendingOrdersReturn = v; },
+  },
+  onAdminSession: () => {
+    // First send one authenticated batch so /api/track can claim this browser
+    // (including its pre-sign-in activity), then stop this device from adding
+    // anything else. On every fresh admin session this restores the safe
+    // default even if the checkbox was deliberately unticked last time.
+    analytics.claimOwnSession();
   },
 });
 

@@ -214,6 +214,7 @@ function makeDeps(env) {
     renderSavedRooms: spy('renderSavedRooms'),
     loadConnect: spy('loadConnect'),
     openArtistView: spy('openArtistView'),
+    onAdminSession: spy('onAdminSession'),
     state: { catalog: [] },
     pendingReturns: { studio: false, orders: false },
   };
@@ -223,6 +224,16 @@ const settle = async () => { for (let i = 0; i < 12; i += 1) await Promise.resol
 
 const ARTIST = { id: 'u1', name: 'Real Artist', email: 'a@b.c', roles: ['artist'], termsAt: 1, isAdmin: false };
 const NEWBIE = { id: 'u2', name: 'New', email: 'n@b.c', roles: [], termsAt: 1 };
+const ADMIN = { ...ARTIST, id: 'admin-1', email: 'admin@ajiw.ai', isAdmin: true };
+
+await asyncTest('an authenticated admin session is identified immediately', () => withEnv({
+  respond: (c) => (c.url === '/api/me' ? { ok: true, json: { user: ADMIN } } : { ok: true, json: {} }),
+}, async (env) => {
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  assert.deepEqual(named(env, 'onAdminSession'), [['onAdminSession', ADMIN]]);
+}));
 
 // --- readiness and subscriptions -------------------------------------------
 

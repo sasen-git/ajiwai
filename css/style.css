@@ -378,38 +378,24 @@ body.welcome-tour-open .tabs.wt-target-row { overflow: visible; }
   padding: 2rem 2.2rem 1.8rem;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
   text-align: center;
-  /* Slide only: scaling resampled the Google button's text and logo every frame. */
-  transform: translateY(10px);
-  transition: transform .26s cubic-bezier(.2, .8, .2, 1);
-  will-change: transform;
 }
-#auth-pop.open .auth-card { transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  #auth-pop, .auth-card { transition: none; }
+  #auth-pop { transition: none; }
 }
 
 .auth-title { font-size: 1.05rem; margin: 0 0 1rem; }
 /* Space is reserved up front so a late-loading Google script cannot shift the
-   card, and whatever Google injects eases in wherever it lands. The fade is on
-   the injected child, never on the container: hiding the container until a
-   script says otherwise means a stale cached app.js hides the button for good. */
+   card. The button is normally rendered while the card is still hidden; it has
+   no separate animation that can flash against the modal's own fade. */
 #gsi-button { display: flex; justify-content: center; align-items: center;
   margin: 1.2rem 0; min-height: 44px; }
-#gsi-button > * { animation: gsi-in .22s ease both; }
-@keyframes gsi-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { #gsi-button > * { animation: none; } }
 /* While Google's script is still in flight the reserved space is empty, and an
    empty 44px gap under "Returning Users" reads as a hole that then pops. A
    resting pill in its place says "a button belongs here" and vanishes on its
    own the instant Google injects a child, since :empty stops matching. */
 #gsi-button:empty::before {
   content: ''; display: block; width: 218px; height: 40px; border-radius: 999px;
-  border: 1px solid var(--line); opacity: 0.55;
-  animation: gsi-wait 1.6s ease-in-out infinite;
-}
-@keyframes gsi-wait { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.62; } }
-@media (prefers-reduced-motion: reduce) {
-  #gsi-button:empty::before { animation: none; opacity: 0.45; }
+  border: 1px solid var(--line); opacity: 0.4;
 }
 .auth-note { font-size: 0.8rem; color: var(--muted); font-style: italic; margin: 0; }
 
