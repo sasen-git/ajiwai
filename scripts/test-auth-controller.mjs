@@ -66,7 +66,7 @@ if (savedNavigator) Object.defineProperty(globalThis, 'navigator', savedNavigato
 else delete globalThis.navigator;
 Object.assign(globalThis, realTimers);
 
-const { createAuthController, GOOGLE_CLIENT_ID } = mod;
+const { createAuthController, GOOGLE_CLIENT_ID, signedInLanding } = mod;
 
 test('importing the module touches no browser global, timer or fetch', () => {
   assert.deepEqual(importTouched, []);
@@ -95,6 +95,12 @@ test('the controller exposes exactly its intended surface', () => {
 
 test('the Google client id is the published browser client id', () => {
   assert.match(GOOGLE_CLIENT_ID, /\.apps\.googleusercontent\.com$/);
+});
+
+test('the signed-in home is Studio for artists and Explore for everyone else', () => {
+  assert.equal(signedInLanding({ roles: ['artist'] }), 'studio');
+  assert.equal(signedInLanding({ roles: ['buyer'] }), 'gallery');
+  assert.equal(signedInLanding(null), 'gallery');
 });
 
 // --- a stub browser ---------------------------------------------------------
@@ -662,6 +668,41 @@ await asyncTest('an account that has a role closes the card and loads its likes'
     ['maybeStartWelcomeTour', { afterModal: true }]);
 }));
 
+await asyncTest('header sign-in reveals an established artist directly in Studio', () => withEnv({
+  respond: (c) => (c.url === '/api/me' ? { ok: true, json: { user: null } }
+    : { ok: true, json: { user: ARTIST } }),
+}, async (env) => {
+  const { $ } = env.dom;
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  await settle();
+  await $('signin-btn')._fire('click');
+  env.runRafs();
+  await env.gsiInit.callback({ credential: 'T' });
+  await settle();
+  assert.deepEqual(named(env, 'switchTab'), [['switchTab', 'studio']]);
+}));
+
+await asyncTest('dismissing header sign-in does not hijack a later contextual sign-in', () => withEnv({
+  respond: (c) => (c.url === '/api/me' ? { ok: true, json: { user: null } }
+    : { ok: true, json: { user: ARTIST } }),
+}, async (env) => {
+  const { $ } = env.dom;
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  await settle();
+  await $('signin-btn')._fire('click');
+  auth.closeAuthPop();
+  env.runTimers();
+  auth.openAuthPop();
+  env.runRafs();
+  await env.gsiInit.callback({ credential: 'T' });
+  await settle();
+  assert.deepEqual(named(env, 'switchTab'), []);
+}));
+
 await asyncTest('a newly invited buyer agrees to terms before the welcome tour', () => withEnv({
   respond: (c) => (c.url === '/api/me' ? { ok: true, json: { user: null } }
     : { ok: true, json: { user: { ...ARTIST, id: 'buyer-new', roles: ['buyer'], termsAt: null } } }),
@@ -728,8 +769,20 @@ await asyncTest('a non-artist cannot consume a pending Studio return', () => wit
   auth.initAuthUi();
   await auth.accountReady;
   await settle();
-  assert.deepEqual(named(env, 'switchTab'), [], 'a buyer is not sent into the artist Studio');
+  assert.deepEqual(named(env, 'switchTab'), [['switchTab', 'gallery']],
+    'a buyer gets Explore rather than the artist Studio');
   assert.equal(deps.pendingReturns.studio, true, 'the unhandled return remains pending');
+}));
+
+await asyncTest('an explicit signed-in destination wins over the default home', () => withEnv({
+  search: '?tab=orders',
+  respond: () => ({ ok: true, json: { user: ARTIST } }),
+}, async (env) => {
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  await settle();
+  assert.deepEqual(named(env, 'switchTab'), []);
 }));
 
 await asyncTest('a signed-in checkout return opens Orders and consumes its flag', () => withEnv({

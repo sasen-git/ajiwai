@@ -18,6 +18,13 @@
 export const GOOGLE_CLIENT_ID =
   '261059103696-ful2f25e1g4aht1mvamauhacnug8jknd.apps.googleusercontent.com';
 
+// A signed-in home is role-shaped, not inherited from the public page that
+// happened to sit behind the sign-in card. Artists manage their work in Studio;
+// everyone else starts with Explore.
+export function signedInLanding(user) {
+  return user?.roles?.includes('artist') ? 'studio' : 'gallery';
+}
+
 export function createAuthController({
   // DOM + shell
   $, switchTab,
@@ -112,6 +119,7 @@ export function createAuthController({
   }
 
   let authCloseTimer = null;
+  let landAfterSignIn = false;
 
   // #auth-pop fades in on the .open class. Clearing `hidden` alone leaves a
   // full-screen overlay sitting at opacity 0 that still swallows every click,
@@ -130,7 +138,8 @@ export function createAuthController({
     document.body.classList.add('modal-open');
   }
 
-  function openAuthPop() {
+  function openAuthPop({ land = false } = {}) {
+    if (land) landAfterSignIn = true;
     showAuthPop();
     const real = account && !account.demo; // a demo account still needs to sign in for real
     const needsOnboard = real && !account.roles.length;
@@ -141,6 +150,9 @@ export function createAuthController({
   }
 
   function closeAuthPop() {
+    // A dismissed header sign-in must not make some later, contextual sign-in
+    // jump away from the artwork or action that opened it.
+    landAfterSignIn = false;
     const pop = $('auth-pop');
     pop.classList.remove('open');
     document.body.classList.remove('modal-open');
@@ -316,6 +328,11 @@ export function createAuthController({
       $('auth-signin').hidden = true;
       startWizard('terms');
     } else {
+      // Change the page while the veil is still fully present. The quick fade
+      // then reveals Studio or Explore directly, rather than exposing Match My
+      // Room for one frame between authentication and the destination.
+      if (landAfterSignIn) switchTab(signedInLanding(account));
+      landAfterSignIn = false;
       closeAuthPop();
       maybeStartWelcomeTour({ afterModal: true });
     }
@@ -329,19 +346,7 @@ export function createAuthController({
       body: JSON.stringify({ devEmail: email }),
     }).catch(() => null);
     if (!r || !r.ok) return false;
-    setAccount((await r.json()).user);
-    renderAccount();
-    loadLikes();
-    if (account && !account.roles.length) {
-      $('auth-signin').hidden = true;
-      startWizard('onboard');
-    } else if (account && !account.termsAt) {
-      $('auth-signin').hidden = true;
-      startWizard('terms');
-    } else {
-      closeAuthPop();
-      maybeStartWelcomeTour({ afterModal: true });
-    }
+    finishSignIn((await r.json()).user);
     return true;
   }
 
@@ -480,14 +485,22 @@ export function createAuthController({
         }
       }
       // returning from Stripe payout onboarding — drop them back in the Studio
+      let handledReturn = false;
       if (pendingReturns.studio && account?.roles?.includes('artist')) {
         pendingReturns.studio = false;
         switchTab('studio');
+        handledReturn = true;
       }
       // returning from a completed checkout — show their orders
       if (pendingReturns.orders && account) {
         pendingReturns.orders = false;
         switchTab('orders');
+        handledReturn = true;
+      }
+      // A cold signed-in load with no requested destination gets a useful
+      // signed-in home. Explicit links and Stripe/checkout returns always win.
+      if (!handledReturn && !new URLSearchParams(location.search).get('tab')) {
+        switchTab(signedInLanding(account));
       }
       maybeStartWelcomeTour({ afterModal: true });
     } catch { /* offline — ignore */ }
@@ -510,7 +523,7 @@ export function createAuthController({
       globalThis.history?.replaceState?.(null, '',
         `${location.pathname || '/app'}${query ? `?${query}` : ''}${location.hash || ''}`);
     }
-    $('signin-btn').addEventListener('click', openAuthPop);
+    $('signin-btn').addEventListener('click', () => openAuthPop({ land: true }));
     $('invite-go').addEventListener('click', async () => {
       const code = $('invite-input').value.trim();
       if (!code) return;
@@ -546,8 +559,8 @@ export function createAuthController({
     // same card the arrow points at. Without this it would be the one thing on
     // the page that looks pressable and is not.
     document.querySelector('#signin-hint .sh-text')
-      ?.addEventListener('click', () => openAuthPop());
-    if (linkedInvite) openAuthPop();
+      ?.addEventListener('click', () => openAuthPop({ land: true }));
+    if (linkedInvite) openAuthPop({ land: true });
     warmGoogle();   // so the sign-in card opens complete rather than filling in
     initAccount();
   }

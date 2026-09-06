@@ -147,18 +147,18 @@ test('an explicit tab wins on a narrow screen', () => {
   }
 });
 
-test('no tab keeps the markup default at every width, phone included', () => {
+test('no tab keeps the markup default, while direct sign-in opens over Explore', () => {
   // Match My Room is app.html's active section. A phone used to be diverted to
   // Explore because that view was gated off; it is not any more, so the phone
   // and the laptop land in the same place.
   assert.deepEqual(initialRoute('', { narrow: true }), {
     view: null, artist: null, artwork: '', openArtist: false,
   });
-  assert.equal(initialRoute('?signin=1', { narrow: true }).view, null);
+  assert.equal(initialRoute('?signin=1', { narrow: true }).view, 'gallery');
   assert.deepEqual(initialRoute(''), {
     view: null, artist: null, artwork: '', openArtist: false,
   });
-  assert.equal(initialRoute('?signin=1').view, null);
+  assert.equal(initialRoute('?signin=1').view, 'gallery');
 });
 
 // --- the URL a switch leaves behind ----------------------------------------

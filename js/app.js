@@ -10062,7 +10062,7 @@ function init() {
   // time a phone turned sideways. Views adapt through CSS and the coarse-pointer
   // branches instead.
   if (boot.get('signin')) {
-    try { openAuthPop(); } catch { /* modal not ready */ }
+    try { openAuthPop({ land: true }); } catch { /* modal not ready */ }
     // Strip it. The landing page links to /app?signin=1, and because this flag
     // was never cleared from the URL, EVERY subsequent refresh reopened the
     // modal — for the rest of that tab's life, signed in or out. The checkout

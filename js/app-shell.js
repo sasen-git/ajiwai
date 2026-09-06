@@ -68,7 +68,9 @@ export function desktopOnlyMessage(view, width) {
 // marked active" — which is Match My Room. A narrow screen used to be diverted
 // to Explore because Match My Room was gated off; now that it runs on a phone,
 // diverting would hide the landing view from exactly the visitors the mobile
-// work was for. `narrow` is still accepted so callers need not care.
+// work was for. The one exception is a direct sign-in link: its neutral
+// background is Explore, never an unrelated Match My Room session. `narrow` is
+// still accepted so callers need not care.
 export function initialRoute(search, { narrow = false } = {}) {
   void narrow;
   const params = new URLSearchParams(search);
@@ -79,6 +81,9 @@ export function initialRoute(search, { narrow = false } = {}) {
     view: 'artist', artist, artwork, openArtist: true,
   };
   if (tab) return { view: tab, artist: null, artwork: '', openArtist: false };
+  if (params.has('signin')) return {
+    view: 'gallery', artist: null, artwork: '', openArtist: false,
+  };
   return { view: null, artist: null, artwork: '', openArtist: false };
 }
 
