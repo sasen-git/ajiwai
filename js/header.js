@@ -112,7 +112,10 @@
     if (!box) return;
     box.hidden = false; // even empty it reserves its line, so nothing jumps below
     if (st.mode === 'out') {
-      box.innerHTML = '<a class="signin-link" id="signin-btn" href="/app?signin=1">sign in</a>';
+      // Sign-in belongs over the public homepage. The homepage mounts the same
+      // auth controller as /app, then moves into the role-shaped app view only
+      // after authentication succeeds.
+      box.innerHTML = '<a class="signin-link" id="signin-btn" href="/?signin=1">sign in</a>';
       return;
     }
     const demo = st.mode === 'demo';

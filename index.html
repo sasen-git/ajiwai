@@ -9,6 +9,10 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="css/header.css?v=2">
+<link rel="stylesheet" href="css/landing-auth.css?v=1">
+<link rel="preconnect" href="https://accounts.google.com" crossorigin>
+<link rel="dns-prefetch" href="https://accounts.google.com">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   @font-face { font-family: 'Romla'; src: url('css/fonts/Romla.ttf') format('truetype'); font-display: block; }
   @font-face { font-family: 'SortsMillGoudy'; src: url('css/fonts/SortsMillGoudy.ttf') format('truetype'); font-display: swap; }
@@ -283,6 +287,51 @@
   </svg>
 </div>
 
+<!-- The homepage owns the first sign-in surface. It uses the same controller
+     and field ids as /app, so authentication behavior has one implementation;
+     only successful authentication crosses into the application. -->
+<div id="auth-pop" hidden>
+  <div class="auth-card">
+    <button id="auth-close" type="button" title="Close">✕</button>
+    <div id="auth-signin">
+      <p class="auth-title">sign in to ajiwai</p>
+      <div id="invite-gate">
+        <p class="auth-sec auth-sec-line">New Here?</p>
+        <p class="auth-note">Ajiwai is invite-only while we get ready. Enter your
+          code, then sign in below.</p>
+        <input id="invite-input" type="text" placeholder="invite code" maxlength="40">
+        <button id="invite-go" class="btn small solid" type="button">let’s get started</button>
+        <p class="auth-note quiet" id="invite-ok" hidden></p>
+        <p class="wz-error" id="invite-error"></p>
+      </div>
+      <p class="auth-sec auth-sec-line">Returning Users</p>
+      <div id="gsi-button"></div>
+      <div id="email-alt" hidden>
+        <p class="auth-or"><span>or</span></p>
+        <div id="email-step-send">
+          <input id="email-input" type="email" placeholder="your email" autocomplete="email">
+          <button id="email-go" class="btn small" type="button">email me a code</button>
+        </div>
+        <div id="email-step-verify" hidden>
+          <p class="auth-note" id="email-sent-note"></p>
+          <input id="email-code" type="text" inputmode="numeric" placeholder="6-digit code"
+                 maxlength="6" autocomplete="one-time-code">
+          <button id="email-verify" class="btn small solid" type="button">sign in</button>
+          <button id="email-restart" class="ghost-btn" type="button">use a different email</button>
+        </div>
+        <p class="wz-error" id="email-error"></p>
+      </div>
+      <p class="auth-sec auth-sec-line">Just Looking?</p>
+      <button id="demo-view-btn" class="demo-cta" type="button">
+        <span class="dc-star" aria-hidden="true">✦</span>
+        <span class="dc-label">see the demo view</span>
+        <span class="dc-star" aria-hidden="true">✦</span>
+      </button>
+    </div>
+    <div id="wizard" hidden></div>
+  </div>
+</div>
+
 <div class="hero-head">
   <h1>Every room already <br>knows its art.</h1>
   <p><span class="blue">Ajiwai</span> reads your room’s palette, mood, and proportions, then matches it with original work from independent artists.
@@ -321,6 +370,8 @@
 </div>
 
 <script type="module">
+import { createAuthController } from './js/auth-controller.js';
+
 const Q = new URLSearchParams(location.search);
 let SPEED = +Q.get('speed') || 1;
 // The mobile arrival rush: the first demo fast-forwards to its finished state
@@ -636,8 +687,13 @@ async function centerTile(id) {
   setPhase('carousel');
   // the demo sign-in nudge is for signed-out visitors only
   whoami.then((user) => {
-    if (!user) setTimeout(() =>
-      document.getElementById('signin-hint').classList.add('show'), ms(1600));
+    if (!user) setTimeout(() => {
+      // The card may already be open through /?signin=1. Do not animate its
+      // invitation back over the page after the auth controller hid it.
+      if (document.getElementById('auth-pop').hidden) {
+        document.getElementById('signin-hint').classList.add('show');
+      }
+    }, ms(1600));
   });
 })();
 
@@ -654,19 +710,51 @@ document.getElementById('saved-btn').addEventListener('click', go('/app?tab=save
 document.getElementById('orders-btn').addEventListener('click', go('/app?tab=orders'));
 document.getElementById('studio-btn').addEventListener('click', go('/app?tab=studio'));
 document.getElementById('admin-btn').addEventListener('click', go('/app?tab=admin'));
-document.getElementById('account-name').addEventListener('click', go('/app?tab=profile'));
 document.getElementById('settings-btn').addEventListener('click', go('/app?tab=settings'));
 document.getElementById('notif-btn').addEventListener('click', go('/app?notifications=1'));
-document.getElementById('signin-btn').addEventListener('click', go('/app?signin=1'));
-// the nudge's pill looks pressable, so it goes the same place the arrow points
-document.querySelector('#signin-hint .sh-text')
-  ?.addEventListener('click', go('/app?signin=1'));
-document.getElementById('signout-btn').addEventListener('click', async () => {
-  window.ajwHdr?.clear(); // or the next load previews a signed-in row, then swaps
-  if (sessionStorage.getItem('ajw_demo') === '1') { sessionStorage.removeItem('ajw_demo'); location.reload(); return; }
-  await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-  location.reload();
+
+// The public page borrows the application's auth controller with navigation
+// dependencies that lead into /app. No catalogue or Studio code is duplicated
+// here, and a returning signed-in visitor is allowed to keep browsing home.
+let landingAuth;
+const enterApp = (view) => {
+  if (view === 'match' && !landingAuth?.getAccount()) {
+    location.reload(); // signing out on home stays home
+    return;
+  }
+  location.href = `/app?tab=${encodeURIComponent(view)}`;
+};
+const noop = () => {};
+landingAuth = createAuthController({
+  $: (id) => document.getElementById(id),
+  switchTab: enterApp,
+  startWizard: () => { location.href = '/app'; },
+  maybeStartWelcomeTour: noop,
+  likedSet: new Set(),
+  loadLikes: async () => {},
+  adoptMediumSel: () => false,
+  renderExplore: noop,
+  renderGallery: noop,
+  adoptPins: noop,
+  loadNotifications: noop,
+  renderSavedRooms: noop,
+  loadConnect: noop,
+  openArtistView: (id) => {
+    location.href = `/app?tab=artist&artist=${encodeURIComponent(id)}`;
+  },
+  state: { catalog: [] },
+  landSignedInAccount: false,
 });
+landingAuth.initAuthUi();
+
+// Links from About, FAQ and Privacy arrive here instead of opening a random
+// app view behind the card. Remove the transient flag so refresh never nags.
+if (Q.has('signin')) {
+  landingAuth.openAuthPop({ land: true });
+  const clean = new URL(location.href);
+  clean.searchParams.delete('signin');
+  history.replaceState({}, '', clean);
+}
 const whoami = fetch('/api/me').then(r => r.ok ? r.json() : { user: null })
   .then(d => d.user).catch(() => null);
 whoami.then((user) => {

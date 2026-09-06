@@ -38,6 +38,10 @@ export function createAuthController({
   pendingReturns = { studio: false, orders: false },
   googleClientId = GOOGLE_CLIENT_ID,
   onAdminSession = () => {},
+  // The application chooses a useful signed-in home on a cold load. The public
+  // homepage reuses this controller for its sign-in card, but it must remain a
+  // homepage until the person deliberately signs in or follows an app link.
+  landSignedInAccount = true,
 } = {}) {
   // The account, and the subscribers told whenever it changes. assign() is the
   // only writer; every path below goes through it so no consumer can observe a
@@ -499,7 +503,8 @@ export function createAuthController({
       }
       // A cold signed-in load with no requested destination gets a useful
       // signed-in home. Explicit links and Stripe/checkout returns always win.
-      if (!handledReturn && !new URLSearchParams(location.search).get('tab')) {
+      if (landSignedInAccount && !handledReturn
+        && !new URLSearchParams(location.search).get('tab')) {
         switchTab(signedInLanding(account));
       }
       maybeStartWelcomeTour({ afterModal: true });

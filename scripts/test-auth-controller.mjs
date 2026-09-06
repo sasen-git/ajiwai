@@ -785,6 +785,18 @@ await asyncTest('an explicit signed-in destination wins over the default home', 
   assert.deepEqual(named(env, 'switchTab'), []);
 }));
 
+await asyncTest('the public homepage stays home when its existing session resolves', () => withEnv({
+  respond: () => ({ ok: true, json: { user: ARTIST } }),
+}, async (env) => {
+  const deps = { ...makeDeps(env), landSignedInAccount: false };
+  const auth = createAuthController(deps);
+  auth.initAuthUi();
+  await auth.accountReady;
+  await settle();
+  assert.deepEqual(named(env, 'switchTab'), [],
+    'resolving a session is not a request to leave the homepage');
+}));
+
 await asyncTest('a signed-in checkout return opens Orders and consumes its flag', () => withEnv({
   respond: () => ({
     ok: true,
