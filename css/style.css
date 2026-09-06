@@ -362,13 +362,15 @@ body.welcome-tour-open .tabs.wt-target-row { overflow: visible; }
      what read as clunky. It fades both ways now; `hidden` is only removed/added
      around the transition so there is something to animate from. */
   opacity: 0;
+  /* Closing stays quick, while opening takes a full second so the card arrives
+     as one calm fade instead of popping over the page. */
   transition: opacity .2s ease;
   /* Hold the compositing layer for the whole fade. Without this Chrome drops the
      layer as the transition ends and re-rasterises the card, which showed up as
      the Google button flickering just after the modal settled. */
   will-change: opacity;
 }
-#auth-pop.open { opacity: 1; }
+#auth-pop.open { opacity: 1; transition-duration: 1s; }
 
 .auth-card {
   position: relative;
