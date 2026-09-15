@@ -635,7 +635,7 @@ export function createProfileController({
     showAuthPop();
     $('auth-signin').hidden = true;
     $('wizard').hidden = false;
-    wiz.edit = mode !== 'onboard';
+    wiz.edit = !['onboard', 'finish-profile'].includes(mode);
     wiz.mode = mode;
     if (mode === 'onboard') {
       renderRoleStep();
@@ -646,7 +646,9 @@ export function createProfileController({
       wiz.role = signedIn.roles.includes('artist')
         ? (signedIn.roles.includes('buyer') ? 'both' : 'artist')
         : 'buyer';
-      wiz.steps = wizardSteps(wiz.role).filter((s) => s.key === mode);
+      wiz.steps = mode === 'finish-profile'
+        ? wizardSteps(wiz.role).filter((step) => !['terms', 'basics'].includes(step.key))
+        : wizardSteps(wiz.role).filter((s) => s.key === mode);
       wiz.idx = 0;
       renderWizardStep();
     }
@@ -696,6 +698,8 @@ export function createProfileController({
       ? `<div class="wz-dots">${wiz.steps.map((_, i) =>
         `<span class="${i === wiz.idx ? 'on' : i < wiz.idx ? 'done' : ''}"></span>`).join('')}</div>`
       : '';
+    const canDeferArtistSetup = !wiz.edit && wiz.role !== 'buyer'
+      && !['terms', 'basics'].includes(step.key);
     $('wizard').innerHTML = `
       ${dots}
       <p class="auth-title">${step.title}</p>
@@ -705,22 +709,23 @@ export function createProfileController({
       <div class="wz-nav">
         <div class="wz-nav-left">
           ${wiz.idx > 0 && !wiz.edit ? '<button type="button" class="ghost-btn" id="wz-back">\u2190 back</button>' : ''}
-          ${step.skippable && !wiz.edit ? '<button type="button" class="ghost-btn" id="wz-skip">skip for now</button>' : ''}
+          ${step.skippable && !wiz.edit && !canDeferArtistSetup ? '<button type="button" class="ghost-btn" id="wz-skip">skip for now</button>' : ''}
+          ${canDeferArtistSetup ? '<button type="button" class="ghost-btn" id="wz-defer">skip the rest for now</button>' : ''}
         </div>
         <button type="button" class="btn small solid go" id="wz-next">
           ${wiz.edit || wiz.idx === wiz.steps.length - 1 ? 'done ✓' : 'continue'}</button>
       </div>`;
     // The rules are a gate, so the X comes off: dismissing it would mean using
-    // the site without agreeing, which is the one thing this step exists to
-    // prevent. Nobody is trapped, though. Signing out is offered right there,
-    // and that is the honest pair of options: agree, or leave.
+    // the site without agreeing. A new account's Basics page is the other small
+    // gate: it is the minimum usable artist profile the rest of the app relies
+    // on. Everything after it can be deferred explicitly.
     // ONE expression governs both doors. Hiding the X alone left Escape working,
     // so the step that exists to be unskippable was skippable by one keypress —
     // and b7981e6's own note said a modal that must not close on Escape "has to
     // say so". This is it saying so, declaratively, next to the other half:
     // separate statements in separate places is how the two drift apart, which is
     // the shape we have now found five times in a day. (ajiwai-ea's catch.)
-    const locked = step.key === 'terms';
+    const locked = step.key === 'terms' || (wiz.mode === 'onboard' && step.key === 'basics');
     const closeX = $('auth-close');
     if (closeX) closeX.hidden = locked;
     $('auth-pop')?.toggleAttribute('data-nodismiss', locked);
@@ -740,12 +745,56 @@ export function createProfileController({
       }
       setAccount((await r.json()).user);
       renderAccount();
+      // The moment the minimum artist profile exists, remember that the richer
+      // profile is still unfinished. This makes the reminder robust even if the
+      // modal is later closed with its X instead of the explicit defer button.
+      if (wiz.mode === 'onboard' && wiz.role !== 'buyer' && step.key === 'basics') {
+        const deferred = await fetch('/api/profile', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ section: 'profileSetup', state: 'deferred' }),
+        }).catch(() => null);
+        if (!deferred?.ok) {
+          $('wz-error').textContent = deferred
+            ? ((await deferred.json().catch(() => ({}))).error
+              ?? 'your basics saved, but the remaining setup could not be deferred')
+            : 'your basics saved, but the remaining setup could not be deferred; check your connection';
+          return;
+        }
+        setAccount((await deferred.json()).user);
+        renderAccount();
+      }
+      const finishingArtistSetup = ['onboard', 'finish-profile'].includes(wiz.mode)
+        && wiz.role !== 'buyer' && wiz.idx === wiz.steps.length - 1;
+      if (finishingArtistSetup) {
+        const completed = await fetch('/api/profile', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ section: 'profileSetup', state: 'complete' }),
+        }).catch(() => null);
+        if (!completed?.ok) {
+          $('wz-error').textContent = completed
+            ? ((await completed.json().catch(() => ({}))).error
+              ?? 'your profile details saved, but setup could not be marked complete')
+            : 'your profile details saved, but setup could not be marked complete; check your connection';
+          return;
+        }
+        setAccount((await completed.json()).user);
+        renderAccount();
+      }
       wiz.idx += 1;
       renderWizardStep();
     });
     $('wz-skip')?.addEventListener('click', () => {
       wiz.idx += 1;
       renderWizardStep();
+    });
+    $('wz-defer')?.addEventListener('click', () => {
+      // The durable reminder was written as Basics completed, before this page
+      // appeared. Leaving now therefore needs no second request and still works
+      // if the connection drops between the two screens.
+      closeAuthPop();
+      if (wiz.mode === 'onboard') onOnboardingComplete();
     });
     // Back SAVES FIRST, then goes back.
     //

@@ -1,4 +1,5 @@
 import { currentUser, json } from '../lib/session.js';
+import { artistProfileSetupPending, profileSetupRecord } from '../../js/profile-setup.js';
 
 // The bell.
 //
@@ -10,6 +11,20 @@ import { currentUser, json } from '../lib/session.js';
 // on every load and a stream of 401s in the console is noise, not information.
 
 const LIMIT = 30;
+
+const profileSetupNotice = (user) => {
+  if (!artistProfileSetupPending(user)) return null;
+  const setup = profileSetupRecord(user);
+  return {
+    id: `profile-setup-${user.id}`,
+    kind: 'profile_setup',
+    title: 'Finish your artist profile',
+    body: 'Add the details that help visitors understand your practice and discover your work.',
+    href: '/app?tab=studio&profile=finish-profile',
+    read: false,
+    at: setup.deferredAt,
+  };
+};
 
 export async function onRequestGet(context) {
   const user = await currentUser(context);
@@ -25,9 +40,8 @@ export async function onRequestGet(context) {
       'SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL')
       .bind(user.id).first();
 
-    return json({
-      unread: row?.n || 0,
-      items: (results || []).map((r) => ({
+    const setupNotice = profileSetupNotice(user);
+    const items = (results || []).map((r) => ({
         id: r.id,
         kind: r.kind,
         title: r.title,
@@ -35,7 +49,11 @@ export async function onRequestGet(context) {
         href: r.href || '',
         read: r.read_at != null,
         at: r.created_at,
-      })),
+      }));
+    if (setupNotice) items.unshift(setupNotice);
+    return json({
+      unread: (row?.n || 0) + (setupNotice ? 1 : 0),
+      items: items.slice(0, LIMIT),
     });
   } catch (e) {
     // A missing table is expected before v16, and for that an empty bell is
@@ -84,5 +102,8 @@ export async function onRequestPost(context) {
   const row = await db.prepare(
     'SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL')
     .bind(user.id).first().catch(() => null);
-  return json({ ok: true, unread: row?.n || 0 });
+  return json({
+    ok: true,
+    unread: (row?.n || 0) + (artistProfileSetupPending(user) ? 1 : 0),
+  });
 }

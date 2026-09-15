@@ -6,10 +6,15 @@ import { tooMany, clientIp } from '../lib/invites.js';
 // Cloudflare's edge (request.cf). We never read or store the IP address.
 //
 // Body (JSON, may arrive as text/plain via navigator.sendBeacon):
-//   { visitor, session, newv, ref, wd, events: [{ t, type, name, frm, path, dur }] }
+//   { visitor, session, newv, ref, wd, trackOwn, events: [{ t, type, name, frm, path, dur }] }
 //   wd — navigator.webdriver, i.e. the browser is being driven by a test tool
+//   trackOwn — an explicit admin-browser opt-in to recording owner activity
 const MAX_EVENTS = 40;
 const clip = (s, n) => (s == null ? null : String(s).slice(0, n));
+
+export function shouldSkipOwnVisit({ isOwn = false, trackOwn = false } = {}) {
+  return isOwn && !trackOwn;
+}
 
 // Automated-hit signals. UA matches known bots/crawlers/preview-fetchers/tools;
 // datacenter matches hosting networks (real people use residential ISPs).
@@ -154,6 +159,7 @@ export async function onRequestPost(context) {
   const ua = clip(request.headers.get('user-agent'), 400);
   const asn = clip(cf.asOrganization, 120);
   const bot = looksAutomated(ua, cf, body.wd) ? 1 : 0;
+  const trackOwn = body.trackOwn === true || body.trackOwn === 1;
   const now = Date.now();
 
   // Who this is, when they are signed in. Read from the session cookie the
@@ -166,15 +172,19 @@ export async function onRequestPost(context) {
     userId = s?.uid || null;
   } catch { /* anonymous is the normal case */ }
 
-  // Our own visit is never recorded, on any device. Two ways to know: the
-  // account signed in right now, and the browser having proved itself ours at
-  // some earlier point. The second is what covers the signed-out half of a
-  // visit, and a private window on a phone for as long as that window lives.
+  // Owner activity is dropped by default. An explicit per-browser opt-in may
+  // record it, but the visitor remains claimed as ours so the Backstage display
+  // can hide or reveal those rows independently.
+  let ownBrowser = false;
   if (userId && await isOurs(env, userId)) {
     await claimVisitor(env, visitor, userId);
+    ownBrowser = true;
+  } else {
+    ownBrowser = (await ownVisitors(env)).has(visitor);
+  }
+  if (shouldSkipOwnVisit({ isOwn: ownBrowser, trackOwn })) {
     return json({ ok: true, skipped: 'own' }, 200);
   }
-  if ((await ownVisitors(env)).has(visitor)) return json({ ok: true, skipped: 'own' }, 200);
 
   const stmt = env.DB.prepare(
     `INSERT INTO analytics_events

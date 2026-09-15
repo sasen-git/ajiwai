@@ -1,5 +1,5 @@
-// First-party analytics: the pure classifiers, the controller's public surface,
-// and the batching/exclusion behavior that must survive the move out of app.js.
+// First-party analytics: pure classifiers, the controller's public surface,
+// batching, and the independent owner-recording preference.
 import assert from 'node:assert/strict';
 
 const test = (name, fn) => {
@@ -92,6 +92,7 @@ const {
   MOBILE_QUERY, MAX_CLICK_LABEL,
 } = analyticsModule;
 const { analyticsVisibilityClause, orderAnalyticsVisitors } = await import('../functions/api/analytics.js');
+const { shouldSkipOwnVisit } = await import('../functions/api/track.js');
 
 test('importing the module touches no browser global, timer, or fetch', () => {
   assert.deepEqual(importTouched, []);
@@ -107,7 +108,7 @@ test('creating a controller touches nothing either — only init() reaches out',
 test('the controller exposes exactly the seven shell methods', () => {
   const controller = createAnalyticsController();
   assert.deepEqual(Object.keys(controller).sort(), [
-    'claimOwnSession', 'excluded', 'init', 'mobile', 'page', 'setExcluded', 'tab',
+    'claimOwnSession', 'init', 'mobile', 'page', 'setTrackingOwn', 'tab', 'trackingOwn',
   ]);
   for (const [name, value] of Object.entries(controller)) {
     assert.equal(typeof value, 'function', `${name} should be a function`);
@@ -141,11 +142,20 @@ test('a returning visitor moves to the top without splitting their sessions', ()
   assert.deepEqual(ordered[0].visits.map((visit) => visit.session), ['latest', 'older']);
 });
 
-test('showing bots never brings the admin\'s own browsers back into the totals', () => {
+test('bot and owner visibility are independent filters', () => {
   assert.match(analyticsVisibilityClause({ showBots: true }), /own_visitors/);
   assert.doesNotMatch(analyticsVisibilityClause({ showBots: true }), /bot = 0/);
   assert.match(analyticsVisibilityClause({ showBots: false }), /bot = 0/);
   assert.match(analyticsVisibilityClause({ showBots: false }), /own_visitors/);
+  assert.doesNotMatch(analyticsVisibilityClause({ showBots: false, ownFilter: false }), /own_visitors/);
+  assert.match(analyticsVisibilityClause({ showBots: false, ownFilter: false }), /bot = 0/);
+  assert.equal(analyticsVisibilityClause({ showBots: true, ownFilter: false }), '');
+});
+
+test('owner collection is skipped by default and allowed only by explicit opt-in', () => {
+  assert.equal(shouldSkipOwnVisit({ isOwn: true }), true);
+  assert.equal(shouldSkipOwnVisit({ isOwn: true, trackOwn: true }), false);
+  assert.equal(shouldSkipOwnVisit({ isOwn: false }), false);
 });
 
 // --- pure: device classification -------------------------------------------
@@ -311,6 +321,7 @@ await asyncTest('events batch at twelve and post to the injected endpoint', () =
   assert.equal(body.newv, 1, 'a first-seen browser is flagged new');
   assert.equal(body.device, 'desktop');
   assert.equal(body.wd, 0);
+  assert.equal(body.trackOwn, 0, 'owner tracking is opt-in');
   assert.ok(body.visitor, 'a visitor id is minted');
   assert.ok(body.session, 'a session id is minted');
   assert.equal(env.store.get('aj_vid'), body.visitor, 'the visitor id persists');
@@ -323,7 +334,7 @@ await asyncTest('the endpoint defaults to /api/track', () => withBrowser({}, asy
   assert.equal(env.fetches[0].url, '/api/track');
 }));
 
-await asyncTest('an admin session is claimed immediately and excluded by default', () => withBrowser({}, async (env) => {
+await asyncTest('an admin session is claimed immediately and stops recording by default', () => withBrowser({}, async (env) => {
   const analytics = createAnalyticsController();
   analytics.init();
   assert.equal(env.fetches.length, 0);
@@ -331,8 +342,10 @@ await asyncTest('an admin session is claimed immediately and excluded by default
   assert.equal(env.fetches.length, 1);
   const body = JSON.parse(env.fetches[0].init.body);
   assert.equal(body.events.at(-1).type, 'identify');
+  assert.equal(body.trackOwn, 0);
   assert.ok(body.visitor, 'the claim carries the stable browser id');
-  assert.equal(analytics.excluded(), true, 'the analytics checkbox defaults to ignoring this browser');
+  assert.equal(analytics.trackingOwn(), false, 'owner tracking is off by default');
+  assert.equal(env.store.get('aj_notrack'), '1', 'future activity is disabled after owner sign-in');
   for (let i = 0; i < 20; i += 1) analytics.page(`after-${i}`);
   assert.equal(env.fetches.length, 1, 'nothing after the claim is counted');
 }));
@@ -358,7 +371,7 @@ await asyncTest("a server answering { skipped: 'own' } silences the page without
   for (let i = 0; i < 30; i += 1) analytics.page(`w${i}`);
   assert.equal(env.fetches.length, 1, 'nothing more is sent for the rest of the page life');
   assert.equal(env.store.has('aj_notrack'), false, 'the device opt-out must not be set behind their back');
-  assert.equal(analytics.excluded(), false);
+  assert.equal(analytics.trackingOwn(), false);
 }));
 
 await asyncTest('a driven browser is never tracked at all', () => withBrowser({ webdriver: true }, async (env) => {
@@ -374,7 +387,7 @@ await asyncTest('an opted-out device sends nothing', () => withBrowser({
   storage: { aj_notrack: '1' },
 }, async (env) => {
   const analytics = createAnalyticsController();
-  assert.equal(analytics.excluded(), true);
+  assert.equal(analytics.trackingOwn(), false);
   analytics.init();
   for (let i = 0; i < 30; i += 1) analytics.page(`v${i}`);
   assert.equal(env.fetches.length, 0);
@@ -395,17 +408,38 @@ await asyncTest('?notrack=1 sets the opt-out and ?notrack=0 clears it', async ()
   });
 });
 
-await asyncTest('setExcluded stops sending immediately and is reversible', () => withBrowser({}, async (env) => {
+await asyncTest('Track this browser starts owner recording and can stop it immediately', () => withBrowser({
+  storage: { aj_notrack: '1' },
+}, async (env) => {
   const analytics = createAnalyticsController();
   analytics.init();
-  analytics.setExcluded(true);
-  assert.equal(env.store.get('aj_notrack'), '1');
-  assert.equal(analytics.excluded(), true);
-  for (let i = 0; i < 30; i += 1) analytics.page(`v${i}`);
-  assert.equal(env.fetches.length, 0);
-  analytics.setExcluded(false);
+  assert.equal(env.intervals.length, 0);
+  analytics.setTrackingOwn(true);
+  assert.equal(env.store.get('aj_track_own'), '1');
   assert.equal(env.store.has('aj_notrack'), false);
-  assert.equal(analytics.excluded(), false);
+  assert.equal(analytics.trackingOwn(), true);
+  assert.equal(env.fetches.length, 1, 'opting in immediately identifies the owner browser');
+  assert.equal(JSON.parse(env.fetches[0].init.body).trackOwn, 1);
+  assert.equal(env.intervals.length, 1, 'tracking starts without a reload');
+  analytics.setTrackingOwn(false);
+  assert.equal(env.store.has('aj_track_own'), false);
+  assert.equal(env.store.get('aj_notrack'), '1');
+  assert.equal(analytics.trackingOwn(), false);
+  for (let i = 0; i < 30; i += 1) analytics.page(`v${i}`);
+  assert.equal(env.fetches.length, 1, 'turning it off stops future activity immediately');
+}));
+
+await asyncTest('an owner opt-in persists across reload and survives the ownership claim', () => withBrowser({
+  storage: { aj_track_own: '1' },
+}, async (env) => {
+  const analytics = createAnalyticsController();
+  analytics.init();
+  analytics.claimOwnSession();
+  assert.equal(env.fetches.length, 1);
+  assert.equal(JSON.parse(env.fetches[0].init.body).trackOwn, 1);
+  assert.equal(env.store.has('aj_notrack'), false);
+  for (let i = 0; i < 12; i += 1) analytics.page(`owner-${i}`);
+  assert.equal(env.fetches.length, 2, 'the claimed owner continues recording by explicit choice');
 }));
 
 await asyncTest('pagehide sends an end event with engaged time, by beacon', () => withBrowser({

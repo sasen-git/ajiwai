@@ -2,8 +2,9 @@ import { currentUser, isAdmin, json, ownEmails } from '../lib/session.js';
 
 // Admin-only analytics readout. Aggregates + a full per-visitor timeline
 // (grouped by visit), so revisits by the same browser roll up under one entry.
-// Bots are hidden by default (?bots=show to include). All displayed times use
-// the SERVER clock (ts), never the visitor's device clock.
+// Bots and owner visits are hidden by default (?bots=show and ?own=show include
+// them independently). All displayed times use the SERVER clock (ts), never
+// the visitor's device clock.
 
 const WINDOWS = { '24h': 864e5, '7d': 6048e5, '30d': 2592e6, all: 0 };
 const MAX_VISITORS = 300;   // most-recent visitors returned with full detail
@@ -36,15 +37,17 @@ export async function onRequestGet(context) {
   const params = new URL(request.url).searchParams;
   const win = params.get('window') || 'all';
   const showBots = params.get('bots') === 'show';
+  const showOwn = params.get('own') === 'show';
   const span = WINDOWS[win] ?? 0;
   const cutoff = span ? Date.now() - span : 0;
-  // literal, not user input — safe to interpolate. Three things ride the one
-  // toggle: auto-detected bots, visitors hidden by hand (hidden_visitors), and
-  // our own browsers (own_visitors, claimed by /api/track the first time one of
-  // our accounts signs in on them). Filtering on own_visitors rather than on
-  // user_id is what makes a visit ours retroactively: the anonymous half,
-  // recorded before we signed in, sits under the same visitor id.
-  const hidden = (own) => analyticsVisibilityClause({ showBots, ownFilter: own });
+  // These are literal clauses, not user input. Bot/manual-hidden visibility and
+  // owner visibility are independent. Filtering on own_visitors rather than on
+  // user_id makes a visit ours retroactively: the anonymous half recorded
+  // before sign-in sits under the same visitor id.
+  const hidden = (hasOwnTable) => analyticsVisibilityClause({
+    showBots,
+    ownFilter: hasOwnTable && !showOwn,
+  });
   const db = env.DB;
 
   // own_visitors arrives in v39. Schema is applied before the deploy that needs
@@ -52,8 +55,8 @@ export async function onRequestGet(context) {
   // should degrade to the pre-v39 filter rather than 500 on every load. The
   // retry costs nothing while the table is there.
   const NO_TABLE = /no such table:\s*own_visitors/i;
-  const readAll = async (own) => {
-    const bots = hidden(own);
+  const readAll = async (hasOwnTable) => {
+    const bots = hidden(hasOwnTable);
     const q = (sql) => db.prepare(sql).bind(cutoff);
     return db.batch([
       q(`SELECT COUNT(*) events, SUM(type='pageview') views,
@@ -92,10 +95,9 @@ export async function onRequestGet(context) {
       // manually hidden totals, same idea
       q(`SELECT COUNT(DISTINCT visitor) visitors, COUNT(*) hits
          FROM analytics_events WHERE ts >= ? AND visitor IN (SELECT visitor FROM hidden_visitors)`),
-      // our own hits still on file: what "Remove my own hits" would delete.
-      // Zero once purged, and zero going forward, since /api/track stopped
-      // writing them the moment the browser was claimed.
-      own ? q(`SELECT COUNT(DISTINCT visitor) visitors, COUNT(*) hits
+      // Owner hits still on file: what "Remove my own hits" would delete. This
+      // is normally zero going forward, unless this browser explicitly opted in.
+      hasOwnTable ? q(`SELECT COUNT(DISTINCT visitor) visitors, COUNT(*) hits
          FROM analytics_events WHERE ts >= ? AND visitor IN (SELECT visitor FROM own_visitors)`)
           : q('SELECT 0 visitors, 0 hits WHERE ? >= 0'),
     ]);
@@ -236,6 +238,7 @@ export async function onRequestGet(context) {
   return json({
     window: win,
     showBots,
+    showOwn,
     summary: {
       events: sum[0]?.events || 0,
       pageviews: sum[0]?.views || 0,
@@ -252,7 +255,8 @@ export async function onRequestGet(context) {
       ownVisitors: ownRows?.[0]?.visitors || 0,
       ownHits: ownRows?.[0]?.hits || 0,
     },
-    ownFilter: hasOwn,   // false means schema_v39 has not been applied yet
+    ownFilter: hasOwn && !showOwn,
+    ownVisitorSupport: hasOwn, // false means schema_v39 has not been applied yet
     cities, pages, clicks, transitions: trans, devices,
     visitors: detail,
     truncated: detail.length >= MAX_VISITORS,

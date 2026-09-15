@@ -15,6 +15,8 @@
 
 // Public: the browser client id is not a secret, and the same value is already
 // served in the page. Injectable so a test can construct without it.
+import { artistProfileSetupPending } from './profile-setup.js?v=1';
+
 export const GOOGLE_CLIENT_ID =
   '261059103696-ful2f25e1g4aht1mvamauhacnug8jknd.apps.googleusercontent.com';
 
@@ -113,6 +115,10 @@ export function createAuthController({
     // because this asked "not demo AND artist" rather than "a buyer".
     // MUST MATCH js/header.js paintButtons; see the note on window.ajwHdr.
     $('settings-btn').hidden = !account || account.demo || account.roles.includes('artist');
+    const setupReminder = $('profile-setup-reminder');
+    if (setupReminder) {
+      setupReminder.hidden = !artistProfileSetupPending(account) || !!account?.demo;
+    }
     if (account) $('signin-hint')?.classList.remove('show'); // signed in — nudge no longer needed
     if (account) $('account-name').textContent = account.name || account.email;
     // keep the pre-paint header cache current, so the next page load renders
@@ -552,6 +558,7 @@ export function createAuthController({
     $('demo-view-btn').addEventListener('click', () => enterDemo());
     $('auth-close').addEventListener('click', closeAuthPop);
     $('signout-btn').addEventListener('click', signOut);
+    $('profile-setup-reminder')?.addEventListener('click', () => startWizard('finish-profile'));
     // The pre-paint preview (js/header.js) has already painted the header from
     // the last known state. Eagerly repainting signed-out here clobbered it: on
     // every signed-in load the tabs took three positions in ~150ms — preview,

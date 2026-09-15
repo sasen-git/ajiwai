@@ -102,9 +102,13 @@ Solid ink buttons are reserved for a page's decisive action. Bordered pills carr
 
 Tabs and segmented controls use text plus a simple active underline. Tags are compact outlined pills. Artist details pair label and value, omit empty rows entirely, and keep narrative language visually distinct from verifiable facts.
 
+Artists who defer the richer profile setup see a slim, sticky reminder beneath the header until the remaining required details are complete. It uses a restrained cobalt edge and title, remains visible while they work, and opens the unfinished setup without blocking navigation or uploading.
+
 ### Forms and overlays
 
 Fields use the neutral card surface, line border, and explicit labels. Menus and dialogs may use elevation because they temporarily sit over another surface. Privacy controls remain visible to owners and must communicate current state, saving, and failure.
+
+Backstage analytics keeps display and collection choices separate: “Hide my visits” changes only the figures on screen, while “Track this browser” controls future owner activity. The defaults hide existing owner activity and do not record new owner activity.
 
 ### Iconography
 

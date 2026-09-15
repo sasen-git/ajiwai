@@ -109,6 +109,23 @@ export function countHiddenDrafts(rows) {
   return (rows ?? []).filter((row) => row?.hiddenAt).length;
 }
 
+// Outlook creation consumes the working list, not every email that has ever
+// been approved. A sent message stays approved as a record of what was
+// reviewed, so checking reviewState alone recreates old drafts whenever one new
+// artist is added. Sent and deliberately hidden records only re-enter this list
+// through an explicit action in the editor.
+export function outlookReadyInvites(invites, drafts) {
+  const draftFor = (code) => drafts instanceof Map ? drafts.get(code) : drafts?.[code];
+  return (invites ?? []).filter((invite) => {
+    const draft = draftFor(invite?.code);
+    return invite?.state === 'open'
+      && String(invite?.email || '').includes('@')
+      && draft?.reviewState === 'approved'
+      && !draft?.outlookSentAt
+      && !draft?.hiddenAt;
+  });
+}
+
 // The signature every invitation draft is signed with.
 //
 // This is design 1a from brand/ajiwai-signature-1a.html — name and contact on

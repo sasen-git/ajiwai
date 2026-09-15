@@ -603,47 +603,90 @@ await asyncTest('an invalid link blocks the request', async () => {
 
 // --- navigation -------------------------------------------------------------
 
-await asyncTest('skip advances without saving the skipped section', async () => {
+await asyncTest('a buyer can skip the optional taste step without saving it', async () => {
   const env = harness({
-    account: { ...ARTIST, avatar: 'data:image/jpeg;base64,X', name: 'V' },
-    respond: (c, e) => ({ ok: true, user: { ...e.account, roles: ['artist'] } }),
+    account: { ...BUYER, avatar: 'data:image/jpeg;base64,X', name: 'V' },
+    respond: (c, e) => ({ ok: true, user: { ...e.account, roles: ['buyer'] } }),
+  });
+  await chooseRole(env, 'buyer');
+  await settle();
+  fillBasics(env, { 'wz-name': 'Vera' });
+  await env.dom.$('wz-next')._fire('click');
+  await settle();
+  assert.equal(stepTitle(env), 'Your taste');
+  const skip = env.dom.els.get('wz-skip');
+  assert.ok(skip, 'the optional buyer step offers Skip');
+  assert.ok(skip._handlers.click, 'the Skip control is wired');
+  const before = posts(env).length;
+  await skip._fire('click');
+  await settle();
+  assert.equal(posts(env).length, before, 'skipping sent nothing for the skipped section');
+  assert.equal(env.rendered.includes('closeAuthPop'), true, 'and finishes the buyer onboarding');
+});
+
+await asyncTest('an artist can defer every page after Basics and enter the app', async () => {
+  const env = harness({
+    account: { ...FRESH, termsAt: 1700000000, avatar: 'data:image/jpeg;base64,X' },
+    respond: (c, e) => ({ ok: true, user: {
+      ...e.account, roles: c.body.roles ?? e.account.roles,
+      prefs: c.body.section === 'profileSetup'
+        ? { profileSetup: { deferredAt: 42, completedAt: null } } : e.account.prefs,
+    } }),
+  });
+  await chooseRole(env, 'artist');
+  assert.equal(env.dom.$('auth-close').hidden, true, 'the minimum Basics page cannot be dismissed');
+  assert.equal(env.dom.$('auth-pop').hasAttribute('data-nodismiss'), true);
+  fillBasics(env, { 'wz-name': 'Vera' });
+  await env.dom.$('wz-next')._fire('click');
+  await settle();
+  assert.equal(stepTitle(env), 'About your practice');
+  assert.deepEqual(posts(env).slice(-2).map((call) => call.body.section), ['basics', 'profileSetup'],
+    'saving Basics establishes the persistent deferred-profile reminder immediately');
+  assert.equal(env.dom.$('auth-close').hidden, false, 'everything after Basics can be left for later');
+  assert.equal(env.dom.$('wz-skip'), null, 'the required practice page is not silently skipped alone');
+  const defer = env.dom.$('wz-defer');
+  assert.ok(defer?._handlers.click, 'the rest-of-setup choice is explicit');
+  const before = posts(env).length;
+  await defer._fire('click');
+  await settle();
+  assert.equal(posts(env).length, before,
+    'the reminder was already saved with Basics, so leaving needs no second request');
+  assert.equal(env.rendered.includes('closeAuthPop'), true);
+  assert.equal(env.rendered.includes('onOnboardingComplete'), true,
+    'deferring hands off to the ordinary first-visit tour');
+});
+
+await asyncTest('the profile reminder reopens every deferred artist page and completes once', async () => {
+  const env = harness({
+    account: { ...ARTIST, avatar: 'data:image/jpeg;base64,X', prefs: {
+      profileSetup: { deferredAt: 42, completedAt: null },
+    } },
   });
   env.chips = {
     'wz-types': { values: ['Painting'], custom: '' },
     'wz-styles': { values: ['Impressionist'], custom: '' },
+    'wz-eth': { values: [], custom: '' },
+    'wz-gen': { values: [], custom: '' },
+    'wz-com': { values: [], custom: '' },
+    'wz-tags': { values: [], custom: '' },
   };
-  env.dom.registry.set('.role-cards button', [Object.assign(env.dom.make(''), { dataset: { role: 'artist' } })]);
-  env.controller.startWizard('onboard');
-  await env.dom.registry.get('.role-cards button')[0]._fire('click');
+  env.controller.startWizard('finish-profile');
+  assert.equal(stepTitle(env), 'About your practice');
+  fill(env, {
+    'wz-materials': 'oil on linen', 'wz-themes': 'night skies',
+    'wz-training': 'self-taught', 'wz-stage': 'emerging',
+  });
+  await env.dom.$('wz-next')._fire('click');
   await settle();
-
-  // Walk forward to a step that actually offers Skip. Basics and practice are
-  // deliberately not skippable, so reaching one is part of what this asserts:
-  // a missing button must fail this test, never quietly satisfy it.
-  const offered = [];
-  for (let guard = 0; guard < 6 && !env.dom.els.get('wz-skip'); guard += 1) {
-    offered.push(stepTitle(env));
-    fillBasics(env, { 'wz-name': 'Vera' });
-    fill(env, { 'wz-years': '1-3 years', 'wz-materials': 'oil on linen',
-      'wz-themes': 'night skies', 'wz-inspo': 'Rubin', 'wz-training': 'self-taught',
-      'wz-stage': 'emerging', 'wz-price': '500-1000' });
-    await env.dom.$('wz-next')._fire('click');
-    await settle();
-    assert.equal(env.dom.$('wz-error').textContent, '',
-      `step "${offered.at(-1)}" refused to advance: ${env.dom.$('wz-error').textContent}`);
-  }
-  const skip = env.dom.els.get('wz-skip');
-  assert.ok(skip, `no step offered Skip; walked past ${JSON.stringify(offered)}`);
-  assert.ok(skip._handlers.click, 'the Skip control is wired');
-  assert.deepEqual(offered.slice(0, 2), ['Basics', 'About your practice'],
-    'basics and practice are reached first and neither offers Skip');
-
-  const before = posts(env).length;
-  const was = stepTitle(env);
-  await skip._fire('click');
+  assert.equal(stepTitle(env), 'Identity & background');
+  await env.dom.$('wz-next')._fire('click');
   await settle();
-  assert.equal(posts(env).length, before, 'skipping sent nothing for the skipped section');
-  assert.notEqual(stepTitle(env), was, 'but it did move on');
+  assert.equal(stepTitle(env), 'Featured tags');
+  await env.dom.$('wz-next')._fire('click');
+  await settle();
+  assert.deepEqual(sections(env), ['practice', 'identity', 'tags', 'profileSetup']);
+  assert.deepEqual(posts(env).at(-1).body, { section: 'profileSetup', state: 'complete' });
+  assert.equal(env.rendered.filter((entry) => entry === 'closeAuthPop').length, 1);
 });
 
 await asyncTest('back saves the partial step first, then goes back', async () => {
@@ -670,10 +713,11 @@ await asyncTest('back still goes back when its save fails', async () => {
     account: { ...ARTIST, avatar: 'data:image/jpeg;base64,X', name: 'V' },
     respond: (c, env) => {
       calls += 1;
-      // let the roles and the first continue through, then refuse the back save.
+      // let roles, Basics and the durable defer marker through, then refuse the
+      // partial save made while going back.
       // The saved account keeps what it had: a response that dropped the avatar
       // would fail the next step's validation for the wrong reason.
-      return calls >= 3
+      return calls >= 4
         ? new Error('offline')
         : { ok: true, user: { ...env.account, roles: ['artist'] } };
     },

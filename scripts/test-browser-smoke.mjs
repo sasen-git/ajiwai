@@ -248,6 +248,86 @@ for (const [label, selector] of [['the customize button', '.sf-room.storefront-c
   check('7. no page or console errors', problems.length === 0, JSON.stringify(problems));
   await ctx.close();
 }
+
+// --- 8. a new artist can defer the richer profile after Basics -------------
+{
+  const { ctx, page, problems } = await open(PHONE, { demo: true });
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'load' });
+  await ready(page);
+  const flow = await page.evaluate(async () => {
+    let acct = { demo: false, id: 'smoke-artist', name: '', email: 'a@example.test',
+      roles: [], avatar: 'data:image/jpeg;base64,SMOKE', termsAt: 1700000000, prefs: {} };
+    const sent = [];
+    const real = window.fetch;
+    window.fetch = (url, init) => {
+      if (String(url).includes('/api/profile')) {
+        const body = JSON.parse(init.body);
+        sent.push(body);
+        if (body.section === 'roles') acct = { ...acct, roles: body.roles };
+        if (body.section === 'basics') acct = {
+          ...acct, name: body.displayName, artistDisplay: body.displayName,
+          dob: body.dob, city: body.city, country: body.country,
+        };
+        if (body.section === 'profileSetup') acct = {
+          ...acct, prefs: { ...acct.prefs, profileSetup: {
+            deferredAt: 42, completedAt: body.state === 'complete' ? 43 : null,
+          } },
+        };
+        return Promise.resolve({ ok: true, json: async () => ({ user: acct }) });
+      }
+      return real(url, init);
+    };
+    const until = async (fn, ms = 5000) => {
+      const stop = Date.now() + ms;
+      while (Date.now() < stop) {
+        if (fn()) return true;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return false;
+    };
+    const title = () => document.querySelector('#wizard .auth-title')?.textContent ?? '';
+    window.__artFns.startWizard('onboard');
+    if (!await until(() => document.querySelector('.role-cards button'))) return { fail: 'no role cards' };
+    [...document.querySelectorAll('.role-cards button')].find((button) => button.dataset.role === 'artist').click();
+    if (!await until(() => title() === 'Basics')) return { fail: `expected Basics, got ${title()}` };
+    const basicsLocked = document.getElementById('auth-close').hidden
+      && document.getElementById('auth-pop').hasAttribute('data-nodismiss');
+    document.getElementById('wz-name').value = 'Smoke Artist';
+    document.getElementById('wz-dob').value = '1995-01-01';
+    const country = document.getElementById('wz-loc-country');
+    if (!country.querySelector('option[value="CA"]')) country.add(new Option('Canada', 'CA'));
+    country.value = 'CA';
+    country.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => document.getElementById('wz-loc-city'));
+    const city = document.getElementById('wz-loc-city');
+    if (!city.querySelector('option[value="Toronto"]')) city.add(new Option('Toronto', 'Toronto'));
+    city.value = 'Toronto';
+    document.getElementById('wz-next').click();
+    if (!await until(() => title() === 'About your practice')) {
+      return { fail: `expected practice, got ${title()}`, sent, basicsLocked };
+    }
+    const defer = document.getElementById('wz-defer');
+    const deferVisible = !!defer && defer.offsetParent !== null
+      && /skip the rest for now/i.test(defer.textContent);
+    defer?.click();
+    const closed = await until(() => document.getElementById('auth-pop').hidden, 4000);
+    const reminderVisible = !document.getElementById('profile-setup-reminder').hidden;
+    return { basicsLocked, deferVisible, closed, reminderVisible,
+      sent: sent.map((body) => body.section) };
+  });
+  check('8. artist onboarding requires the minimum Basics page', flow.basicsLocked === true,
+    JSON.stringify(flow));
+  check('8. the remaining artist pages can be deferred together',
+    flow.deferVisible === true && flow.closed === true,
+    JSON.stringify(flow));
+  check('8. deferral is recorded as soon as Basics is saved',
+    JSON.stringify(flow.sent?.slice(-2)) === JSON.stringify(['basics', 'profileSetup']),
+    JSON.stringify(flow.sent));
+  check('8. deferred setup leaves an elegant persistent reminder',
+    flow.reminderVisible === true, JSON.stringify(flow));
+  check('8. no page or console errors', problems.length === 0, JSON.stringify(problems));
+  await ctx.close();
+}
 } finally {
   await browser.close();
 }

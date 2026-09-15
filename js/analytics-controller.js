@@ -1,10 +1,9 @@
 // First-party analytics (anonymous, privacy-respecting).
 //
-// Moved out of js/app.js unchanged: same event names, same batch size, same
-// heartbeat, same engaged-time accounting, same localStorage keys, same
-// sendBeacon path, same `{ skipped: 'own' }` handling. The only difference is
-// that the endpoint is now a constructor argument so a test can point it
-// somewhere that is not the network.
+// Moved out of js/app.js with the same event names, batch size, heartbeat,
+// engaged-time accounting and sendBeacon path. Owner collection is an explicit
+// per-browser preference; display filtering remains a separate Backstage job.
+// The endpoint is a constructor argument so tests never need the network.
 //
 // A random visitor id lives in localStorage (stable across revisits); a session
 // id is minted per load. Events batch to /api/track, which stamps coarse geo at
@@ -66,6 +65,7 @@ export function createAnalyticsController({ endpoint = '/api/track' } = {}) {
   let visitor, session, isNew = false, curTab = 'match', device = 'desktop';
   let activeMs = 0, activeSince = null; // engaged time: only while the tab is visible
   let queue = [], timer = null;
+  let initialized = false, wired = false;
   const engaged = () => activeMs + (activeSince ? Date.now() - activeSince : 0);
   const rid = () => { try { return crypto.randomUUID(); }
     catch { return `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; } };
@@ -78,18 +78,23 @@ export function createAnalyticsController({ endpoint = '/api/track' } = {}) {
     if (!queue.length || !visitor) return;
     const events = queue; queue = [];
     const body = JSON.stringify({ visitor, session, newv: isNew ? 1 : 0, device,
-      ref: document.referrer || '', wd: navigator.webdriver ? 1 : 0, events });
+      ref: document.referrer || '', wd: navigator.webdriver ? 1 : 0,
+      trackOwn: trackingOwn() ? 1 : 0, events });
     isNew = false; // only the first batch of a new browser is flagged new
     try {
       if (beacon && navigator.sendBeacon) navigator.sendBeacon(endpoint, new Blob([body], { type: 'text/plain' }));
       // The server recognises us from the session cookie and answers
-      // skipped:'own'. Nothing more from this browser is worth sending for the
-      // rest of the page's life. Not persisted: the exclusion lives server-side
-      // in own_visitors, and writing aj_notrack here would silently tick the
-      // "don't count my visits" box that nobody ticked.
+      // skipped:'own'. Unless the owner has since opted in, nothing more from
+      // this browser is worth sending for the rest of the page's life.
       else fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => { if (d && d.skipped === 'own') { queue = []; visitor = undefined; } })
+        .then((d) => {
+          if (d && d.skipped === 'own' && !trackingOwn()) {
+            queue = [];
+            visitor = undefined;
+            activeSince = null;
+          }
+        })
         .catch(() => {});
     } catch { /* never let tracking break the page */ }
   }
@@ -100,8 +105,47 @@ export function createAnalyticsController({ endpoint = '/api/track' } = {}) {
     if (queue.length >= 12) flush(false);
     else if (!timer) timer = setTimeout(() => { timer = null; flush(false); }, 4000);
   }
+  function trackingOwn() {
+    try { return localStorage.getItem('aj_track_own') === '1'; } catch { return false; }
+  }
+  function activate() {
+    if (visitor || navigator.webdriver) return;
+    try {
+      visitor = localStorage.getItem('aj_vid');
+      if (!visitor) { visitor = rid(); isNew = true; localStorage.setItem('aj_vid', visitor); }
+    } catch { visitor = rid(); isNew = true; } // private mode: still track this session
+    session = rid();
+    activeMs = 0;
+    activeSince = document.hidden ? null : Date.now();
+    push('pageview', curTab, { frm: null });
+    if (wired) return;
+    wired = true;
+    setInterval(() => { if (!document.hidden) push('heartbeat', curTab); }, 25000);
+    // dur = ENGAGED time (tab visible), not wall-clock — a pinned background
+    // tab stops accruing the moment it is hidden.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (activeSince) { activeMs += Date.now() - activeSince; activeSince = null; }
+        push('end', curTab, { dur: engaged() });
+        flush(true);
+      } else if (visitor && !activeSince) {
+        activeSince = Date.now();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      if (activeSince) { activeMs += Date.now() - activeSince; activeSince = null; }
+      push('end', curTab, { dur: engaged() });
+      flush(true);
+    });
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-t], .tab, button, a, [role="button"]');
+      if (!el) return;
+      push('click', clickLabel(el), { frm: curTab });
+    }, true);
+  }
   return {
     init() {
+      initialized = true;
       device = isMobile() ? 'mobile' : 'desktop';
       // NB: this used to add `mobile-gated` to <html>, left over from when the
       // whole app was blocked on phones. That class still carried
@@ -109,49 +153,23 @@ export function createAnalyticsController({ endpoint = '/api/track' } = {}) {
       // Desktop-only views are gated per view in switchTab() now, and the
       // landing pageview below is named for the view actually on screen —
       // it used to be hardcoded 'mobile (blocked)' from the same dead gate.
-      // ?notrack=1 sets the opt-out on this device and ?notrack=0 clears it, so
-      // it can be done on a phone without going through backstage. The checkbox
-      // in the analytics toolbar sets the same flag.
+      // ?notrack=1 sets the legacy device opt-out and ?notrack=0 clears it, so
+      // it can be done on a phone without going through backstage.
       try {
         const nt = new URLSearchParams(location.search).get('notrack');
-        if (nt === '1') localStorage.setItem('aj_notrack', '1');
+        if (nt === '1') {
+          localStorage.setItem('aj_notrack', '1');
+          localStorage.removeItem('aj_track_own');
+        }
         else if (nt === '0') localStorage.removeItem('aj_notrack');
       } catch { /* ignore */ }
       let noTrack = false;
       try { noTrack = localStorage.getItem('aj_notrack') === '1'; } catch { /* ignore */ }
-      if (noTrack) return; // this browser opted out — mobile gate still applies, but nothing is tracked
+      if (noTrack) return;
       // A driven browser is a test run, not a visit. The server treats this as
       // a bot signal too; returning here saves the request entirely.
       if (navigator.webdriver) return;
-      try {
-        visitor = localStorage.getItem('aj_vid');
-        if (!visitor) { visitor = rid(); isNew = true; localStorage.setItem('aj_vid', visitor); }
-      } catch { visitor = rid(); isNew = true; } // private mode: still track this session
-      session = rid();
-      activeSince = document.hidden ? null : Date.now();
-      push('pageview', curTab, { frm: null }); // curTab is already the landing view: init() routes before this runs
-      setInterval(() => { if (!document.hidden) push('heartbeat', curTab); }, 25000); // bounds the visit span
-      // dur = ENGAGED time (tab visible), not wall-clock — a pinned background
-      // tab stops accruing the moment it's hidden
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-          if (activeSince) { activeMs += Date.now() - activeSince; activeSince = null; }
-          push('end', curTab, { dur: engaged() });
-          flush(true);
-        } else if (!activeSince) {
-          activeSince = Date.now();
-        }
-      });
-      window.addEventListener('pagehide', () => {
-        if (activeSince) { activeMs += Date.now() - activeSince; activeSince = null; }
-        push('end', curTab, { dur: engaged() });
-        flush(true);
-      });
-      document.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-t], .tab, button, a, [role="button"]');
-        if (!el) return;
-        push('click', clickLabel(el), { frm: curTab });
-      }, true);
+      activate(); // curTab is already the landing view: app routing runs first
     },
     page(name, from) { push('pageview', name, { frm: from ?? null }); curTab = name; },
     // Called immediately after an admin session is established. It forces one
@@ -163,18 +181,40 @@ export function createAnalyticsController({ endpoint = '/api/track' } = {}) {
         push('identify', curTab);
         flush(false);
       }
-      // Admin browsers default to excluded on every fresh authenticated
-      // session. The Analytics checkbox reads this same durable flag.
-      try { localStorage.setItem('aj_notrack', '1'); } catch { /* ignore */ }
-      queue = [];
-      visitor = undefined;
+      // Owner browsers do not record future activity unless explicitly opted
+      // in. The authenticated batch above still lets the server claim and
+      // classify anything recorded before sign-in.
+      if (!trackingOwn()) {
+        try { localStorage.setItem('aj_notrack', '1'); } catch { /* ignore */ }
+        queue = [];
+        visitor = undefined;
+        activeSince = null;
+      }
     },
     tab() { return curTab; },
     mobile() { return device === 'mobile'; },
-    excluded() { try { return localStorage.getItem('aj_notrack') === '1'; } catch { return false; } },
-    setExcluded(on) {
-      try { on ? localStorage.setItem('aj_notrack', '1') : localStorage.removeItem('aj_notrack'); } catch { /* ignore */ }
-      if (on) { queue = []; visitor = undefined; } // stop sending immediately for the rest of this session
+    trackingOwn,
+    setTrackingOwn(on) {
+      try {
+        if (on) {
+          localStorage.setItem('aj_track_own', '1');
+          localStorage.removeItem('aj_notrack');
+        } else {
+          localStorage.removeItem('aj_track_own');
+          localStorage.setItem('aj_notrack', '1');
+        }
+      } catch { /* ignore */ }
+      if (!on) {
+        queue = [];
+        visitor = undefined;
+        activeSince = null;
+        return;
+      }
+      if (initialized && !navigator.webdriver) {
+        activate();
+        push('identify', curTab);
+        flush(false);
+      }
     },
   };
 }

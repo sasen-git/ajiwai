@@ -886,4 +886,35 @@ await asyncTest('the header row is painted from the account, not guessed', () =>
   assert.ok(env.hdrSyncs.length >= 1, 'the pre-paint header cache is kept current');
 }));
 
+await asyncTest('deferred artist setup stays visible and opens the remaining wizard', () => withEnv({
+  respond: () => ({ ok: true, json: { user: null } }),
+}, async (env) => {
+  const { $ } = env.dom;
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  auth.setAccount({
+    ...ARTIST,
+    prefs: { profileSetup: { deferredAt: 42, completedAt: null } },
+  });
+  auth.renderAccount();
+  assert.equal($('profile-setup-reminder').hidden, false,
+    'the strip remains visible while artist setup is deferred');
+  $('profile-setup-reminder').click();
+  assert.deepEqual(named(env, 'startWizard').at(-1), ['startWizard', 'finish-profile']);
+
+  auth.setAccount({
+    ...ARTIST,
+    prefs: { profileSetup: { deferredAt: 42, completedAt: 84 } },
+  });
+  auth.renderAccount();
+  assert.equal($('profile-setup-reminder').hidden, true,
+    'completion removes the persistent reminder');
+
+  auth.setAccount({ ...ARTIST, demo: true,
+    prefs: { profileSetup: { deferredAt: 42, completedAt: null } } });
+  auth.renderAccount();
+  assert.equal($('profile-setup-reminder').hidden, true, 'the demo never receives the reminder');
+}));
+
 console.log('auth controller OK');

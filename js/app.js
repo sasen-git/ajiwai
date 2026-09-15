@@ -16,7 +16,8 @@ import { openUploadStudio, loadImage as loadImageFile, variant, putMedia } from 
 import { openBulkUpload } from './bulk-upload.js?v=1';
 import { checkComment, MAX_COMMENT } from './contact-filter.js?v=1';
 import {
-  SIGNATURE_TOKEN, countHiddenDrafts, countSentDrafts, visibleInviteDrafts,
+  SIGNATURE_TOKEN, countHiddenDrafts, countSentDrafts, outlookReadyInvites,
+  visibleInviteDrafts,
 } from './invite-email.js?v=1';
 import {
   filterInvites, inviteBatches, inviteRangeLabel, paginateInvites,
@@ -5137,6 +5138,8 @@ function resizeToBlob(file, size) {
 
 let anWindow = 'all';
 let anShowBots = false; // bots hidden by default
+let anHideOwn = true;   // owner visits hidden from the readout by default
+let anRenderSeq = 0;
 let adminSub = 'analytics';
 let adminNavWired = false;
 
@@ -5188,8 +5191,10 @@ function renderAdmin() {
       renderAnalytics();
     }));
     wireAnalyticsFolds();
-    const nt = $('an-notrack');
-    if (nt) { nt.checked = analytics.excluded(); nt.addEventListener('change', () => analytics.setExcluded(nt.checked)); }
+    const ho = $('an-hideown');
+    if (ho) { ho.checked = anHideOwn; ho.addEventListener('change', () => { anHideOwn = ho.checked; renderAnalytics(); }); }
+    const to = $('an-trackown');
+    if (to) { to.checked = analytics.trackingOwn(); to.addEventListener('change', () => analytics.setTrackingOwn(to.checked)); }
     const hb = $('an-hidebots');
     if (hb) { hb.checked = !anShowBots; hb.addEventListener('change', () => { anShowBots = !hb.checked; renderAnalytics(); }); }
     $('an-purgebots')?.addEventListener('click', async () => {
@@ -5476,7 +5481,7 @@ function renderInviteEmailCards() {
     const draft = inviteEmailDrafts.get(invite.code) || {};
     const message = inviteMessageFor(invite, draft);
     const status = inviteEmailCardStatus(draft, message);
-    if (draft.reviewState === 'approved') summary.approved++;
+    if (outlookReadyInvites([invite], inviteEmailDrafts).length) summary.approved++;
     if (status === 'in Outlook') summary.outlook++;
     if (status === 'needs Outlook update') summary.stale++;
   }
@@ -5491,6 +5496,8 @@ function renderInviteEmailCards() {
     const message = inviteMessageFor(invite, draft);
     const status = inviteEmailCardStatus(draft, message);
     const approved = draft.reviewState === 'approved';
+    const sent = !!draft.outlookSentAt;
+    const disabled = sent ? ' disabled' : '';
     return `<details class="inv-email-card${draft.outlookSentAt ? ' is-sent' : ''}" data-code="${esc(invite.code)}">
       <summary>
         <span><strong>${esc(invite.name || invite.label || invite.email)}</strong>
@@ -5499,18 +5506,19 @@ function renderInviteEmailCards() {
       </summary>
       <div class="inv-email-fields">
         <label><span>personal note</span>
-          <textarea class="inv-personal" rows="3">${esc(draft.personalNote || '')}</textarea></label>
+          <textarea class="inv-personal" rows="3"${disabled}>${esc(draft.personalNote || '')}</textarea></label>
         <label><span>subject</span>
-          <input class="inv-subject" type="text" maxlength="300" value="${esc(message.subject)}"></label>
+          <input class="inv-subject" type="text" maxlength="300" value="${esc(message.subject)}"${disabled}></label>
         <label><span>complete email</span>
-          <textarea class="inv-body" rows="15" maxlength="30000">${esc(message.body)}</textarea></label>
+          <textarea class="inv-body" rows="15" maxlength="30000"${disabled}>${esc(message.body)}</textarea></label>
         ${message.unresolved.length ? `<p class="wz-error">unresolved: ${message.unresolved.map((token) => `{{${esc(token)}}}`).join(', ')}</p>` : ''}
         <div class="inv-email-actions">
-          <button class="ghost-btn inv-apply-template" type="button">apply current template</button>
-          <button class="ghost-btn inv-save-email" type="button">save changes</button>
-          <button class="btn small ${approved ? '' : 'solid'} inv-approve-email" type="button">${approved ? 'return to editing' : 'approve for Outlook'}</button>
-          ${draft.outlookDraftId ? '<button class="ghost-btn inv-forget-outlook" type="button">draft was deleted in Outlook</button>' : ''}
-          <button class="ghost-btn inv-hide-email" type="button">${draft.hiddenAt ? 'email this artist after all' : 'not emailing this artist'}</button>
+          ${sent ? '<button class="btn small inv-reopen-email" type="button">email this artist again</button>' : `
+            <button class="ghost-btn inv-apply-template" type="button">apply current template</button>
+            <button class="ghost-btn inv-save-email" type="button">save changes</button>
+            <button class="btn small ${approved ? '' : 'solid'} inv-approve-email" type="button">${approved ? 'return to editing' : 'approve for Outlook'}</button>
+            ${draft.outlookDraftId ? '<button class="ghost-btn inv-forget-outlook" type="button">draft was deleted in Outlook</button>' : ''}
+            <button class="ghost-btn inv-hide-email" type="button">${draft.hiddenAt ? 'email this artist after all' : 'not emailing this artist'}</button>`}
         </div>
       </div>
     </details>`;
@@ -5525,6 +5533,19 @@ function renderInviteEmailCards() {
       card.querySelector('.inv-email-state').classList.remove('approved');
     };
     card.querySelectorAll('input, textarea').forEach((field) => field.addEventListener('input', markDirty));
+    if (inviteEmailDrafts.get(code)?.outlookSentAt) {
+      card.querySelector('.inv-reopen-email').addEventListener('click', async (event) => {
+        if (!confirm(`Move ${invite?.name || invite?.email || 'this artist'} back to the working list for a new email?`)) return;
+        event.currentTarget.disabled = true;
+        try {
+          const data = await inviteEmailPost({ action: 'reopenEmail', inviteCode: code });
+          inviteEmailDrafts.set(code, data.draft);
+          renderInviteEmailCards();
+          showFlash('moved back to the working list; revise and approve the new email when ready');
+        } catch (error) { showFlash(error.message); event.currentTarget.disabled = false; }
+      });
+      return;
+    }
     card.querySelector('.inv-apply-template').addEventListener('click', () => {
       const personalNote = card.querySelector('.inv-personal').value;
       const message = renderInviteMessage({
@@ -5592,6 +5613,47 @@ async function renderInviteEmails() {
   if (!$('inv-email-body').dataset.dirty) $('inv-email-body').value = inviteEmailTemplate.body;
   renderInviteTemplatePicker();
   renderInviteEmailCards();
+}
+
+// Reconcile Outlook before either reporting status or creating drafts. This is
+// deliberately shared: requiring a separate "check what has been sent" click
+// made the create action capable of recreating every previously approved email
+// after one new artist was added.
+async function refreshInviteOutlookStates(accessToken, drafts, onProgress = () => {}) {
+  const known = (drafts || []).filter((draft) => draft?.outlookDraftId);
+  const missing = [];
+  let sent = 0;
+  let recoveredCount = 0;
+  for (let index = 0; index < known.length; index++) {
+    const draft = known[index];
+    onProgress(`checking ${index + 1} of ${known.length}…`);
+    const status = await outlookDraftStatus({ accessToken, draftId: draft.outlookDraftId });
+    if (status.state === 'none') continue;
+    const sentAt = status.sentAt ? Date.parse(status.sentAt) : 0;
+    await inviteEmailPost({
+      action: 'recordOutlookState', inviteCode: draft.inviteCode,
+      state: status.state, sentAt: Number.isFinite(sentAt) ? sentAt : 0,
+    });
+    if (status.state === 'sent') sent += 1;
+    if (status.state === 'missing') missing.push(draft);
+  }
+  if (missing.length) {
+    onProgress(`checking Sent Items for ${missing.length} moved message${missing.length === 1 ? '' : 's'}…`);
+    const recovered = await outlookSentInvites({
+      accessToken, inviteCodes: missing.map((draft) => draft.inviteCode),
+    });
+    for (const draft of missing) {
+      if (!recovered.has(draft.inviteCode)) continue;
+      const parsed = recovered.get(draft.inviteCode) ? Date.parse(recovered.get(draft.inviteCode)) : 0;
+      await inviteEmailPost({
+        action: 'recordOutlookState', inviteCode: draft.inviteCode,
+        state: 'sent', sentAt: Number.isFinite(parsed) ? parsed : 0,
+      });
+      sent += 1;
+      recoveredCount += 1;
+    }
+  }
+  return { checked: known.length, sent, unresolved: missing.length - recoveredCount };
 }
 
 function renderInviteTemplatePicker(selectedId = $('inv-template-picker').value) {
@@ -5889,45 +5951,14 @@ function wireInvites() {
         clientId: outlookClientId,
         redirectUri: `${location.origin}/outlook-callback.html`,
       });
-      let sent = 0;
-      let checked = 0;
-      const missing = [];
-      let recoveredCount = 0;
-      for (const draft of known) {
-        checked += 1;
-        $('inv-outlook-status').textContent = `checking ${checked} of ${known.length}…`;
-        const status = await outlookDraftStatus({ accessToken, draftId: draft.outlookDraftId });
-        if (status.state === 'none') continue;
-        const sentAt = status.sentAt ? Date.parse(status.sentAt) : 0;
-        await inviteEmailPost({
-          action: 'recordOutlookState', inviteCode: draft.inviteCode,
-          state: status.state, sentAt: Number.isFinite(sentAt) ? sentAt : 0,
-        });
-        if (status.state === 'sent') sent += 1;
-        if (status.state === 'missing') missing.push(draft);
-      }
-      if (missing.length) {
-        $('inv-outlook-status').textContent = `checking Sent Items for ${missing.length} moved message${missing.length === 1 ? '' : 's'}…`;
-        const recovered = await outlookSentInvites({
-          accessToken, inviteCodes: missing.map((draft) => draft.inviteCode),
-        });
-        for (const draft of missing) {
-          if (!recovered.has(draft.inviteCode)) continue;
-          const parsed = recovered.get(draft.inviteCode) ? Date.parse(recovered.get(draft.inviteCode)) : 0;
-          await inviteEmailPost({
-            action: 'recordOutlookState', inviteCode: draft.inviteCode,
-            state: 'sent', sentAt: Number.isFinite(parsed) ? parsed : 0,
-          });
-          sent += 1;
-          recoveredCount += 1;
-        }
-      }
+      const result = await refreshInviteOutlookStates(
+        accessToken, known, (message) => { $('inv-outlook-status').textContent = message; },
+      );
       await renderInviteEmails();
-      const unresolved = missing.length - recoveredCount;
-      $('inv-outlook-status').textContent = sent
-        ? `${sent} of ${known.length} confirmed sent, and put away${unresolved ? ` · ${unresolved} could not be confirmed` : ''}`
-        : unresolved
-          ? `could not confirm ${unresolved} moved message${unresolved === 1 ? '' : 's'}; each may have been sent or deleted`
+      $('inv-outlook-status').textContent = result.sent
+        ? `${result.sent} of ${result.checked} confirmed sent, and put away${result.unresolved ? ` · ${result.unresolved} could not be confirmed` : ''}`
+        : result.unresolved
+          ? `could not confirm ${result.unresolved} moved message${result.unresolved === 1 ? '' : 's'}; each may have been sent or deleted`
           : `none of the ${known.length} have been sent yet`;
     } catch (error) {
       $('inv-outlook-status').textContent = error.message;
@@ -5987,10 +6018,7 @@ function wireInvites() {
     button.disabled = false;
   });
   $('inv-outlook').addEventListener('click', async () => {
-    const approved = inviteRows.filter((invite) => {
-      const draft = inviteEmailDrafts.get(invite.code);
-      return invite.state === 'open' && invite.email?.includes('@') && draft?.reviewState === 'approved';
-    });
+    let approved = outlookReadyInvites(inviteRows, inviteEmailDrafts);
     if (!approved.length) { showFlash('approve at least one email first'); return; }
     if ($('inv-email-list').querySelector('.inv-email-card.dirty')) {
       showFlash('save or discard every open edit before creating Outlook drafts');
@@ -6009,6 +6037,19 @@ function wireInvites() {
         clientId: outlookClientId,
         redirectUri: `${location.origin}/outlook-callback.html`,
       }));
+      const known = approved.map((invite) => inviteEmailDrafts.get(invite.code))
+        .filter((draft) => draft?.outlookDraftId);
+      if (known.length) {
+        await refreshInviteOutlookStates(
+          accessToken, known, (message) => { $('inv-outlook-status').textContent = message; },
+        );
+        await renderInviteEmails();
+        approved = outlookReadyInvites(inviteRows, inviteEmailDrafts);
+      }
+      if (!approved.length) {
+        $('inv-outlook-status').textContent = 'Those approved emails have already been sent. No new drafts were created.';
+        return;
+      }
       let completed = 0;
       for (const invite of approved) {
         const draft = inviteEmailDrafts.get(invite.code);
@@ -6151,13 +6192,20 @@ async function markRead(ids) {
 // Stay in the app rather than reloading it: the href is written server-side as
 // a real link so it works from an email too, and here we just read it.
 function openNotification(n) {
-  if (!n.read) { n.read = true; markRead([n.id]); renderNotifList(); }
+  // Profile setup is a standing task, not a one-time event. It stays unread and
+  // keeps the bell blue until the deferred profile sequence is completed.
+  if (!n.read && n.kind !== 'profile_setup') {
+    n.read = true;
+    markRead([n.id]);
+    renderNotifList();
+  }
   closeNotifPop();
   if (!n.href) return;
   let u;
   try { u = new URL(n.href, location.origin); } catch { return; }
   const tab = u.searchParams.get('tab');
   const work = u.searchParams.get('work');
+  const profile = u.searchParams.get('profile');
   // Backstage has sub-tabs and opens on analytics. Notifications have been
   // linking to ?admin=moderation since v26 and nothing read it, so every report
   // notification landed on the visitor charts and left the reader to find the
@@ -6166,6 +6214,7 @@ function openNotification(n) {
   if (sub) adminSub = sub;
   if (tab) switchTab(tab);
   if (sub && tab === 'admin') showAdminSub(sub);
+  if (profile) startWizard(profile);
   if (work) {
     const it = exploreItems().find((o) => String(o.id) === work);
     if (it) openArtPop(it);
@@ -6217,7 +6266,7 @@ function initNotifications() {
   $('notif-pop').addEventListener('click', (e) => { if (e.target.id === 'notif-pop') closeNotifPop(); });
   $('notif-read-all').addEventListener('click', async () => {
     await markRead('all');
-    notif.items.forEach((n) => { n.read = true; });
+    notif.items.forEach((n) => { if (n.kind !== 'profile_setup') n.read = true; });
     renderNotifList();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && notif.open) closeNotifPop(); });
@@ -6239,25 +6288,30 @@ const anRows = (id, items, fmt) => {
 };
 
 async function renderAnalytics() {
+  const seq = ++anRenderSeq;
   let d;
   try {
-    const r = await fetch(`/api/analytics?window=${encodeURIComponent(anWindow)}${anShowBots ? '&bots=show' : ''}`);
+    const params = new URLSearchParams({ window: anWindow });
+    if (anShowBots) params.set('bots', 'show');
+    if (!anHideOwn) params.set('own', 'show');
+    const r = await fetch(`/api/analytics?${params}`);
     if (!r.ok) return;
     d = await r.json();
   } catch { return; }
+  if (seq !== anRenderSeq) return;
   const s = d.summary || {};
   const bc = $('an-botcount');
   if (bc) {
     const parts = [];
-    if (s.botHits) parts.push(`${s.botVisitors} bot${s.botVisitors === 1 ? '' : 's'} · ${s.botHits} hits`);
-    if (s.hiddenHits) parts.push(`${s.hiddenVisitors} manually hidden · ${s.hiddenHits} hits`);
-    if (s.ownHits) parts.push(`${s.ownVisitors} of your own browsers · ${s.ownHits} hits`);
+    if (s.botHits) parts.push(`${s.botVisitors} bot${s.botVisitors === 1 ? '' : 's'} · ${s.botHits} hits ${anShowBots ? 'shown' : 'hidden'}`);
+    if (s.hiddenHits) parts.push(`${s.hiddenVisitors} manually hidden · ${s.hiddenHits} hits ${anShowBots ? 'shown' : 'hidden'}`);
+    if (s.ownHits) parts.push(`${s.ownVisitors} of your own browsers · ${s.ownHits} hits ${anHideOwn ? 'hidden' : 'shown'}`);
     bc.textContent = parts.length
-      ? `${parts.join(', ')} (${anShowBots ? 'shown' : 'hidden'})`
-      : 'no bots detected';
+      ? parts.join(' · ')
+      : 'no bots or hidden visits detected';
     // Fail closed: without schema_v39 the "that's me" filter is not running at
     // all, and the numbers below silently include our own browsing.
-    if (d.ownFilter === false) bc.textContent += ' · your own visits are NOT filtered (schema_v39 not applied)';
+    if (d.ownVisitorSupport === false) bc.textContent += ' · your own visits cannot be identified (schema_v39 not applied)';
   }
   const pb = $('an-purgebots');
   if (pb) pb.hidden = !s.botHits;
@@ -10298,9 +10352,8 @@ const {
   },
   onAdminSession: () => {
     // First send one authenticated batch so /api/track can claim this browser
-    // (including its pre-sign-in activity), then stop this device from adding
-    // anything else. On every fresh admin session this restores the safe
-    // default even if the checkbox was deliberately unticked last time.
+    // (including its pre-sign-in activity). Future owner activity stays off by
+    // default, but an explicit "Track this browser" preference survives sign-in.
     analytics.claimOwnSession();
   },
 });

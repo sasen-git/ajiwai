@@ -266,6 +266,29 @@ export async function onRequestPost(context) {
     return json({ ok: true });
   }
 
+  if (body.action === 'reopenEmail') {
+    const draft = await context.env.DB.prepare(
+      'SELECT outlook_sent_at FROM invite_email_drafts WHERE invite_code = ?').bind(code).first();
+    if (!draft?.outlook_sent_at) {
+      return json({ error: 'this invitation email has not been confirmed sent' }, 409);
+    }
+    // This is the deliberate boundary between the completed email and a new
+    // outreach attempt. Keep the personalized words as a starting point, but
+    // clear every piece of active Outlook bookkeeping so the next approval
+    // creates a fresh draft rather than trying to edit the sent message.
+    await context.env.DB.prepare(
+      `UPDATE invite_email_drafts
+          SET review_state = 'editing', outlook_draft_id = '',
+              outlook_fingerprint = '', outlook_drafted_at = NULL,
+              outlook_sent_at = NULL, outlook_checked_at = NULL,
+              hidden_at = NULL, updated_by = ?, updated_at = ?
+        WHERE invite_code = ?`)
+      .bind(gate.user.id, now, code).run();
+    const reopened = await context.env.DB.prepare(
+      'SELECT * FROM invite_email_drafts WHERE invite_code = ?').bind(code).first();
+    return json({ ok: true, draft: asDraft(reopened) });
+  }
+
   if (body.action === 'hideEmail' || body.action === 'restoreEmail') {
     await context.env.DB.prepare(
       'UPDATE invite_email_drafts SET hidden_at = ?, updated_by = ?, updated_at = ? WHERE invite_code = ?')

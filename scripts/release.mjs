@@ -35,6 +35,7 @@ const TESTS = [
   'test:invite-email',
   'test:room',
   'test:profile',
+  'test:profile-setup',
   'test:welcome-tour',
   'test:filter',
   'test:taxonomy',

@@ -2,6 +2,9 @@ import { currentUser, publicUser, json } from '../lib/session.js';
 import { mergePubSections } from '../../js/pub-sections.js';
 import { TERMS_VERSION, REQUIRED_KEYS, termsHash } from '../../js/terms-text.js';
 import { checkComment } from '../../js/contact-filter.js';
+import {
+  artistBasicsComplete, artistPracticeComplete, withProfileSetup,
+} from '../../js/profile-setup.js';
 
 const clip = (v, n) => String(v ?? '').slice(0, n).trim();
 const VIS = ['show', 'discover', 'private'];
@@ -136,6 +139,23 @@ export async function onRequestPost(context) {
     };
     await db.prepare('UPDATE users SET prefs = ? WHERE id = ?')
       .bind(JSON.stringify(p), user.id).run();
+
+  } else if (section === 'profileSetup') {
+    if (!(user.roles || '').split(',').includes('artist')) {
+      return json({ error: 'artist profile setup is only available to artists' }, 403);
+    }
+    const state = body.state === 'complete' ? 'complete'
+      : body.state === 'deferred' ? 'deferred' : '';
+    if (!state) return json({ error: 'unknown profile setup state' }, 400);
+    if (!artistBasicsComplete(user)) {
+      return json({ error: 'finish your basic profile before continuing' }, 409);
+    }
+    if (state === 'complete' && !artistPracticeComplete(user)) {
+      return json({ error: 'finish the required details about your practice first' }, 409);
+    }
+    const prefs = withProfileSetup(user.prefs, state);
+    await db.prepare('UPDATE users SET prefs = ? WHERE id = ?')
+      .bind(JSON.stringify(prefs), user.id).run();
 
   } else if (section === 'pins') {
     // Pinned saves and pinned artists: they hold the top of the Studio's Saved

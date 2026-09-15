@@ -4,7 +4,7 @@ import { Miniflare } from 'miniflare';
 import { makeSession } from '../functions/lib/session.js';
 import {
   INVITE_SIGNATURE_HTML, SIGNATURE_TOKEN, countHiddenDrafts, countSentDrafts, emailHtmlWithSignature, inviteDraftState,
-  visibleInviteDrafts,
+  outlookReadyInvites, visibleInviteDrafts,
   inviteMessageFingerprint, inviteUrl, mergeInviteTemplate,
   renderInviteMessage, textEmailToHtml, unresolvedInviteTokens,
 } from '../js/invite-email.js';
@@ -274,6 +274,27 @@ test('artists not being emailed are put away without affecting sent-email histor
     ['A', 'B', 'C']);
   assert.equal(countHiddenDrafts(rows), 1);
   assert.equal(countHiddenDrafts(null), 0);
+});
+
+test('Outlook receives only the active working list, never previously sent artists', () => {
+  const invites = [
+    { code: 'NEW', state: 'open', email: 'new@example.com' },
+    { code: 'SENT', state: 'open', email: 'sent@example.com' },
+    { code: 'HIDDEN', state: 'open', email: 'hidden@example.com' },
+    { code: 'EDITING', state: 'open', email: 'editing@example.com' },
+    { code: 'USED', state: 'used', email: 'used@example.com' },
+  ];
+  const drafts = new Map([
+    ['NEW', { reviewState: 'approved' }],
+    ['SENT', { reviewState: 'approved', outlookSentAt: 1788400000000 }],
+    ['HIDDEN', { reviewState: 'approved', hiddenAt: 1788400000000 }],
+    ['EDITING', { reviewState: 'editing' }],
+    ['USED', { reviewState: 'approved' }],
+  ]);
+  assert.deepEqual(outlookReadyInvites(invites, drafts).map((invite) => invite.code), ['NEW'],
+    'adding one artist must not recreate drafts for the sent or put-away history');
+  assert.deepEqual(outlookReadyInvites(invites, Object.fromEntries(drafts)).map((invite) => invite.code), ['NEW']);
+  assert.deepEqual(outlookReadyInvites(null, drafts), []);
 });
 
 test('the signature token, and only it, signs a draft', () => {
@@ -711,6 +732,25 @@ await test('Outlook bookkeeping accepts only the approved message fingerprint', 
     .bind(inviteCode).first();
   assert.equal(row.outlook_draft_id, 'AAMk-draft-1');
   assert.equal(row.outlook_fingerprint, fingerprint);
+});
+
+await test('only an explicit action returns a sent artist to the email working list', async () => {
+  const before = await db.prepare(
+    'SELECT personal_note, subject, body, outlook_sent_at FROM invite_email_drafts WHERE invite_code=?')
+    .bind(inviteCode).first();
+  assert.ok(before.outlook_sent_at, 'the fixture is confirmed sent before it can be reopened');
+  const result = await call(inviteEmailsPost, { action: 'reopenEmail', inviteCode });
+  assert.equal(result.response.status, 200, result.data.error);
+  assert.equal(result.data.draft.reviewState, 'editing');
+  assert.equal(result.data.draft.outlookSentAt, null);
+  assert.equal(result.data.draft.outlookDraftId, '');
+  assert.equal(result.data.draft.hiddenAt, null);
+  assert.equal(result.data.draft.personalNote, before.personal_note);
+  assert.equal(result.data.draft.subject, before.subject);
+  assert.equal(result.data.draft.body, before.body, 'the prior wording remains as an editable starting point');
+
+  const repeated = await call(inviteEmailsPost, { action: 'reopenEmail', inviteCode });
+  assert.equal(repeated.response.status, 409, 'an ordinary working email cannot be reopened accidentally');
 });
 
 await test('the invitation-email API is admin-only', async () => {
