@@ -4,6 +4,7 @@ import { newInviteCode, normalizeCode } from '../lib/invites.js';
 // Admin-only invite management for the artist drive.
 //   GET  /api/invites                     -> every code with its redemption state
 //   POST { action:'create', count, label?, email?, note?, role?, expiresDays? }
+//   POST { action:'updateNote', code, note } (private admin note)
 //   POST { action:'revoke', code }
 //   POST { action:'restore', code }
 //   POST { action:'decline'|'archive'|'unarchive', code }
@@ -26,6 +27,7 @@ export async function onRequestGet(context) {
             r.user_id AS redeemed_by,
             r.at      AS redeemed_at,
             u.email   AS redeemed_email,
+            u.name    AS redeemed_name,
             u.roles   AS redeemed_roles
        FROM invites i
        LEFT JOIN invite_redemptions r ON r.code = i.code
@@ -53,6 +55,7 @@ export async function onRequestGet(context) {
         : i.uses >= i.max_uses ? 'used' : 'open',
     redeemedBy: i.redeemed_by || '',
     redeemedEmail: i.redeemed_email || '',
+    redeemedName: i.redeemed_name || '',
     redeemedAt: i.redeemed_at || null,
     // The roles they actually chose, not a boolean. `joinedAsArtist` flattened
     // "buyer,artist" into one ARTIST badge, which reads as "they signed up as
@@ -161,35 +164,61 @@ export async function onRequestPost(context) {
   }
 
   if (body.action === 'create') {
-    const count = Math.min(200, Math.max(1, Number(body.count) || 1));
+    const count = body.count === undefined ? 1 : Number(body.count);
+    if (!Number.isInteger(count) || count < 1 || count > 200) {
+      return json({ error: 'choose between 1 and 200 invitations' }, 400);
+    }
     const role = body.role === 'buyer' ? 'buyer' : 'artist';
     const maxUses = Math.min(500, Math.max(1, Number(body.maxUses) || 1));
     const days = Number(body.expiresDays);
     const expiresAt = Number.isFinite(days) && days > 0
       ? Date.now() + days * 86400 * 1000 : null;
     const now = Date.now();
-    const made = [];
-    for (let i = 0; i < count; i++) {
-      // Collisions are vanishingly unlikely (27^8) but a PK clash would throw,
-      // so retry a few times rather than failing the whole batch.
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const code = newInviteCode();
-        try {
-          await env.DB.prepare(
-            `INSERT INTO invites (code, label, email, role, max_uses, uses,
-                                  expires_at, note, created_by, created_at)
-             VALUES (?,?,?,?,?,0,?,?,?,?)`)
-            .bind(code, clip(body.label, 120), String(body.email || '').trim().toLowerCase(),
-              role, maxUses, expiresAt, clip(body.note, 300), gate.user.id, now)
-            .run();
-          made.push(code);
-          break;
-        } catch (e) {
-          if (attempt === 4) return json({ error: 'could not generate codes' }, 500);
+    // Ten rows use 90 bound parameters. Even 200 cards need only 20 queries,
+    // below D1's per-invocation query limit on the free plan. The single batch
+    // is transactional, so a database error cannot leave half a printed batch.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const made = Array.from({ length: count }, () => newInviteCode());
+      const statements = [];
+      for (let start = 0; start < made.length; start += 10) {
+        const group = made.slice(start, start + 10);
+        statements.push(env.DB.prepare(
+          `INSERT INTO invites (code, label, email, role, max_uses, uses,
+                                expires_at, note, created_by, created_at)
+           VALUES ${group.map(() => '(?,?,?,?,?,0,?,?,?,?)').join(',')}`)
+          .bind(...group.flatMap((code) => [
+            code, clip(body.label, 120), String(body.email || '').trim().toLowerCase(),
+            role, maxUses, expiresAt, clip(body.note, 300), gate.user.id, now,
+          ])));
+      }
+      try {
+        await env.DB.batch(statements);
+        return json({ created: made });
+      } catch (error) {
+        // Only a random-code collision is retryable. Other database failures
+        // need an explicit error, rather than another uncertain write attempt.
+        if (!String(error?.message || error).includes('UNIQUE constraint failed: invites.code')) {
+          return json({ error: 'could not generate codes' }, 500);
         }
       }
     }
-    return json({ created: made });
+    return json({ error: 'could not generate unique codes' }, 500);
+  }
+
+  if (body.action === 'updateNote') {
+    const code = normalizeCode(body.code);
+    if (typeof body.note !== 'string' || body.note.length > 300) {
+      return json({ error: 'keep the private note to 300 characters or fewer' }, 400);
+    }
+    const found = await env.DB.prepare('SELECT code FROM invites WHERE code = ?')
+      .bind(code).first();
+    if (!found) return json({ error: 'no such code' }, 404);
+    const note = body.note.trim();
+    // A private note never changes the printed code or its redemption state,
+    // and is separate from personal_note in outgoing invitation email drafts.
+    await env.DB.prepare('UPDATE invites SET note = ? WHERE code = ?')
+      .bind(note, code).run();
+    return json({ ok: true, code, note });
   }
 
   if (['revoke', 'restore', 'decline', 'archive', 'unarchive'].includes(body.action)) {

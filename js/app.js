@@ -20,7 +20,7 @@ import {
   visibleInviteDrafts,
 } from './invite-email.js?v=1';
 import {
-  filterInvites, inviteBatches, inviteRangeLabel, paginateInvites,
+  filterInvites, inviteBatches, inviteRangeLabel, inviteRecipient, paginateInvites,
 } from './invite-list.js?v=1';
 import {
   SHARE_SVG, artistShareUrl, copyShareLink, createStorefrontController,
@@ -34,7 +34,7 @@ import {
 import { createAuthController } from './auth-controller.js?v=1';
 import { createProfileController } from './profile-controller.js?v=1';
 import { createWelcomeTourController } from './welcome-tour-controller.js?v=1';
-import { resendInviteContacts, resendInviteCsv } from './invite-export.js?v=1';
+import { inviteAuditCsv, resendInviteContacts, resendInviteCsv } from './invite-export.js?v=1';
 import {
   inviteDraftState, inviteMessageFingerprint, renderInviteMessage,
 } from './invite-email.js?v=1';
@@ -5319,7 +5319,8 @@ function renderInviteTable() {
         <th>activated</th><th>artist ref</th><th></th>
       </tr></thead>
       <tbody>${page.rows.map((i) => {
-        const who = i.name || i.label || '';
+        const recipient = inviteRecipient(i);
+        const who = recipient.name;
         // the reference id is the users.id — the same key the analytics tab
         // shows against a visit, so a code can be traced to real activity
         const ref = i.redeemedBy || '';
@@ -5336,9 +5337,19 @@ function renderInviteTable() {
                 : [];
         return `
         <tr class="inv-${i.state}">
-          <td>${esc(who) || '<em>—</em>'}${i.label && i.label !== who
-      ? `<small class="inv-batch-label">${esc(i.label)}</small>` : ''}</td>
-          <td>${esc(i.email || i.redeemedEmail || '') || '<em>—</em>'}</td>
+          <td>${esc(who) || '<em>unassigned</em>'}${i.label
+      ? `<small class="inv-batch-label">${esc(i.label)}</small>` : ''}
+            <details class="inv-note">
+              <summary>${i.note ? `private note: ${esc(i.note.slice(0, 70))}${i.note.length > 70 ? '…' : ''}` : 'add private note'}</summary>
+              <form data-inv-note="${esc(i.code)}">
+                <textarea name="note" rows="3" maxlength="300"
+                  aria-label="Private note for ${esc(i.code)}">${esc(i.note || '')}</textarea>
+                <button class="ghost-btn" type="submit">save note</button>
+                <span role="status" aria-live="polite"></span>
+              </form>
+            </details>
+          </td>
+          <td>${esc(recipient.email) || '<em>—</em>'}</td>
           <td><code>${esc(i.code)}</code></td>
           <td>${i.redeemedAt
             ? `<span class="inv-yes">✓ ${esc(invDay(i.redeemedAt))}</span>`
@@ -5353,8 +5364,11 @@ function renderInviteTable() {
       }).join('')}</tbody>
     </table>` : `<p class="pf-empty">${narrowed
       ? 'no codes match that search'
-      : 'no codes yet: add people above and generate'}</p>`;
+      : 'no codes yet: generate blank invites or add people above'}</p>`;
 
+  $('inv-list').querySelectorAll('[data-inv-note]').forEach((form) => {
+    form.addEventListener('submit', saveInviteNote);
+  });
   $('inv-list').querySelectorAll('[data-inv]').forEach((b) => {
     b.addEventListener('click', async () => {
       b.disabled = true;
@@ -5732,7 +5746,88 @@ function readInvPeople() {
   })).filter((p) => p.name || p.email);
 }
 
+// Blank cards keep recipient fields empty until an account redeems them.
+async function createBlankInvites(event) {
+  event.preventDefault();
+  const btn = $('inv-blank-make');
+  if (btn.disabled) return;
+  const count = Number($('inv-blank-count').value);
+  const days = Number($('inv-blank-days').value);
+  const status = $('inv-blank-status');
+  if (!Number.isInteger(count) || count < 1 || count > 200
+    || !Number.isInteger(days) || days < 0) {
+    status.textContent = 'Choose 1–200 codes and a whole number of days (0 means no expiry).';
+    status.className = 'inv-create-status error';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'generating…';
+  status.textContent = 'generating codes…';
+  status.className = 'inv-create-status';
+  let created = false;
+  try {
+    const response = await fetch('/api/invites', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create', count, maxUses: 1, role: 'artist',
+        label: $('inv-blank-label').value.trim(),
+        note: $('inv-blank-note').value.trim(),
+        expiresDays: days || null,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'could not generate those codes');
+    created = true;
+    status.textContent = `${data.created.length} blank invite${data.created.length === 1 ? '' : 's'} generated. Each code can be used once.`;
+    status.className = 'inv-create-status saved';
+    await renderInvites();
+  } catch (error) {
+    status.textContent = created
+      ? 'The codes were created, but the list could not refresh. Reload this page to see them.'
+      : `${error.message}. Refresh the invite list before trying again; some codes may have been created.`;
+    status.className = 'inv-create-status error';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'generate blank invites';
+  }
+}
+
+async function saveInviteNote(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const btn = form.querySelector('button');
+  if (btn.disabled) return;
+  const status = form.querySelector('[role="status"]');
+  btn.disabled = true;
+  status.textContent = 'saving…';
+  try {
+    const response = await fetch('/api/invites', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: 'updateNote', code: form.dataset.invNote,
+        note: form.elements.note.value,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'could not save the note');
+    for (const row of inviteRows) if (row.code === data.code) row.note = data.note;
+    form.elements.note.value = data.note;
+    const summary = form.closest('details').querySelector('summary');
+    summary.textContent = data.note
+      ? `private note: ${data.note.slice(0, 70)}${data.note.length > 70 ? '…' : ''}`
+      : 'add private note';
+    status.textContent = 'saved';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function wireInvites() {
+  $('inv-blank-form').addEventListener('submit', createBlankInvites);
   addInvRow();
   restoreInvEntryDraft();
 
@@ -5814,13 +5909,7 @@ function wireInvites() {
 
   // A spreadsheet of who was invited, who activated, and their artist ref.
   $('inv-export').addEventListener('click', () => {
-    const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const csv = [['name', 'email', 'code', 'state', 'activated_on', 'artist_ref', 'is_artist']
-      .join(','), ...inviteRows.map((i) => [
-      q(i.name || i.label), q(i.email || i.redeemedEmail), q(i.code), q(i.state),
-      q(i.redeemedAt ? new Date(i.redeemedAt).toISOString().slice(0, 10) : ''),
-      q(i.redeemedBy), q((i.redeemedRoles || []).join(' + ') || (i.joinedAsArtist ? 'artist' : '')),
-    ].join(','))].join('\n');
+    const csv = inviteAuditCsv(inviteRows, location.origin);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = `ajiwai-invites-${new Date().toISOString().slice(0, 10)}.csv`;

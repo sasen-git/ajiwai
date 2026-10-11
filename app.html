@@ -920,8 +920,27 @@
 
       <div id="admin-invites" hidden>
         <h2 class="view-title">Invites</h2>
-        <p class="inv-lede">Add the people you're inviting. Each one gets their own
-          single-use code, so you can see exactly who signed up and chase who didn't.</p>
+        <h3>Invites to hand out</h3>
+        <p class="inv-lede">Generate single-use codes before you know who will receive them.
+          Their name and email appear here after they join. Private notes are only visible to admins.</p>
+        <form id="inv-blank-form" class="inv-blank-form">
+          <div class="inv-make">
+            <label><span>number of codes</span>
+              <input id="inv-blank-count" type="number" min="1" max="200" step="1" value="100" required></label>
+            <label><span>batch label (optional)</span>
+              <input id="inv-blank-label" type="text" placeholder="Printed cards" maxlength="120"></label>
+            <label><span>expires in days (0 = no expiry)</span>
+              <input id="inv-blank-days" type="number" min="0" step="1" value="0" required></label>
+          </div>
+          <label class="inv-blank-note"><span>private note for this batch (optional)</span>
+            <textarea id="inv-blank-note" rows="2" maxlength="300"
+              placeholder="You can edit each code's note later"></textarea></label>
+          <button id="inv-blank-make" class="btn small solid" type="submit">generate blank invites</button>
+          <p id="inv-blank-status" class="inv-create-status" role="status" aria-live="polite"></p>
+        </form>
+        <h3>Invites for named people</h3>
+        <p class="inv-lede">Add a name or email for personal outreach.
+          Providing an email restricts that invitation to that address.</p>
         <table class="inv-new" id="inv-new">
           <thead><tr><th>name</th><th>email</th><th>personal note</th><th></th></tr></thead>
           <tbody id="inv-new-rows"></tbody>
@@ -948,7 +967,7 @@
         </div>
         <div class="inv-filters">
           <label class="inv-search"><span class="sr-only">search codes</span>
-            <input id="inv-search" type="search" placeholder="search by name, email or code"
+            <input id="inv-search" type="search" placeholder="search by name, email, note or code"
               autocomplete="off" maxlength="120"></label>
           <label><span class="sr-only">show</span>
             <select id="inv-state">

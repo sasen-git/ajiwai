@@ -18,8 +18,18 @@ export const INVITE_STATES = ['all', 'open', 'used', 'revoked', 'expired', 'decl
 export function matchesInviteQuery(row, query) {
   const needle = String(query ?? '').trim().toLowerCase();
   if (!needle) return true;
-  return [row?.name, row?.label, row?.email, row?.redeemedEmail, row?.code]
+  return [row?.name, row?.label, row?.email, row?.redeemedName, row?.redeemedEmail,
+    row?.note, row?.code]
     .some((field) => String(field ?? '').toLowerCase().includes(needle));
+}
+
+// Keep the original intended recipient intact; display the account that actually
+// redeemed the code once there is one. A batch label is never a person's name.
+export function inviteRecipient(row) {
+  return {
+    name: row?.redeemedName || row?.name || '',
+    email: row?.redeemedEmail || row?.email || '',
+  };
 }
 
 export function inviteBatches(rows) {

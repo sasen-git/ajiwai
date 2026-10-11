@@ -184,6 +184,28 @@ proves the new endpoint deployed and is protected.
 
 ## Step 5 — Generate and send the codes
 
+### Print invitation cards
+
+Use **Backstage → Invites → Invites to hand out** to generate 1–200 blank,
+single-use codes. Name and email are not required. A batch label and private
+note are optional; each code's private note can be edited later in the list.
+Private notes are separate from the personal sentences used in invitation emails.
+
+Printed-card invites default to **0 days (no expiry)**. Each code stays the
+same when its note changes or a person signs up, so its printed QR remains valid
+until the code is used, revoked or reaches an expiry you selected.
+
+The list displays **unassigned** until there is a named recipient or redeemed
+account. After signup, it shows the account's current display name and email,
+alongside the original batch and private note. Search includes private notes
+and the redeemed name.
+
+**download CSV** includes `invite_url`, `private_note`, `batch`,
+`expires_on` and `restricted_email`. For unrestricted cards, choose open
+invitations with an empty `restricted_email` and check the expiry. The complete
+CSV is an admin reference; only the QR artwork goes to the printer. The separate
+**Resend invite CSV** continues to include only invitations addressed to an email.
+
 The Invites tab is a contact list, not a pile of anonymous codes. Type each
 person's name and email (or press **paste a list** and drop in
 `Name, email@example.com` lines), then **generate codes**. Each person gets their

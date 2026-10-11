@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Find art that fits your space \u2014 phase 1 demo",
+  "description": "Find art that fits your space — phase 1 demo",
   "scripts": {
     "catalog": "node scripts/build-catalog.mjs",
     "profiles": "node scripts/build-profiles.mjs",
@@ -32,7 +32,8 @@
     "test:listing-media": "node scripts/test-listing-media.mjs",
     "test:save-queue": "node scripts/test-save-queue.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "claude:pull": "node scripts/pull-claude-queue.mjs"
+    "claude:pull": "node scripts/pull-claude-queue.mjs",
+    "test:invite-cards": "node scripts/test-invite-cards.mjs"
   },
   "devDependencies": {
     "onnxruntime-web": "^1.27.0",
