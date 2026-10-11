@@ -32,6 +32,7 @@ const TESTS = [
   'test:auth',
   'test:invite-export',
   'test:invite-list',
+  'test:invite-cards',
   'test:invite-email',
   'test:room',
   'test:profile',

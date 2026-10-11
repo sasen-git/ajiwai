@@ -417,7 +417,9 @@ const env = {
   OUTLOOK_CLIENT_ID: 'public-outlook-client-id',
 };
 for (const sql of [
-  `CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT, roles TEXT DEFAULT '')`,
+  `CREATE TABLE users (
+    id TEXT PRIMARY KEY, email TEXT, name TEXT DEFAULT '', roles TEXT DEFAULT ''
+  )`,
   `CREATE TABLE invites (
     code TEXT PRIMARY KEY, name TEXT DEFAULT '', label TEXT DEFAULT '', email TEXT DEFAULT '',
     role TEXT DEFAULT 'artist', max_uses INTEGER NOT NULL DEFAULT 1,
@@ -514,6 +516,50 @@ await test('an oversized batch is refused instead of silently dropping the tail'
   assert.equal(after.n, before.n, 'refusal leaves the invite list untouched');
 });
 
+await test('a real D1 transaction creates 100 distinct, unrestricted card invites', async () => {
+  const label = 'printed cards integration';
+  const { response, data } = await call(invitesPost, {
+    action: 'create', count: 100, label, role: 'artist', maxUses: 1, expiresDays: null,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(data.created.length, 100);
+  assert.equal(new Set(data.created).size, 100);
+
+  const stored = await db.prepare(
+    `SELECT code, email, role, max_uses, uses, expires_at
+       FROM invites WHERE label = ? ORDER BY code`).bind(label).all();
+  assert.equal(stored.results.length, 100);
+  for (const row of stored.results) {
+    assert.equal(row.email, '');
+    assert.equal(row.role, 'artist');
+    assert.equal(row.max_uses, 1);
+    assert.equal(row.uses, 0);
+    assert.equal(row.expires_at, null);
+  }
+
+  const code = data.created[0];
+  let changed = await call(invitesPost, {
+    action: 'updateNote', code, note: 'Handed out at a studio visit',
+  });
+  assert.equal(changed.response.status, 200);
+  assert.equal(changed.data.note, 'Handed out at a studio visit');
+  assert.equal((await db.prepare('SELECT note FROM invites WHERE code = ?').bind(code).first()).note,
+    'Handed out at a studio visit');
+
+  await db.prepare('INSERT INTO users (id, email, name, roles) VALUES (?,?,?,?)')
+    .bind('card-artist', 'card@example.test', 'Card Artist', 'artist').run();
+  await db.batch([
+    db.prepare('INSERT INTO invite_redemptions (code, user_id, at) VALUES (?,?,?)')
+      .bind(code, 'card-artist', Date.now()),
+    db.prepare('UPDATE invites SET uses = 1 WHERE code = ?').bind(code),
+  ]);
+  const loaded = await call(invitesGet);
+  const redeemed = loaded.data.invites.find((invite) => invite.code === code);
+  assert.equal(redeemed.state, 'used');
+  assert.equal(redeemed.redeemedName, 'Card Artist');
+  assert.equal(redeemed.redeemedEmail, 'card@example.test');
+});
+
 await test('declined and deleted invitations move through reversible folders', async () => {
   const created = await call(invitesPost, {
     action: 'createNamed', label: 'folder test', expiresDays: 60,
@@ -552,7 +598,8 @@ await test('a live invitation must be revoked before it can be deleted', async (
 
 let inviteCode;
 await test('admin can save a template and a fully reviewed personalized email', async () => {
-  ({ inviteCode } = (await db.prepare('SELECT code AS inviteCode FROM invites').first()));
+  ({ inviteCode } = (await db.prepare(
+    "SELECT code AS inviteCode FROM invites WHERE email = 'lauren@example.com'").first()));
   let result = await call(inviteEmailsPost, {
     action: 'saveTemplate', subject: 'For {{first_name}}',
     body: 'Hi {{first_name}}\n\n{{personal_note}}\n\n{{invite_url}}',
