@@ -13,6 +13,10 @@
   } catch { /* Keep the invitation in memory when storage is unavailable. */ }
   window.ajwInviteArrival = { code, canPersist };
   url.searchParams.delete('invite');
+  // Some printed cards use /?signin=1&invite=… . A fresh invitation must open
+  // the welcome first, not the direct-sign-in shortcut. Leave ordinary
+  // ?signin=1 links untouched when no invitation was supplied.
+  url.searchParams.delete('signin');
   history.replaceState(null, '', url.pathname + url.search + url.hash);
   if (/^\/app(?:\.html)?\/?$/.test(url.pathname)) {
     // Same-origin fallback carries the code only to home, where it is scrubbed

@@ -35,6 +35,26 @@ test('direct homepage invitations are scrubbed and retained in memory', () => {
   assert.equal(r.clean, '/');
   assert.equal(r.window.ajwInviteArrival.code, 'AJW-TEST');
 });
+test('printed invitation links override direct sign-in on every supported entry page', () => {
+  for (const path of ['/', '/index.html', '/app', '/app.html']) {
+    for (const unavailable of [false, true]) {
+      const r = arrival(`https://ajiw.ai${path}?signin=1&invite=ajw-test&utm_source=card#top`, unavailable);
+      assert.equal(r.clean, `${path}?utm_source=card#top`);
+      assert.equal(r.window.ajwInviteArrival.code, 'AJW-TEST');
+      assert.equal(r.window.ajwInviteArrival.canPersist, !unavailable);
+      assert.equal(r.redirect, path.startsWith('/app')
+        ? unavailable ? '/?invite=AJW-TEST' : '/?invitation=welcome' : null);
+    }
+  }
+});
+test('ordinary direct sign-in is unchanged without a nonblank invitation', () => {
+  for (const query of ['?signin=1', '?signin=1&invite=', '?signin=1&invite=%20']) {
+    const r = arrival(`https://ajiw.ai/${query}`);
+    assert.equal(r.clean, null);
+    assert.equal(r.redirect, null);
+    assert.equal(r.window.ajwInviteArrival, undefined);
+  }
+});
 test('blocked storage retains the code through the same-origin home handoff', () => {
   const r = arrival('https://ajiw.ai/app?invite=AJW-TEST', true);
   assert.equal(r.redirect, '/?invite=AJW-TEST');

@@ -42,6 +42,40 @@ async function clean(scene) {
   await scene.ctx.close();
 }
 try {
+  for (const width of [320, 390]) {
+    const s = await scene({ viewport: { width, height: 844 } });
+    await s.page.addInitScript(() => {
+      window.__signinAppearances = 0;
+      new MutationObserver(() => {
+        const auth = document.getElementById('auth-pop');
+        if (auth && !auth.hidden) window.__signinAppearances++;
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    });
+    // Match the actual printed card, without using or consuming its real code.
+    await s.page.goto(`${base}/?signin=1&invite=AJW-FIXTURE`);
+    await s.page.locator('#invite-introduction[data-step="welcome"]').waitFor();
+    check(`${width}: printed signin-plus-invite card opens welcome before signup`,
+      !await s.page.locator('#auth-pop').isVisible() && await s.page.evaluate(() => window.__signinAppearances) === 0);
+    check(`${width}: printed card removes both transient flags`,
+      !new URL(s.page.url()).searchParams.has('signin') && !new URL(s.page.url()).searchParams.has('invite'));
+    await s.page.locator('#ii-next').click();
+    await s.page.locator('#invite-introduction[data-step="explore"]').waitFor();
+    check(`${width}: printed card can start the public tour before signup`, !await s.page.locator('#auth-pop').isVisible());
+    await s.page.locator('#ii-skip').click();
+    await s.page.locator('#auth-pop.open').waitFor();
+    const signInRequest = s.page.waitForRequest((r) => new URL(r.url()).pathname === '/api/auth/google');
+    await s.page.locator('#gsi-button').getByRole('button', { name: 'Continue with Google' }).click();
+    check(`${width}: choosing signup retains the printed invitation`, (await signInRequest).postDataJSON().inviteCode === 'AJW-FIXTURE');
+    await clean(s);
+  }
+  {
+    const s = await scene();
+    await s.page.goto(`${base}/?signin=1`);
+    await s.page.locator('#auth-pop.open').waitFor();
+    check('ordinary direct sign-in still opens sign-in without an invitation tour',
+      await s.page.locator('#invite-introduction').count() === 0);
+    await clean(s);
+  }
   {
     const s = await scene({ heroFailure: true });
     await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
@@ -80,7 +114,7 @@ try {
   }
   {
     const s = await scene({ user: { id: 'existing-fixture', roles: ['artist'], name: 'Existing Artist', termsAt: 1, prefs: {} } });
-    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
+    await s.page.goto(`${base}/?signin=1&invite=AJW-FIXTURE`);
     await s.page.locator('#account-name').waitFor();
     check('existing account is not interrupted by another invitation', await s.page.locator('#invite-introduction').count() === 0);
     check('existing account is not sent into signup', !await s.page.locator('#auth-pop').isVisible());
@@ -88,8 +122,9 @@ try {
   }
   {
     const s = await scene({ storageBlocked: true });
-    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
+    await s.page.goto(`${base}/?signin=1&invite=AJW-FIXTURE`);
     await s.page.locator('#ii-title').waitFor();
+    check('blocked storage still gives the printed card a welcome before sign-in', !await s.page.locator('#auth-pop').isVisible());
     check('blocked storage falls back to same-page signup', await s.page.locator('#ii-next-text').innerText() === 'create my account');
     check('blocked storage still scrubs the invite from the address bar', !s.page.url().includes('invite='));
     await s.page.locator('#ii-next').click();

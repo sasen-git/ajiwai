@@ -94,7 +94,8 @@ async function scenario(width, role) {
     if (path === '/api/reviews') return json({ count: 0, average: 0, reviews: [] });
     return json({});
   });
-  await page.goto(`${base}/app?invite=AJW-TEST-CARD`);
+  // Exercise both supported print formats through full signup/publication.
+  await page.goto(`${base}${role === 'artist' ? '/?signin=1&invite=AJW-TEST-CARD' : '/app?invite=AJW-TEST-CARD'}`);
   await page.locator('#ii-next').waitFor();
   check(`${width}: scan opens the actual homepage before auth`, new URL(page.url()).pathname === '/'
     && await page.locator('.hero-head').isVisible() && !await page.locator('#auth-pop').isVisible());
