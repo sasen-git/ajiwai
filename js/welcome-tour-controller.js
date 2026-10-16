@@ -1,8 +1,10 @@
-// The one-time tour shown after an invited person finishes account setup.
+// The one-time tour retained for legacy accounts and explicit local previews.
+// Compact invitation signup never opens it; its first action is the artwork.
 // Persistence belongs to the server; this controller owns only the visible
 // sequence, focus, target line and the final role-aware destination.
+import { needsOnboarding, onboardingRecord } from './onboarding.js?v=1';
 
-export function welcomeTourSteps(account = {}) {
+export function welcomeTourSteps(account = {}, { introductionSeen = false } = {}) {
   const roles = Array.isArray(account.roles) ? account.roles : [];
   const isArtist = roles.includes('artist');
   const name = String(account.name || account.artistDisplay || '').trim() || 'your name';
@@ -43,16 +45,22 @@ export function welcomeTourSteps(account = {}) {
       label: 'Ready',
       title: isArtist ? 'Start with your first artwork' : 'Start exploring your taste',
       copy: isArtist
-        ? 'Add a piece when you are ready. You can save a draft and return to it before anything is submitted.'
+        ? onboardingRecord(account).completedAt && !onboardingRecord(account).firstArtworkId
+          ? 'Start with one photo and a price. Put your piece on display now, add selling details later, and make your storefront your own.'
+          : 'Upload your work from Studio, then make your storefront your own.'
         : 'Explore original work, save what speaks to you, and let your preferences grow from there.',
       action: isArtist ? 'artist' : 'buyer',
     },
   );
-  return steps;
+  // Retain the shortened sequence for legacy accounts and manual previews.
+  // The eligibility gate below prevents either sequence after compact signup.
+  return introductionSeen ? steps.filter((step) => ['beta', 'finish'].includes(step.key)) : steps;
 }
 
 export function createWelcomeTourController({
   $, getAccount, setAccount, switchTab,
+  startFirstArtwork,
+  introductionSeen = () => false,
   query = (selector) => document.querySelector(selector),
   queryAll = (selector) => [...document.querySelectorAll(selector)],
   body = () => document.body,
@@ -79,6 +87,10 @@ export function createWelcomeTourController({
 
   function eligible(account, force) {
     return !!account && !account.demo && !!account.termsAt
+      && !needsOnboarding(account)
+      // Compact signup goes directly to creating art/discovery. Also cover
+      // accounts completed by an older build without a welcome_tour_at stamp.
+      && (force || onboardingRecord(account).version !== 1)
       && Array.isArray(account.roles) && account.roles.length > 0
       && (force || !account.welcomeTourAt);
   }
@@ -179,7 +191,7 @@ export function createWelcomeTourController({
 
   function open(account) {
     if (active) return false;
-    steps = welcomeTourSteps(account);
+    steps = welcomeTourSteps(account, { introductionSeen: introductionSeen() });
     index = 0;
     active = true;
     previousFocus = query(':focus');
@@ -229,11 +241,16 @@ export function createWelcomeTourController({
       const data = await post();
       if (data.user) setAccount?.(data.user);
       const action = steps[index]?.action;
+      const artist = getAccount()?.roles?.includes('artist');
       close();
-      if (action === 'artist') {
+      const onboarding = onboardingRecord(getAccount());
+      if (artist && startFirstArtwork && onboarding.completedAt && !onboarding.firstArtworkId) {
+        switchTab?.('studio');
+        later(startFirstArtwork, 0);
+      } else if (action === 'artist') {
         switchTab?.('studio');
         later(() => $('new-listing')?.click(), 0);
-      } else if (action === 'buyer') {
+      } else if (action === 'buyer' || (startFirstArtwork && !artist)) {
         switchTab?.('gallery');
       }
       return true;

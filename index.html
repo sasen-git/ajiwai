@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ajiwai · art that fits your space</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="js/invite-arrival.js?v=1"></script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="css/header.css?v=2">
 <link rel="stylesheet" href="css/landing-auth.css?v=1">
+<link rel="stylesheet" href="css/invite-introduction.css?v=1">
 <link rel="preconnect" href="https://accounts.google.com" crossorigin>
 <link rel="dns-prefetch" href="https://accounts.google.com">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -290,36 +293,36 @@
 <!-- The homepage owns the first sign-in surface. It uses the same controller
      and field ids as /app, so authentication behavior has one implementation;
      only successful authentication crosses into the application. -->
-<div id="auth-pop" hidden>
+<div id="auth-pop" role="dialog" aria-modal="true" aria-labelledby="auth-heading" hidden>
   <div class="auth-card">
     <button id="auth-close" type="button" title="Close">✕</button>
     <div id="auth-signin">
-      <p class="auth-title">sign in to ajiwai</p>
+      <p class="auth-title" id="auth-heading">sign in to ajiwai</p>
       <div id="invite-gate">
         <p class="auth-sec auth-sec-line">New Here?</p>
         <p class="auth-note">Ajiwai is invite-only while we get ready. Enter your
           code, then sign in below.</p>
-        <input id="invite-input" type="text" placeholder="invite code" maxlength="40">
+        <input id="invite-input" type="text" placeholder="invite code" maxlength="40" aria-label="Invitation code">
         <button id="invite-go" class="btn small solid" type="button">let’s get started</button>
         <p class="auth-note quiet" id="invite-ok" hidden></p>
-        <p class="wz-error" id="invite-error"></p>
+        <p class="wz-error" id="invite-error" role="alert"></p>
       </div>
       <p class="auth-sec auth-sec-line">Returning Users</p>
       <div id="gsi-button"></div>
       <div id="email-alt" hidden>
         <p class="auth-or"><span>or</span></p>
         <div id="email-step-send">
-          <input id="email-input" type="email" placeholder="your email" autocomplete="email">
+          <input id="email-input" type="email" placeholder="your email" autocomplete="email" aria-label="Your email">
           <button id="email-go" class="btn small" type="button">email me a code</button>
         </div>
         <div id="email-step-verify" hidden>
           <p class="auth-note" id="email-sent-note"></p>
           <input id="email-code" type="text" inputmode="numeric" placeholder="6-digit code"
-                 maxlength="6" autocomplete="one-time-code">
+                 maxlength="6" autocomplete="one-time-code" aria-label="Your six-digit sign-in code">
           <button id="email-verify" class="btn small solid" type="button">sign in</button>
           <button id="email-restart" class="ghost-btn" type="button">use a different email</button>
         </div>
-        <p class="wz-error" id="email-error"></p>
+        <p class="wz-error" id="email-error" role="alert"></p>
       </div>
       <p class="auth-sec auth-sec-line">Just Looking?</p>
       <button id="demo-view-btn" class="demo-cta" type="button">
@@ -370,8 +373,9 @@
 </div>
 
 <script type="module">
-import { createAuthController } from './js/auth-controller.js';
+import { whoami } from './js/landing-auth.js?v=1';
 
+(async function startHero() {
 const Q = new URLSearchParams(location.search);
 let SPEED = +Q.get('speed') || 1;
 // The mobile arrival rush: the first demo fast-forwards to its finished state
@@ -437,7 +441,9 @@ const setPhase = p => {
 };
 setPhase('loading');
 
-const DATA = await (await fetch('hero/hero-data.json?v=' + Date.now())).json();
+const heroResponse = await fetch('hero/hero-data.json');
+if (!heroResponse.ok) throw new Error('Room preview unavailable');
+const DATA = await heroResponse.json();
 const A = n => `hero/assets/${n}`;
 
 // page-level presentation data per choreographed room
@@ -594,6 +600,13 @@ async function requestDemo(id) {
   // serialize switches: rapid hovers during the fade window used to launch
   // two demos at once, doubling every overlay on stage
   const my = ++switchSeq;
+  // Warm only the room being opened while its tile centres. Preloading every
+  // full-size room here used several MB before a phone could show the first.
+  const room = roomById(id);
+  if (room) {
+    [room.empty, ...(room.arts || []), ...(room.overlays || []).map(o => o.img)]
+      .filter(Boolean).forEach(n => { const img = new Image(); img.decoding = 'async'; img.src = A(n); });
+  }
   if (running) {
     if (window.__room === id) return;
     cancelCur.v = true;                       // unwind the active run
@@ -650,9 +663,6 @@ async function centerTile(id) {
 (async function boot() {
   await Promise.all([...track.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
   measure();
-  for (const r of demoRooms)
-    [r.empty, ...r.arts, ...r.overlays.map(o => o.img)].forEach(n => { new Image().src = A(n); });
-  DATA.decoys.forEach(n => { new Image().src = A(n); });
   if (Q.get('demo')) {
     jumpTo(Q.get('demo'));
   } else if (matchMedia('(max-width: 820px)').matches
@@ -697,94 +707,6 @@ async function centerTile(id) {
   });
 })();
 
-// the logo is the way home, and this page is home
-document.getElementById('site-logo').addEventListener('click',
-  () => { location.href = location.pathname; });
-document.querySelectorAll('.tab[data-tab]').forEach(t =>
-  t.addEventListener('click', () => { location.href = '/app?tab=' + t.dataset.tab; }));
-
-// header account area mirrors the app: username and role buttons when
-// signed in, the sign-in nudge only when signed out
-const go = (url) => () => { location.href = url; };
-document.getElementById('saved-btn').addEventListener('click', go('/app?tab=saved'));
-document.getElementById('orders-btn').addEventListener('click', go('/app?tab=orders'));
-document.getElementById('studio-btn').addEventListener('click', go('/app?tab=studio'));
-document.getElementById('admin-btn').addEventListener('click', go('/app?tab=admin'));
-document.getElementById('settings-btn').addEventListener('click', go('/app?tab=settings'));
-document.getElementById('notif-btn').addEventListener('click', go('/app?notifications=1'));
-
-// The public page borrows the application's auth controller with navigation
-// dependencies that lead into /app. No catalogue or Studio code is duplicated
-// here, and a returning signed-in visitor is allowed to keep browsing home.
-let landingAuth;
-const enterApp = (view) => {
-  if (view === 'match' && !landingAuth?.getAccount()) {
-    location.reload(); // signing out on home stays home
-    return;
-  }
-  location.href = `/app?tab=${encodeURIComponent(view)}`;
-};
-const noop = () => {};
-landingAuth = createAuthController({
-  $: (id) => document.getElementById(id),
-  switchTab: enterApp,
-  startWizard: () => { location.href = '/app'; },
-  maybeStartWelcomeTour: noop,
-  likedSet: new Set(),
-  loadLikes: async () => {},
-  adoptMediumSel: () => false,
-  renderExplore: noop,
-  renderGallery: noop,
-  adoptPins: noop,
-  loadNotifications: noop,
-  renderSavedRooms: noop,
-  loadConnect: noop,
-  openArtistView: (id) => {
-    location.href = `/app?tab=artist&artist=${encodeURIComponent(id)}`;
-  },
-  state: { catalog: [] },
-  landSignedInAccount: false,
-});
-landingAuth.initAuthUi();
-
-// Links from About, FAQ and Privacy arrive here instead of opening a random
-// app view behind the card. Remove the transient flag so refresh never nags.
-if (Q.has('signin')) {
-  landingAuth.openAuthPop({ land: true });
-  const clean = new URL(location.href);
-  clean.searchParams.delete('signin');
-  history.replaceState({}, '', clean);
-}
-const whoami = fetch('/api/me').then(r => r.ok ? r.json() : { user: null })
-  .then(d => d.user).catch(() => null);
-whoami.then((user) => {
-  let demo = false;
-  if (!user && sessionStorage.getItem('ajw_demo') === '1') {
-    demo = true; // the demo view follows the visitor across pages
-    user = { name: 'Vincent van Gogh', roles: ['artist'] };
-  }
-  // js/header.js owns who sees what, and every page asks it rather than
-  // keeping a copy. This page kept one, and it drifted: it still offered the
-  // gear to artists after settings moved into the Studio, and still showed the
-  // Saved button that was retired when saves moved there too. The bell is in
-  // that row on purpose, so the row does not change shape between pages, but
-  // the panel is /app's; this one is a doorway.
-  if (window.ajwHdr) window.ajwHdr.paint(user, demo);
-  else document.getElementById('signin-btn').hidden = !!user; // header.js absent: at least a way in
-  window.ajwHdr?.sync(user, demo); // refresh the pre-paint cache for next load
-  if (user && !demo) {
-    fetch('/api/notifications').then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (!d) return;
-      const b = document.getElementById('notif-btn');
-      b.classList.toggle('has-unread', d.unread > 0);
-      b.title = d.unread ? `${d.unread} new` : 'Notifications';
-    }).catch(() => { /* the header still works without a count */ });
-  }
-  const an = document.getElementById('account-name');
-  an.hidden = !user;
-  if (user) { an.textContent = user.name || user.email || ''; if (demo) an.title = 'demo view'; }
-});
-
 // ---------- stage machinery ----------
 const stage = document.getElementById('stage');
 const inner = document.getElementById('stage-inner');
@@ -819,7 +741,12 @@ function layoutStage(aspect) {
     // The stage has to end above the carousel, which sits pinned to the bottom
     // of the viewport, so the strip between the hero and the carousel is the
     // entire budget.
-    const carTop = document.getElementById('car-viewport').getBoundingClientRect().top;
+    // The invitation occupies the bottom of a phone. While its room demo is
+    // open, use the space above that companion rather than squeezing the photo
+    // above both the companion AND the otherwise redundant thumbnail belt.
+    const invitationTop = document.querySelector('body.invitation-home .ii-card')?.getBoundingClientRect().top;
+    const carTop = invitationTop ? invitationTop - 12
+      : document.getElementById('car-viewport').getBoundingClientRect().top;
     const CREDIT_H = 28;   // two lines at .57rem, reserved so it cannot spill
     const availH = Math.max(96, (carTop > top ? carTop : innerHeight) - top - CREDIT_H - 10);
     const maxW = colW * 0.54;                       // leave the rail a readable half
@@ -1196,6 +1123,11 @@ function shuffled(arr, seed) {
   }
   return a;
 }
+})().catch(() => {
+  // The decorative demonstration is optional. Navigation, the invitation and
+  // sign-in are initialized independently and remain available on a slow link.
+  document.querySelector('.hero-note').textContent = 'The room preview could not load. You can still explore ajiwai or continue with your invitation.';
+});
 </script>
 <script>
 // local type preview: /?font=cormorant&where=headline|blurb|both (default headline).

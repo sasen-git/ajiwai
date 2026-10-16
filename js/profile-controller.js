@@ -18,6 +18,9 @@
 // request until startWizard, editButtons or wireAvatarClick is called.
 import { TERMS_VERSION, TERMS_CLAUSES } from './terms-text.js?v=1';
 import { locationHtml, wireLocation, readLocationParts } from './art-taxonomy.js?v=2';
+import { onboardingRecord, birthDateError } from './onboarding.js?v=1';
+import { recordOnboardingEvent } from './onboarding-events.js?v=1';
+import { artistBasicsComplete } from './profile-setup.js?v=1';
 
 export function createProfileController({
   // the DOM handle and the auth surface the wizard sits inside
@@ -633,11 +636,17 @@ export function createProfileController({
 
   function startWizard(mode) {
     showAuthPop();
+    $('auth-pop')?.classList.toggle('join-flow', mode === 'join');
     $('auth-signin').hidden = true;
     $('wizard').hidden = false;
-    wiz.edit = !['onboard', 'finish-profile'].includes(mode);
+    wiz.edit = !['join', 'onboard', 'finish-profile'].includes(mode);
     wiz.mode = mode;
-    if (mode === 'onboard') {
+    if (mode === 'join') {
+      wiz.quickDraft = {};
+      const a = getAccount();
+      if (!a.roles.length) renderRoleStep();
+      else startQuickSteps();
+    } else if (mode === 'onboard') {
       renderRoleStep();
     } else {
       // 'both' matters here: collapsing it to 'artist' hides the buyer steps from
@@ -646,8 +655,9 @@ export function createProfileController({
       wiz.role = signedIn.roles.includes('artist')
         ? (signedIn.roles.includes('buyer') ? 'both' : 'artist')
         : 'buyer';
+      const needsBasics = !artistBasicsComplete({ ...signedIn, artist_display: signedIn.artistDisplay });
       wiz.steps = mode === 'finish-profile'
-        ? wizardSteps(wiz.role).filter((step) => !['terms', 'basics'].includes(step.key))
+        ? wizardSteps(wiz.role).filter((step) => step.key !== 'terms' && (step.key !== 'basics' || needsBasics))
         : wizardSteps(wiz.role).filter((s) => s.key === mode);
       wiz.idx = 0;
       renderWizardStep();
@@ -655,30 +665,183 @@ export function createProfileController({
   }
 
   function renderRoleStep() {
+    const quick = wiz.mode === 'join';
+    if (quick) {
+      $('auth-close').hidden = true;
+      $('auth-pop').toggleAttribute('data-nodismiss', true);
+    }
     $('wizard').innerHTML = `
+      ${quick ? '<p class="join-kicker">Your invitation to ajiwai</p>' : ''}
       <p class="auth-title">how will you use ajiwai?</p>
+      ${quick ? '<p class="wz-sub">A few essentials, then a space for your work.</p>' : ''}
       <div class="role-cards">
         <button type="button" data-role="buyer"><b>buyer</b><span>find art that fits your space</span></button>
         <button type="button" data-role="artist"><b>artist</b><span>show and sell your work</span></button>
         <button type="button" data-role="both"><b>both</b><span>collect and create</span></button>
-      </div>`;
+      </div><p class="wz-error" id="wz-error" role="alert"></p>
+      ${quick ? '<button type="button" class="ghost-btn" id="join-signout">use a different account</button>' : ''}`;
+    wireJoinSignout();
     document.querySelectorAll('.role-cards button').forEach((btn) =>
       btn.addEventListener('click', async (e) => {
+        if (wiz.saving) return;
+        wiz.saving = true;
+        const buttons = [...document.querySelectorAll('.role-cards button')];
+        buttons.forEach((b) => { b.disabled = true; });
         const role = e.currentTarget.dataset.role;
         const roles = role === 'both' ? ['buyer', 'artist'] : [role];
+        try {
         const r = await fetch('/api/profile', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ section: 'roles', roles }),
         });
-        if (!r.ok) return;
-        setAccount((await r.json()).user);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.message || data.error || 'Could not save your choice. Try again.');
+        setAccount(data.user);
         renderAccount();
         wiz.role = role;
+        if (quick) { startQuickSteps(); return; }
         wiz.steps = wizardSteps(role);
         wiz.idx = 0;
         renderWizardStep();
+        } catch (error) {
+          $('wz-error').textContent = error.message || 'Check your connection and try again.';
+        } finally {
+          wiz.saving = false;
+          buttons.forEach((b) => { b.disabled = false; });
+        }
       }));
+  }
+
+  function wireJoinSignout() {
+    $('join-signout')?.addEventListener('click', async () => {
+      if (wiz.saving) return;
+      wiz.saving = true;
+      $('join-signout').disabled = true;
+      try {
+        const r = await fetch('/api/auth/logout', { method: 'POST' });
+        if (!r.ok) throw new Error('Could not sign out. Try again.');
+        location.href = '/';
+      } catch (error) {
+        $('wz-error').textContent = error.message || 'Check your connection and try again.';
+        $('join-signout').disabled = false;
+        wiz.saving = false;
+      }
+    });
+  }
+
+  function quickSteps() {
+    const a = getAccount();
+    const artist = a.roles.includes('artist');
+    const draft = wiz.quickDraft;
+    const steps = [{
+      key: 'name', title: 'What should we call you?',
+      sub: artist ? 'The name visitors will see beside your work. You can change it later.' : 'The name you would like to use here.',
+      html: `<div class="fld"><label for="join-name">${artist ? 'Artist or display name' : 'Your name'}</label>
+        <input id="join-name" autocomplete="name" maxlength="80" value="${esc(draft.name?.displayName ?? (a.artistDisplay || a.name))}" required></div>
+        <p class="join-aside">Your photo, bio and other details can come later.</p>`,
+      collect: () => ({ section: 'onboarding', step: 'name', displayName: $('join-name').value }),
+    }];
+    if (artist) steps.push({
+      key: 'artist', title: 'A few essentials',
+      sub: 'Where you make your work, and your date of birth for age verification.',
+      html: `<div class="fld"><label for="join-country">Where you make your work</label>
+        ${locationHtml({ id: 'join', compact: true, value: [draft.artist?.city ?? a.city, draft.artist?.country ?? a.country].filter(Boolean).join(', ') })}</div>
+        <div class="fld"><label for="join-dob">Date of birth</label><input id="join-dob" type="date" autocomplete="bday" value="${esc(draft.artist?.dob ?? a.dob)}" required aria-describedby="join-age-note">
+        <p class="wz-hint" id="join-age-note">Kept private. You must be at least 13 to use ajiwai.</p></div>`,
+      mount: () => wireLocation('join'),
+      collect: () => ({ section: 'onboarding', step: 'artist', ...readLocationParts('join'), dob: $('join-dob').value }),
+    });
+    // The same wording, version, explicit unticked choices and evidence API as
+    // the full wizard. Keep the agreement in the visible sequence on Back.
+    if (wiz.quickNeedsTerms) steps.push(termsStep());
+    return steps;
+  }
+
+  function startQuickSteps() {
+    const a = getAccount(), record = onboardingRecord(a);
+    wiz.quickNeedsTerms = !a.termsAt;
+    wiz.steps = quickSteps();
+    wiz.idx = !record.nameSaved ? 0
+      : a.roles.includes('artist') && !record.artistSaved ? 1 : wiz.steps.length - 1;
+    renderQuickStep();
+  }
+
+  function renderQuickStep() {
+    wiz.steps = quickSteps();
+    const step = wiz.steps[wiz.idx];
+    const last = wiz.idx === wiz.steps.length - 1;
+    $('auth-close').hidden = true;
+    $('auth-pop').toggleAttribute('data-nodismiss', true);
+    $('wizard').innerHTML = `<p class="join-kicker">Your account · ${wiz.idx + 1} of ${wiz.steps.length}</p>
+      <h2 class="auth-title" id="join-title" tabindex="-1">${step.title}</h2>
+      <p class="wz-sub">${step.sub}</p>
+      <form id="join-form" novalidate><div class="wz-body">${step.html}</div>
+        <p class="wz-error" id="wz-error" role="alert"></p>
+        <div class="wz-nav">
+          <button type="button" class="ghost-btn" id="join-back">← back</button>
+          <button type="submit" class="btn solid" id="wz-next">${last ? 'create my space' : 'continue →'}</button>
+        </div><p class="join-save-note">Each step is saved as you continue.</p>
+        ${step.key !== 'terms' ? '<button type="button" class="ghost-btn" id="join-signout">use a different account</button>' : ''}</form>`;
+    step.mount?.();
+    wireJoinSignout();
+    $('join-title').focus();
+    const errorFor = (message, field) => {
+      $('wz-error').textContent = message;
+      const el = field && $(field);
+      if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'wz-error'); el.focus(); }
+    };
+    $('join-back').addEventListener('click', () => {
+      if (wiz.saving) return;
+      if (step.key !== 'terms') wiz.quickDraft[step.key] = step.collect();
+      if (!wiz.idx) { renderRoleStep(); return; }
+      wiz.idx--;
+      renderQuickStep();
+    });
+    $('join-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (wiz.saving) return;
+      const payload = step.collect();
+      if (step.key === 'name' && !payload.displayName.trim()) return errorFor('Enter the name you would like people to see.', 'join-name');
+      if (step.key === 'artist') {
+        if (!payload.city.trim()) return errorFor('Add your city.', 'join-city');
+        if (!payload.country.trim()) return errorFor('Add your country.', 'join-country');
+        const error = birthDateError(payload.dob);
+        if (error) return errorFor(error, 'join-dob');
+      }
+      const error = step.validate?.();
+      if (error) return errorFor(error);
+      if (step.key !== 'terms') wiz.quickDraft[step.key] = payload;
+      wiz.saving = true;
+      const controls = [...$('join-form').querySelectorAll('input, select, button')];
+      controls.forEach((el) => { el.disabled = true; });
+      $('join-form').setAttribute('aria-busy', 'true');
+      $('wz-error').textContent = '';
+      const send = async (body) => {
+        const r = await fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await r.json();
+        if (!r.ok) throw Object.assign(new Error(data.error || 'Could not save. Try again.'), { field: data.field });
+        setAccount(data.user);
+        renderAccount();
+      };
+      try {
+        if (step.key !== 'terms' || !getAccount().termsAt) await send(payload);
+        if (last) {
+          await send({ section: 'onboarding', step: 'complete' });
+          recordOnboardingEvent('Account setup completed');
+          closeAuthPop();
+          onOnboardingComplete();
+        } else { wiz.idx++; renderQuickStep(); }
+      } catch (err) {
+        recordOnboardingEvent('Account save needs retry');
+        controls.forEach((el) => { el.disabled = false; });
+        errorFor(err.message || 'Check your connection and try again.', err.field);
+      } finally {
+        wiz.saving = false;
+        controls.forEach((el) => { el.disabled = false; });
+        $('join-form')?.removeAttribute('aria-busy');
+      }
+    });
   }
 
   function renderWizardStep() {

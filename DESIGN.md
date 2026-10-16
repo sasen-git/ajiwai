@@ -108,6 +108,65 @@ Artists who defer the richer profile setup see a slim, sticky reminder beneath t
 
 Fields use the neutral card surface, line border, and explicit labels. Menus and dialogs may use elevation because they temporarily sit over another surface. Privacy controls remain visible to owners and must communicate current state, saving, and failure.
 
+Invitation onboarding borrows the welcome tour's Romla display face for short
+questions and the existing wordmark, with Georgia for labels and body copy.
+Use the neutral `--bg`, `--card`, `--ink`, `--line`, and `--accent-ink` tokens;
+reserve `--logo-cobalt` for the wordmark and focus. On phones the white form
+surface has no ornamental frame, uses at least 44px action targets and 16px
+inputs, and scrolls inside the available viewport. This is a compact variant
+of the profile controller, not a second profile editor. See `UX-CONTRACT.md`.
+
+Before account creation, an invitation opens on the actual homepage with a
+small white companion bubble. It then accompanies three feature stops: the real
+Explore filters, an illustrated room example, and a captured demo storefront.
+Use the existing Romla/Georgia hierarchy,
+neutral paper, thin grey navigation arrows, and cobalt only for the welcome
+wordmark treatment and focus. Keep the bubble low on phones, leave the page
+visible, and make movement deliberate: Next, Back, skip, or browse freely.
+The shared `css/invite-introduction.css` owns this one public companion variant;
+it does not restyle the signed-in tour, Studio or storefront. Its layer sits
+below sign-in, and gentle arrival motion disappears with reduced motion.
+
+The invitation's lightweight showcase is an intentional exception to live-page
+rendering, requested for mobile speed. Its room example has three deliberate
+beats: measure, analyse, and find art. One prepared room and a fine ruler carry
+the sequence; palette colours fade in once, never as an endless fake job.
+On phones, this companion sits below the image in natural document flow so it
+cannot cover the examples. The gallery uses responsive captures of the actual
+Van Gogh visitor view, with an explicit link to the interactive version. Label
+both previews honestly and keep museum works and example prices distinct from
+live listings. `js/invitation-showcase.js` owns this tour-only variant; it must
+not replace the working Match My Room tool or the canonical storefront renderer.
+Feature stops reuse the loaded application instead of flashing through document
+reloads. Keep the initial gentle arrival separate from brief subsequent fades;
+never stack them, wait for a decorative animation, or warm unseen full-size
+images at the expense of the visible room and signup controls.
+
+Explore community discovery uses a quiet white panel, Georgia labels and three
+native dropdowns: community, career stage and based-in country. Keep the
+community control full-width on phones and the other two side by side. Selections
+have removable outlined chips; loading, retry and empty states are plain text.
+The public introduction points to these real controls without preselecting an
+identity or inventing demo results. Platform-owned option menus are intentional.
+
+The public welcome offers two clear paths: “take a quick look” and “create my
+gallery”. Compact account creation never repeats the tour after the agreement.
+After the first publication, “Your current storefront” says “Your gallery has
+begun” and previews the saved
+visitor-facing room with its warm curtain and gold display frame. Reuse the
+storefront palette, drape and frame renderer; never invent a second room style.
+“Make it yours” is the primary action; sharing and “do this later” remain
+secondary. Keep customization optional and label the gold frame as a display choice,
+not a physical frame included in the sale. Studio itself stays neutral white.
+
+The “Your room” customizer is an artist's worktable, not a settings checklist:
+a live wall-and-frame study sits beside named material swatches and native
+disclosures for the wall, artwork, and finishing touches. Use the existing
+Romla display face with Georgia controls, neutral paper, and the shared wall
+palette. On phones the study precedes the tools in one internal scroller;
+save and full preview stay in a separate, reachable footer. This expressive
+editor does not apply visitor styling to the surrounding management Studio.
+
 Backstage analytics keeps display and collection choices separate: “Hide my visits” changes only the figures on screen, while “Track this browser” controls future owner activity. The defaults hide existing owner activity and do not record new owner activity.
 
 ### Iconography

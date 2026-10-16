@@ -450,8 +450,11 @@ const stateOptions = (countryName_, state) => {
 // The city select, plus the Other row for everywhere the table does not reach.
 // `extra` puts places we already know about (the artist's own studio city, say)
 // at the top, so the common answer is one tap rather than a hunt.
-function cityOptions(country, state, current, extra = []) {
-  const listed = cityList(country, state);
+function cityOptions(country, state, current, extra = [], compact = false) {
+  const code = COUNTRIES.find((c) => c.name === country)?.code;
+  const listed = compact && SUBDIVISIONS[code]
+    ? SUBDIVISIONS[code].items.flatMap(([ab]) => cityList(country, ab).map((c) => `${c}, ${ab}`)).sort()
+    : cityList(country, state);
   const near = [...new Set(extra.filter(Boolean))].filter((c) => !listed.includes(c));
   const all = [...near, ...listed];
   const hit = all.find((c) => c.toLowerCase() === String(current || '').trim().toLowerCase()) || '';
@@ -467,18 +470,19 @@ function cityOptions(country, state, current, extra = []) {
 }
 
 /** Country, then state where the country has them, then city. */
-export function locationHtml({ id, value = '', extraCities = [] }) {
-  const { city, state, country } = parseLocation(value);
-  const states = stateOptions(country, state);
-  const cities = cityOptions(country, state, city, extraCities);
+export function locationHtml({ id, value = '', extraCities = [], compact = false }) {
+  let { city, state, country } = parseLocation(value);
+  if (compact && state) city = [city, state].filter(Boolean).join(', ');
+  const states = compact ? null : stateOptions(country, state);
+  const cities = cityOptions(country, state, city, extraCities, compact);
   return `<div class="tx-loc" id="${esc(id)}">
-      <select id="${esc(id)}-country" class="tx-country">
+      <select id="${esc(id)}-country" class="tx-country" aria-label="Country" autocomplete="country-name">
         <option value="">country</option>
         ${COUNTRIES.map((c) => `<option value="${esc(c.name)}"${c.name === country ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
       </select>
-      <select id="${esc(id)}-state" class="tx-state" ${states ? '' : 'hidden'}>${states || ''}</select>
-      <select id="${esc(id)}-city" class="tx-city" data-extra="${esc(extraCities.join('|'))}">${cities.html}</select>
-      <input id="${esc(id)}-citytext" class="tx-citytext" maxlength="80" ${cities.isOther ? '' : 'hidden'}
+      <select id="${esc(id)}-state" class="tx-state" aria-label="State or province" ${states ? '' : 'hidden'}>${states || ''}</select>
+      <select id="${esc(id)}-city" class="tx-city" aria-label="City" data-compact="${compact}" data-extra="${esc(extraCities.join('|'))}">${cities.html}</select>
+      <input id="${esc(id)}-citytext" class="tx-citytext" aria-label="Your city" autocomplete="address-level2" maxlength="80" ${cities.isOther ? '' : 'hidden'}
         value="${esc(cities.isOther ? city : '')}" placeholder="type the city">
     </div>`;
 }
@@ -490,10 +494,11 @@ export function wireLocation(id, onChange) {
   const cityText = document.getElementById(`${id}-citytext`);
   if (!country || !state || !city) return;
   const extra = (city.dataset.extra || '').split('|').filter(Boolean);
+  const compact = city.dataset.compact === 'true';
 
   const refreshCities = () => {
     const { isOther, html } = cityOptions(country.value, state.hidden ? '' : state.value,
-      cityText.hidden ? '' : cityText.value, extra);
+      cityText.hidden ? '' : cityText.value, extra, compact);
     city.innerHTML = html;
     // A country with no cities in the table would leave nothing to choose, so
     // the free-text row opens itself rather than dead-ending.
@@ -503,7 +508,8 @@ export function wireLocation(id, onChange) {
   };
 
   country.addEventListener('change', () => {
-    const opts = stateOptions(country.value, '');
+    const opts = compact ? null : stateOptions(country.value, '');
+    if (compact) { cityText.value = ''; cityText.hidden = true; }
     state.innerHTML = opts || '';
     state.hidden = !opts;
     refreshCities();

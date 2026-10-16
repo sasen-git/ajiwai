@@ -1,0 +1,144 @@
+/* One public invitation companion shared by home and the real app pages.
+   Existing runtime paper/ink/line and Romla/Georgia own the visual language. */
+:root { --z-invitation: 25; }
+#invite-introduction { position: fixed; z-index: var(--z-invitation); right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 32px));
+  color: var(--ink); font-family: Georgia, 'Times New Roman', serif; }
+.ii-card { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 20px;
+  box-shadow: 0 12px 45px rgba(0,0,0,.11); padding: 22px 24px 14px;
+  max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent; animation: invitation-enter .8s ease both; }
+.ii-card * { box-sizing: border-box; }
+.ii-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ii-label { color: var(--accent-ink, #646464); font-size: 12px; margin: 0; font-style: italic; }
+#ii-title { font: 400 36px/1.05 'Romla', Georgia, serif; letter-spacing: -.02em; margin: 12px 0 16px; color: var(--ink); }
+#ii-title:focus { outline: none; } /* Programmatically focused heading, not a control. */
+#ii-copy { font-size: 16px; line-height: 1.45; margin: 0; }
+#ii-detail { color: var(--accent-ink, #646464); font-size: 14px; line-height: 1.45; margin: 9px 0 0; }
+.ii-actions { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 8px; }
+#invite-introduction button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none;
+  border-radius: 999px; min-height: 44px; padding: 8px 12px; transition: background .15s, color .15s; }
+#invite-introduction button:hover { background: var(--bg); }
+#invite-introduction button:active { background: var(--line); }
+#invite-introduction button:focus-visible { outline: 2px solid var(--logo-cobalt, #0000f6); outline-offset: 2px; }
+#invite-introduction button:disabled { opacity: .5; cursor: default; }
+#invite-introduction #ii-back[hidden], #invite-introduction #ii-skip[hidden] { display: none; }
+#invite-introduction #ii-close { min-width: 44px; margin: -12px -12px -8px 0; font: 25px/1 Georgia, serif; color: var(--accent-ink, #646464); }
+#ii-progress { color: var(--accent-ink, #646464); font-size: 11px; flex: 1; white-space: nowrap; }
+#invite-introduction #ii-back { font-size: 23px; padding-left: 0; min-width: 44px; }
+#invite-introduction #ii-next { display: inline-flex; gap: 10px; align-items: center; font-size: 15px; padding-right: 0; }
+#ii-next > span:last-child { font-size: 23px; color: var(--accent-ink, #646464); }
+#invite-introduction #ii-skip { display: block; margin: 0 auto; color: var(--accent-ink, #646464); font-style: italic; font-size: 12px; }
+#invite-introduction[data-step="welcome"] #ii-title { color: var(--logo-cobalt, var(--blue, #0000f6)); font-size: 32px; }
+#invite-introduction[data-step="welcome"] #ii-skip {
+  width: 100%; margin: 8px 0 4px; border: 1px solid var(--line);
+  color: var(--ink); font-style: normal; font-size: 15px;
+}
+.invitation-intro #signin-hint { display: none; }
+.invitation-intro main { padding-bottom: var(--invitation-height, 320px); }
+/* Let people actually use the filters while retaining Next/Back. */
+#invite-introduction.ii-trying :is(#ii-title, #ii-copy, #ii-detail, #ii-skip) { display: none; }
+#invite-introduction.ii-trying #ii-filters { min-height: 32px; font-size: 12px; padding: 2px 0; color: var(--accent-ink); }
+#invite-introduction.ii-trying .ii-actions { margin-top: 4px; }
+@keyframes invitation-enter { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@media (max-width: 700px) {
+  body.invitation-home { padding-bottom: var(--invitation-height, 300px); }
+  body.invitation-home .hero-head h1 { margin-bottom: .75rem; }
+  body.invitation-home .hero-head .free-line { margin-top: .7rem; }
+  body.invitation-home:has(#stage.on) #car-viewport { visibility: hidden; }
+  #invite-introduction { width: auto; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom)); }
+  .ii-card { padding: 16px 20px 6px; border-radius: 18px; }
+  #ii-title { font-size: 30px; margin: 8px 0 10px; }
+  #invite-introduction[data-step="welcome"] #ii-title { font-size: clamp(20px, 5.4vw, 24px); }
+  #ii-copy { font-size: 15px; }
+  #ii-detail { font-size: 13px; margin-top: 6px; }
+  .ii-actions { margin-top: 12px; padding-top: 4px; }
+}
+@media (max-height: 480px) {
+  #invite-introduction { width: min(390px, calc(100vw - 24px)); left: auto; }
+  #ii-title { font-size: 25px; margin: 5px 0 8px; }
+  .ii-card { max-height: calc(100dvh - 24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ii-card { animation: none; }
+  #invite-introduction button { transition: none; }
+}
+
+/* Tour-only illustrations. Working rooms and the live storefront keep their
+   own renderers. The photo and ruler are the visual focus, not extra chrome. */
+.invitation-showcase main { max-width: 1280px; }
+/* Existing workspace controls have explicit display styles; their hidden
+   attribute alone must not leak them into the tour illustration. */
+#match-view.ii-room-preview > :not(#ii-showcase) { display: none; }
+#match-view.ii-room-preview { padding-bottom: 0; }
+body.invitation-showcase main > [hidden] { display: none; }
+#artist-view:has(.ii-showcase-storefront) { background: none; padding: 0; margin: 0; }
+#ii-showcase { max-width: 760px; margin: 20px auto; color: var(--ink); }
+.invitation-intro #ii-showcase { margin-left: 0; margin-right: 410px; }
+.ii-scene-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 16px; margin: 0 0 12px; }
+.ii-scene-heading span:last-child { color: var(--accent-ink); font-size: 13px; font-style: italic; }
+.ii-room-photo { position: relative; aspect-ratio: 1453 / 1082; border-radius: 14px; overflow: hidden; background: var(--line); }
+.ii-room-image, .ii-room-base { display: block; width: 100%; height: 100%; }
+.ii-measure { position: absolute; top: 53%; left: 5%; width: 90%; height: 14px;
+  border: solid white; border-width: 0 1px; color: white; filter: drop-shadow(0 1px 2px #333); }
+.ii-measure::before { content: ''; position: absolute; top: 6px; width: 100%; border-top: 1px solid white; }
+.ii-measure span { position: absolute; left: 50%; transform: translate(-50%, -26px); font: 14px Georgia, serif; }
+.ii-wall-space { position: absolute; left: 35%; top: 10%; width: 30%; height: 32.2%;
+  border: 1px dashed white; box-shadow: 0 0 0 1px #0002; }
+.ii-space-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); white-space: nowrap;
+  background: #fffE; color: var(--ink); padding: 5px 8px; border-radius: 4px; font-size: 12px; }
+.ii-analysis { display: none; position: absolute; inset: 0; place-content: center; justify-items: center;
+  background: #ffffffc9; color: var(--ink); text-align: center; gap: 12px; }
+.ii-analysis > span { font: 24px/1.1 'Romla', Georgia, serif; }
+.ii-analysis small { font-size: 13px; }
+.ii-palette { display: flex; gap: 7px; }
+.ii-palette i { width: 24px; height: 24px; border-radius: 50%; border: 1px solid #0002; }
+[data-phase="1"] .ii-analysis { display: grid; animation: invitation-enter .5s ease both; }
+[data-phase="1"] .ii-palette i { animation: ii-colour-arrive 1.6s ease both; }
+[data-phase="1"] .ii-palette i:nth-child(2) { animation-delay: .2s; }
+[data-phase="1"] .ii-palette i:nth-child(3) { animation-delay: .4s; }
+[data-phase="1"] .ii-palette i:nth-child(4) { animation-delay: .6s; }
+[data-phase="1"] .ii-palette i:nth-child(5) { animation-delay: .8s; }
+.ii-hung-art { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  padding: 4px; background: #66503a; box-shadow: 2px 3px 6px #0005; }
+.ii-hung-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+[data-phase="2"] .ii-hung-art { display: block; }
+[data-phase="2"] :is(.ii-measure, .ii-space-label) { display: none; }
+[data-phase="2"] .ii-wall-space { border-color: transparent; box-shadow: none; }
+.ii-room-steps { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; margin: 0; list-style: none;
+  border-bottom: 1px solid var(--line); font-size: 14px; color: var(--accent-ink); }
+.ii-room-steps [aria-current] { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; }
+.ii-criteria { font-size: 13px; line-height: 1.4; margin: 10px 0; color: var(--accent-ink); }
+.ii-works { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ii-work { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 7px; color: var(--ink);
+  background: var(--card); cursor: pointer; font: 13px Georgia, serif; }
+.ii-work img { width: 100%; height: 80px; object-fit: contain; display: block; margin-bottom: 7px; }
+.ii-work small { display: block; font-size: 11px; color: var(--accent-ink); line-height: 1.4; margin-top: 4px; }
+.ii-work:hover { background: var(--bg); border-color: var(--accent-ink); }
+.ii-work:active { background: var(--line); }
+.ii-work[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.ii-work:focus-visible, .ii-live-link:focus-visible { outline: 2px solid var(--logo-cobalt); outline-offset: 3px; }
+.ii-selection, .ii-example-note, .ii-image-error { font-size: 13px; line-height: 1.45; margin: 12px 0; }
+.ii-example-note { color: var(--accent-ink); }
+.ii-live-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: 14px; text-underline-offset: 4px; }
+.ii-live-link:hover { color: var(--accent-ink); }
+.ii-gallery-picture { display: block; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.ii-gallery-picture img { display: block; width: 100%; height: auto; }
+@keyframes ii-colour-arrive { from { opacity: .1; } to { opacity: 1; } }
+@media (max-width: 700px) {
+  .invitation-showcase main { padding: 0 14px 24px; }
+  .invitation-intro #ii-showcase { margin: 12px auto 0; }
+  .invitation-showcase #invite-introduction { position: relative; inset: auto; width: 100%; margin: 16px auto 24px; }
+  .invitation-showcase .ii-card { max-height: none; box-shadow: 0 5px 24px #0001; }
+  .ii-scene-heading { font-size: 15px; margin-bottom: 8px; }
+  .ii-room-steps { font-size: 13px; }
+  .ii-work { padding: 5px; font-size: 12px; }
+  .ii-work img { height: 60px; }
+  .ii-works { gap: 7px; }
+  .ii-gallery-picture { background: var(--bg); }
+  .ii-gallery-picture img { height: 430px; object-fit: contain; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-phase="1"] .ii-analysis, [data-phase="1"] .ii-palette i { animation: none; }
+}

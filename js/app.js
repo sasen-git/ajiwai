@@ -34,6 +34,11 @@ import {
 import { createAuthController } from './auth-controller.js?v=1';
 import { createProfileController } from './profile-controller.js?v=1';
 import { createWelcomeTourController } from './welcome-tour-controller.js?v=1';
+import { createInviteIntroduction, sawInvitationIntroduction } from './invite-introduction.js?v=1';
+import { createInvitationShowcase } from './invitation-showcase.js?v=1';
+import { createDiscoveryController } from './discovery-controller.js?v=1';
+import { ONBOARDING_EVENTS } from './onboarding-events.js?v=1';
+import { canStartFirstArtwork } from './onboarding.js?v=1';
 import { inviteAuditCsv, resendInviteContacts, resendInviteCsv } from './invite-export.js?v=1';
 import {
   inviteDraftState, inviteMessageFingerprint, renderInviteMessage,
@@ -72,6 +77,7 @@ let musicPlayersOff;
 let openArtistView;
 let openReportPop;
 let openRoomEditor;
+let renderFirstStorefrontPreview;
 let returnToRoomEditor;
 
 const state = {
@@ -204,6 +210,14 @@ function ensureImage(entry) {
 // Restored projects wait on the catalog before re-linking their pieces.
 let resolveCatalogReady;
 const catalogReady = new Promise((r) => { resolveCatalogReady = r; });
+
+let catalogueStarted = false;
+function ensureCatalogueData() {
+  if (catalogueStarted) return;
+  catalogueStarted = true;
+  void loadCatalog();
+  void loadGallery();
+}
 
 // Startup is two small JSON fetches: profiles ship precomputed
 // (scripts/build-profiles.mjs). Anything missing is analysed lazily in the
@@ -2893,7 +2907,7 @@ function photoItem(p) {
 // One helper for all grids: reserve the exact box up front from the stored
 // pixel dims, load lazily, and reveal only once the bitmap is decoded so the
 // fade is smooth instead of a decode hitch.
-function artImgTag(src, alt, dims, i = null) {
+function artImgTag(src, alt, dims, i = null, defer = false) {
   // Only the photograph's own pixel size may set the tile's shape. This used to
   // fall back to the artwork's physical dimensions, which describe the object
   // and not the picture of it: a 2 x 5 inch piece photographed as an ordinary
@@ -2907,7 +2921,7 @@ function artImgTag(src, alt, dims, i = null) {
   // the first screenful loads immediately so nothing sits grey in view; the
   // rest stream in lazily as you scroll
   const eager = i != null && i < 6;
-  return `<img src="${esc(src)}" alt="${esc(alt ?? '')}"`
+  return `<img ${defer ? 'data-tour-src' : 'src'}="${esc(src)}" alt="${esc(alt ?? '')}"`
     + ` loading="${eager ? 'eager' : 'lazy'}"${eager ? ' fetchpriority="high"' : ''} decoding="async"`
     + (ratio ? ` style="aspect-ratio: ${ratio}"` : ' class="natural"') + '>';
 }
@@ -3103,6 +3117,9 @@ function adoptMediumSel(data) {
 let exploreQ = '';
 let exploreScope = 'art';
 let artistsDirCache = null;
+let discovery = null;
+let exploreRenderEpoch = 0;
+let exploreImageObserver = null;
 
 // A tag someone clicked on, filtering Explore until they clear it. This is what
 // makes the tags an artist types worth typing: they are a way in, not decoration.
@@ -3176,8 +3193,9 @@ function exploreItems() {
     // rather than relabelled, because that framing was the misleading part.
     ...(SHOW_STOCK_PHOTOS ? galleryForExplore().map(photoItem) : []),
   ];
-  // Signed out, Explore is a plain wall of the newest work: no feed choice,
-  // no filters. The controls are hidden (renderExplore), and ignoring their
+  // Signed out, the unfiltered wall has no personal feed choice or saved
+  // preferences. Public community discovery is handled separately above this
+  // legacy feed. The personal controls are hidden, and ignoring their
   // state here is what makes that honest — a filter set while signed in, or a
   // stale exploreFeed like 'picks', must not silently shape the grid after
   // sign-out.
@@ -3241,11 +3259,12 @@ function exploreItems() {
 
 // Searching for people rather than pieces: the grid becomes artist cards,
 // filtered by whatever the query matches — name, place, tags, identity, bio.
-async function renderArtistResults(grid) {
+async function renderArtistResults(grid, epoch) {
   if (!artistsDirCache) {
     try { artistsDirCache = (await (await fetch('/api/artists')).json()).artists ?? []; }
     catch { artistsDirCache = []; }
   }
+  if (epoch !== exploreRenderEpoch) return;
   const q = exploreQ.toLowerCase();
   const hay = (c) => `${c.name} ${c.fullName || ''} ${c.location || ''} ${c.bio || ''} ${
     (c.tags ?? []).join(' ')} ${(c.identity ?? []).join(' ')}`.toLowerCase();
@@ -3257,12 +3276,39 @@ async function renderArtistResults(grid) {
 }
 
 function renderExplore() {
+  exploreImageObserver?.disconnect(); exploreImageObserver = null;
+  const epoch = ++exploreRenderEpoch;
   const grid = $('gallery-grid');
   // The whole control bar — feed tabs, medium filter, tag chip, price — is a
-  // signed-in feature. Signed out there is nothing to press.
+  // signed-in feature. Public discovery controls are a separate panel.
   const bar = $('explore-bar');
   if (bar) bar.hidden = !account;
-  if (exploreScope === 'artists') { renderArtistResults(grid); return; }
+  const artistScope = !!account && exploreScope === 'artists';
+  const filteredArtists = artistScope && !!discovery?.active();
+  for (const id of ['explore-tabs', 'mfilter', 'explore-price']) $(id).hidden = filteredArtists;
+  $('gallery-view').querySelector('.gallery-note').hidden = !!discovery?.active();
+  $('explore-q').placeholder = discovery?.active() && artistScope ? 'search artist names…' : 'search…';
+  if (discovery?.active()) {
+    const params = new URLSearchParams();
+    if (account) {
+      params.set('search', exploreQ);
+      if (!artistScope) {
+        params.set('price', $('explore-price').value);
+        params.set('tag', exploreTag);
+        mediumSelValues().forEach((value) => params.append('medium', value));
+        let ids = exploreScope === 'saves' ? [...likedSet].map(String) : null;
+        if (exploreFeed === 'picks' && !searchTokens(exploreQ).length) {
+          const picks = (tasteState.pickIds ?? []).map(String);
+          ids = ids ? ids.filter((id) => picks.includes(id)) : picks;
+        }
+        if (ids) params.set('ids', JSON.stringify(ids));
+      }
+    }
+    discovery.render({ artists: artistScope, params });
+    return;
+  }
+  discovery?.cancel();
+  if (artistScope) { renderArtistResults(grid, epoch); return; }
   const items = exploreItems();
   // An empty grid under "Tastemaker picks" reads as a broken filter rather than
   // an empty history, so say which it is.
@@ -3274,11 +3320,15 @@ function renderExplore() {
     grid.querySelector('.picks-go')?.addEventListener('click', () => switchTab('taste'));
     return;
   }
-  grid.replaceChildren(...items.map((it, _i) => {
+  grid.replaceChildren(...items.map(exploreArtworkElement));
+}
+
+function exploreArtworkElement(it, _i) {
     const fig = document.createElement('figure');
     fig.className = 'gallery-item';
     fig.innerHTML = `
-      ${artImgTag(it.image, it.title, it, _i)}
+      ${artImgTag(it.image, it.title, it, _i, _i >= 6 && 'IntersectionObserver' in window
+        && new URLSearchParams(location.search).get('invitation') === 'explore')}
       ${it.kind === 'listing' ? '<span class="orig-badge">original</span>' : ''}
       ${PROV_LABEL[provenanceOf(it)]
         ? `<span class="prov-badge ${provenanceOf(it)}">${PROV_LABEL[provenanceOf(it)]}</span>`
@@ -3291,12 +3341,43 @@ function renderExplore() {
       </figcaption>`;
     fig.appendChild(heartBtn(it.id));
     const img = fig.querySelector('img');
+    if (img?.dataset.tourSrc) {
+      // Native lazy loading can fetch thousands of pixels below the screen.
+      // The invitation needs the visible art, not the whole wall competing
+      // with its next scene. Keep dimensions/markup identical and reveal more
+      // as the visitor actually approaches it.
+      exploreImageObserver ??= new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const image = entry.target;
+          image.src = image.dataset.tourSrc; delete image.dataset.tourSrc;
+          exploreImageObserver?.unobserve(image);
+        }
+      }, { rootMargin: '200px 0px' });
+      exploreImageObserver.observe(img);
+    }
     const reveal = () => img.classList.add('loaded');
     if (img.complete && img.naturalWidth) reveal();
     else { img.addEventListener('load', reveal, { once: true }); img.addEventListener('error', reveal, { once: true }); }
     fig.addEventListener('click', () => openArtPop(it));
     return fig;
-  }));
+}
+
+function rankDiscoveryArtworks(rows) {
+  const items = rows.map(listingItem);
+  if (!account) return items;
+  const tokens = searchTokens(exploreQ);
+  if (tokens.length) return items.sort((a, b) => searchScore(b, tokens) - searchScore(a, tokens));
+  if (exploreFeed === 'picks') {
+    const order = new Map((tasteState.pickIds ?? []).map((id, i) => [String(id), i]));
+    return items.sort((a, b) => order.get(String(a.id)) - order.get(String(b.id)));
+  }
+  if (exploreFeed === 'foryou' && tasteState.features.styles) {
+    const liked = new Set(tasteState.features.styles);
+    const score = (it) => it.styles.filter((style) => liked.has(style)).length + (likedSet.has(it.id) ? .5 : 0);
+    items.sort((a, b) => score(b) - score(a));
+  }
+  return items;
 }
 
 // The city the artist already told us about, offered at the top of the
@@ -3400,7 +3481,9 @@ function openArtPop(it) {
       ${notForSale ? '<p style="display:inline-block;background:#efeae0;color:#8a7a55;font-size:.8rem;padding:3px 9px;border-radius:5px;margin:.1rem 0 .3rem">Demo only, not for sale</p>' : ''}
       <p class="art-facts">${facts.map(esc).join(' · ')}</p>
       ${a?.description ? `<p class="art-desc">${esc(a.description)}</p>` : ''}
-      ${a ? `<p class="art-ship">ships from ${esc(a.shipFrom || 'the artist')}${a.leadTime ? ` · ${esc(a.leadTime)}` : ''} · ${a.shipsTo === 'us_ca' ? 'ships to US & Canada' : 'US shipping only'}</p>` : ''}
+      ${a?.checkoutReady === false && a.status === 'live'
+        ? '<p class="art-ship">On display. Purchases open once the artist finishes selling details and payout setup.</p>'
+        : a ? `<p class="art-ship">ships from ${esc(a.shipFrom || 'the artist')}${a.leadTime ? ` · ${esc(a.leadTime)}` : ''} · ${a.shipsTo === 'us_ca' ? 'ships to US & Canada' : 'US shipping only'}</p>` : ''}
       ${a?.humanMade ? '<p class="art-human">✓ confirmed original, human-made work</p>' : ''}
       ${(it.tags ?? []).length ? `<div class="art-tags">${(it.tags ?? [])
     .map((t) => `<button type="button" class="art-tag" data-tag="${esc(t)}">${esc(t)}</button>`)
@@ -3408,7 +3491,7 @@ function openArtPop(it) {
       <div class="art-actions">
         <button type="button" class="btn small" id="art-save">${likedSet.has(it.id) ? '♥ saved' : '♡ save'}</button>
         <button type="button" class="btn small" id="art-room">see it in my room</button>
-        ${a && !notForSale ? '<button type="button" class="btn small solid go" id="art-buy">buy</button>' : ''}
+        ${a && !notForSale && a.checkoutReady !== false ? '<button type="button" class="btn small solid go" id="art-buy">buy</button>' : ''}
         ${shareControl}
       </div>
       <p class="art-notice" id="art-notice"></p>
@@ -4016,6 +4099,7 @@ async function renderStudio() {
     });
     card.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
       if (b.dataset.act === 'edit') {
+        if (canStartFirstArtwork(account, l)) { startFirstArtwork(l); return; }
         openUploadStudio({ listing: l, onSaved: () => renderStudio(), homeCities: homeCities() });
         return;
       }
@@ -6283,7 +6367,7 @@ async function markRead(ids) {
 function openNotification(n) {
   // Profile setup is a standing task, not a one-time event. It stays unread and
   // keeps the bell blue until the deferred profile sequence is completed.
-  if (!n.read && n.kind !== 'profile_setup') {
+  if (!n.read && !['profile_setup', 'artwork_setup', 'artwork_draft'].includes(n.kind)) {
     n.read = true;
     markRead([n.id]);
     renderNotifList();
@@ -6304,10 +6388,25 @@ function openNotification(n) {
   if (tab) switchTab(tab);
   if (sub && tab === 'admin') showAdminSub(sub);
   if (profile) startWizard(profile);
+  if (u.searchParams.get('draft')) openDraftFromNotice(u.searchParams.get('draft'));
   if (work) {
     const it = exploreItems().find((o) => String(o.id) === work);
     if (it) openArtPop(it);
   }
+}
+
+async function openDraftFromNotice(id) {
+  await accountReady;
+  if (!account?.roles?.includes('artist') || account.demo) return;
+  try {
+    const r = await fetch('/api/listings');
+    if (!r.ok) throw new Error('Could not open your draft. Try again from Studio.');
+    const { listings } = await r.json();
+    const listing = listings.find((l) => l.id === id && ['draft', 'live', 'paused'].includes(l.status));
+    if (!listing) { showFlash('You can find that piece in Studio.'); return; }
+    if (canStartFirstArtwork(account, listing)) { startFirstArtwork(listing); return; }
+    openUploadStudio({ listing, homeCities: homeCities(), onSaved: () => { renderStudio(); loadNotifications(); } });
+  } catch (err) { showFlash(err.message || 'Could not open your draft. Try again from Studio.'); }
 }
 
 function openNotifPop() {
@@ -6416,6 +6515,9 @@ async function renderAnalytics() {
   anRows('an-cities', d.cities, (c) => [`${c.city}${c.country ? `, ${c.country}` : ''}`, `${c.visitors} · ${c.views} views`]);
   anRows('an-pages', d.pages, (p) => [p.name, `${p.views} · ${p.visitors} ppl`]);
   anRows('an-clicks', d.clicks, (c) => [analyticsEventLabel(c.name), c.count]);
+  anRows('an-onboarding', [...ONBOARDING_EVENTS].map((name) => ({ name,
+    visitors: d.onboarding?.find((row) => row.name === name)?.visitors || 0,
+  })), (row) => [row.name, `${row.visitors} browsers`]);
   anRows('an-trans', d.transitions, (t) => [`${t.frm} → ${t.name}`, t.count]);
 
   const list = $('an-visitors');
@@ -6509,7 +6611,7 @@ function renderVisitor(v) {
 function renderVisit(visit, num) {
   const wrap = document.createElement('div');
   wrap.className = 'an-visit';
-  const steps = visit.events.filter((e) => e.type === 'pageview' || e.type === 'click')
+  const steps = visit.events.filter((e) => ['pageview', 'click', 'onboarding'].includes(e.type))
     .map((event) => ({ ...event, name: analyticsEventLabel(event.name) }))
     .filter((event, index, all) => !(event.type === 'click'
       && event.name === 'Google sign-in prompt'
@@ -7841,6 +7943,9 @@ function initMarketplaceUi() {
   $('admin-btn').addEventListener('click', () => switchTab('admin'));
   $('new-listing').addEventListener('click', () => {
     if (account?.demo) { openAuthPop(); return; } // sign in for real to list work
+    if (canStartFirstArtwork(account)) {
+      startFirstArtwork(); return;
+    }
     openUploadStudio({ onSaved: () => renderStudio(), homeCities: homeCities() });
   });
   $('bulk-listing').addEventListener('click', () => {
@@ -7865,16 +7970,36 @@ function initMarketplaceUi() {
       renderExplore();
     }));
   let qTimer = null;
-  $('explore-q').addEventListener('input', () => {
+  $('explore-q').addEventListener('input', (event) => {
+    $('explore-q-clear').hidden = !$('explore-q').value;
     clearTimeout(qTimer);
+    if (event.isComposing) return;
     qTimer = setTimeout(() => {
       exploreQ = $('explore-q').value.trim();
       renderExplore();
     }, 200);
   });
+  $('explore-q-clear').addEventListener('click', () => {
+    clearTimeout(qTimer); $('explore-q').value = ''; exploreQ = '';
+    $('explore-q-clear').hidden = true; renderExplore(); $('explore-q').focus();
+  });
+  discovery = createDiscoveryController({ onChange: renderExplore,
+    artworkElement: exploreArtworkElement, rankArtworks: rankDiscoveryArtworks,
+    artistElement: (artist) => {
+      const card = artistCardEl(artist, false, !!account && !account.demo);
+      const name = card.querySelector('b');
+      const link = document.createElement('a');
+      link.href = artistShareUrl(location.origin, artist.id);
+      link.textContent = name.textContent;
+      name.replaceChildren(link);
+      return card;
+    } });
+  discovery.mount();
   $('explore-scope').addEventListener('change', () => {
     exploreScope = $('explore-scope').value;
-    if (exploreScope === 'saves' && account) loadLikes();
+    if (exploreScope === 'saves' && account) loadLikes().then(() => {
+      if (account && exploreScope === 'saves') renderExplore();
+    });
     renderExplore();
   });
   renderMediumPop();
@@ -10110,6 +10235,9 @@ function switchTab(name) {
   // The pre-paint hint has done its job the moment anything switches views;
   // leaving it on would keep Match My Room hidden when someone navigates to it.
   document.documentElement.classList.remove('route-artist');
+  // Captured tour scenes need neither the catalogue nor hidden Explore images.
+  // A deliberate move to any working view restores the ordinary data path.
+  if (!invitationShowcase.eligible() || !['match', 'artist'].includes(name)) ensureCatalogueData();
   const prev = analytics.tab();
   const seq = ++viewSeq;
   for (const v of VIEWS) {
@@ -10174,9 +10302,10 @@ function switchTab(name) {
 
 function init() {
   document.querySelectorAll('.tab[data-tab]').forEach((t) =>
-    t.addEventListener('click', () => switchTab(t.dataset.tab)));
+    t.addEventListener('click', () => { inviteIntroduction?.dismiss(); switchTab(t.dataset.tab); }));
   $('site-logo')?.addEventListener('click', () => { window.location.href = '/'; }); // logo → landing
   const boot = new URLSearchParams(location.search);
+  if (boot.get('draft')) openDraftFromNotice(boot.get('draft'));
   // Mobile used to bail out of init() entirely, which left the auth UI unwired
   // and the catalogue unloaded — the whole app was dead behind the blanket
   // gate. The wiring below is harmless on a phone (it binds elements that
@@ -10195,7 +10324,11 @@ function init() {
     // Switching first leaves the section blank while it fills, which reads as
     // loading rather than as landing somewhere unintended.
     switchTab('artist');
-    openArtistView(route.artist, { asVisitor: true, artworkId: route.artwork });
+    accountReady.then(() => {
+      // The invitation has a small captured gallery, not all the full-size
+      // museum images. Normal visits and existing accounts use the live room.
+      if (!invitationShowcase.eligible()) openArtistView(route.artist, { asVisitor: true, artworkId: route.artwork });
+    });
   } // a shared room or artwork link walks straight into visitor view
   else if (route.view) switchTab(route.view);
   // No width listener re-runs switchTab any more. It existed only to
@@ -10329,8 +10462,10 @@ function init() {
   initPieceBar();
   initNotifications();
   initFollowPop();
-  loadCatalog();
-  loadGallery(); // curated photography, ready for Explore/Saved/Tastemaker
+  // Account readiness distinguishes invited visitors from returning artists.
+  // Do not fetch unseen artwork behind the tour's small prepared illustrations.
+  if (!invitationShowcase.eligible()) ensureCatalogueData();
+  else accountReady.then(() => { if (!invitationShowcase.eligible()) ensureCatalogueData(); });
 
   // ?work=<id> opens that piece. Notification emails link straight to the work
   // someone commented on, and landing on Explore and asking them to find it
@@ -10401,6 +10536,7 @@ function positionSigninHint() {
 // Account and authentication. Created before the storefront controller, which
 // receives accountReady, demoAccount, openAuthPop, requireReal and setAccount
 // from it.
+let inviteIntroduction;
 const {
   accountReady,
   closeAuthPop,
@@ -10415,6 +10551,7 @@ const {
   showAuthPop,
 } = createAuthController({
   $,
+  beforeAuthOpen: () => inviteIntroduction?.dismiss(),
   switchTab,
   startWizard: (...args) => startWizard(...args),
   maybeStartWelcomeTour: (...args) => maybeStartWelcomeTour(...args),
@@ -10470,7 +10607,21 @@ onAccountChange((next) => { account = next; });
   LINK_MAX,
   renderProfile,
   renderStudio,
-  onOnboardingComplete: () => maybeStartWelcomeTour({ afterModal: true }),
+  onOnboardingComplete: () => {
+    if (account?.prefs?.onboarding?.version !== 1) {
+      maybeStartWelcomeTour({ afterModal: true });
+      return;
+    }
+    const id = account.id;
+    const artist = account.roles.includes('artist');
+    switchTab(artist ? 'studio' : 'gallery');
+    // Let the shared auth modal release its inert background before opening
+    // Upload Studio. Never reopen it if the account changed in the meantime.
+    if (artist && !account.prefs.onboarding.firstArtworkId) setTimeout(() => {
+      if (account?.id === id && !$('auth-pop').hidden) return;
+      if (account?.id === id && !document.querySelector('.us-backdrop')) startFirstArtwork();
+    }, 300);
+  },
 }));
 
 ({
@@ -10484,6 +10635,7 @@ onAccountChange((next) => { account = next; });
   openArtistView,
   openReportPop,
   openRoomEditor,
+  renderFirstStorefrontPreview,
   returnToRoomEditor,
 } = createStorefrontController({
   $,
@@ -10511,11 +10663,30 @@ onAccountChange((next) => { account = next; });
   get account() { return account; },
 }));
 
+function startFirstArtwork(listing = null) {
+  openUploadStudio({
+    listing,
+    quickStart: true,
+    homeCities: homeCities(),
+    onSaved: (listing) => {
+      if (listing?.status === 'live') setAccount({ ...account, prefs: { ...account.prefs,
+        onboarding: { ...account.prefs.onboarding, firstArtworkId: listing.id } } });
+      liveLoaded = false; loadLiveArtworks(); renderStudio(); loadNotifications();
+    },
+    onCustomize: () => openRoomEditor(),
+    onShare: (listing, button) => copyShareLink(
+      artistShareUrl(location.origin, account.id, listing.id), button, showFlash,
+    ),
+    renderStorefrontPreview: (container, listing, studio) => {
+      if (studio) setAccount({ ...account, studio });
+      renderFirstStorefrontPreview(container, listing, studio);
+    },
+  });
+}
 const welcomeTour = createWelcomeTourController({
-  $,
-  getAccount,
-  setAccount,
-  switchTab,
+  $, getAccount, setAccount, switchTab,
+  introductionSeen: sawInvitationIntroduction,
+  startFirstArtwork,
 });
 welcomeTour.init();
 maybeStartWelcomeTour = welcomeTour.maybeStart;
@@ -10530,7 +10701,26 @@ accountReady.then(() => {
   }
 });
 
+const invitationShowcase = createInvitationShowcase({ getAccount });
 init();
+
+inviteIntroduction = createInviteIntroduction({
+  getAccount, accountReady, openAuthPop,
+  inAppNavigation: true,
+  prepare: (step) => {
+    const view = step === 'explore' ? 'gallery' : step.startsWith('match') ? 'match' : 'artist';
+    invitationShowcase.prepare(step);
+    if ($(`${view}-view`).hidden) {
+      switchTab(view);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    // switchTab uses the real artist-view layout; the captured preview remains
+    // on the standard shell, even when reached without a document reload.
+    if (invitationShowcase.eligible()) document.body.classList.remove('room-full');
+  },
+  onDismiss: () => { invitationShowcase.dismiss(); ensureCatalogueData(); },
+});
+void inviteIntroduction.init();
 
 // exposed for debugging / test drivers
 window.__art = state;

@@ -1,5 +1,6 @@
 import { makeSession, sessionCookie, publicUser, json } from '../../lib/session.js';
 import { checkInvite, redeemInvite, tooMany, clientIp, safeEqual } from '../../lib/invites.js';
+import { NEW_ONBOARDING } from '../../../js/onboarding.js';
 
 // Email sign-in for artists who don't use Google.
 //
@@ -191,8 +192,9 @@ export async function onRequestPost(context) {
     if (!invite.ok) return json({ error: 'invite_required', message: invite.reason }, 403);
     const id = crypto.randomUUID();
     await env.DB.prepare(
-      'INSERT INTO users (id, email, name, roles, created_at) VALUES (?,?,?,?,?)')
-      .bind(id, email, email.split('@')[0], invite.invite?.role === 'buyer' ? 'buyer' : '', Date.now())
+      'INSERT INTO users (id, email, name, roles, prefs, created_at) VALUES (?,?,?,?,?,?)')
+      .bind(id, email, '', invite.invite?.role === 'buyer' ? 'buyer' : '',
+        JSON.stringify({ onboarding: NEW_ONBOARDING }), Date.now())
       .run();
     user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
     if (!await redeemInvite(env, invite, user, request.cf?.country || '')) {

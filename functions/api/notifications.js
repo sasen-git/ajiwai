@@ -1,5 +1,7 @@
 import { currentUser, json } from '../lib/session.js';
 import { artistProfileSetupPending, profileSetupRecord } from '../../js/profile-setup.js';
+import { onboardingRecord } from '../../js/onboarding.js';
+import { sellingDetailsReady } from '../../js/listing-readiness.js';
 
 // The bell.
 //
@@ -18,13 +20,44 @@ const profileSetupNotice = (user) => {
   return {
     id: `profile-setup-${user.id}`,
     kind: 'profile_setup',
-    title: 'Finish your artist profile',
-    body: 'Add the details that help visitors understand your practice and discover your work.',
+    title: 'Help people discover your work',
+    body: 'Add to your artist profile when you are ready. Community details are optional; choose what you share publicly.',
     href: '/app?tab=studio&profile=finish-profile',
     read: false,
     at: setup.deferredAt,
   };
 };
+
+async function draftNotice(db, user) {
+  if (!(user.roles || '').split(',').includes('artist') || !onboardingRecord(user).completedAt) return null;
+  const draft = await db.prepare(`SELECT id, title, updated_at FROM artworks
+    WHERE artist_id = ? AND status = 'draft' ORDER BY updated_at DESC LIMIT 1`).bind(user.id).first();
+  if (!draft) return null;
+  return { id: `artwork-draft-${draft.id}`, kind: 'artwork_draft',
+    title: 'Your artwork is saved as a draft',
+    body: `${draft.title || 'Your first piece'} is private. Continue working on it in Studio when you are ready.`,
+    href: `/app?tab=studio&draft=${encodeURIComponent(draft.id)}`, read: false, at: draft.updated_at };
+}
+
+async function firstPieceNotice(db, user) {
+  const id = onboardingRecord(user).firstArtworkId;
+  if (!id) return null;
+  const a = await db.prepare(`SELECT a.*,
+    (SELECT transfers_status FROM connected_accounts WHERE user_id = a.artist_id) AS transfers_status,
+    (SELECT COUNT(*) FROM artwork_media WHERE artwork_id = a.id AND COALESCE(status, 'approved') = 'approved') AS photos
+    FROM artworks a WHERE a.id = ? AND a.artist_id = ? AND a.status = 'live'`).bind(id, user.id).first();
+  if (!a) return null;
+  const details = sellingDetailsReady(a), payouts = a.transfers_status === 'active';
+  const richer = !!a.description?.trim() && !!a.medium?.trim() && a.photos >= 2;
+  if (details && payouts && richer) return null;
+  return { id: `first-piece-${id}`, kind: 'artwork_setup',
+    title: !details || !payouts ? 'Enable purchases for your piece' : 'Help people discover your piece',
+    body: `${a.title || 'Your first piece'} is live. ${!details || !payouts
+      ? `${!details ? 'Add size and shipping details. ' : ''}${!payouts ? 'Connect payouts in Studio to accept payments. ' : ''}Extra photos and artist details can wait.`
+      : 'A description, medium and another photo can help visitors get to know it. These are optional; your piece can already be purchased.'}`,
+    href: details && !payouts ? '/app?tab=studio' : `/app?tab=studio&draft=${encodeURIComponent(id)}`,
+    read: false, at: a.updated_at };
+}
 
 export async function onRequestGet(context) {
   const user = await currentUser(context);
@@ -41,6 +74,8 @@ export async function onRequestGet(context) {
       .bind(user.id).first();
 
     const setupNotice = profileSetupNotice(user);
+    const artworkNotice = await draftNotice(context.env.DB, user);
+    const publicNotice = await firstPieceNotice(context.env.DB, user);
     const items = (results || []).map((r) => ({
         id: r.id,
         kind: r.kind,
@@ -51,8 +86,10 @@ export async function onRequestGet(context) {
         at: r.created_at,
       }));
     if (setupNotice) items.unshift(setupNotice);
+    if (artworkNotice) items.unshift(artworkNotice);
+    if (publicNotice) items.unshift(publicNotice);
     return json({
-      unread: (row?.n || 0) + (setupNotice ? 1 : 0),
+      unread: (row?.n || 0) + (setupNotice ? 1 : 0) + (artworkNotice ? 1 : 0) + (publicNotice ? 1 : 0),
       items: items.slice(0, LIMIT),
     });
   } catch (e) {
@@ -104,6 +141,7 @@ export async function onRequestPost(context) {
     .bind(user.id).first().catch(() => null);
   return json({
     ok: true,
-    unread: (row?.n || 0) + (artistProfileSetupPending(user) ? 1 : 0),
+    unread: (row?.n || 0) + (artistProfileSetupPending(user) ? 1 : 0)
+      + (await draftNotice(db, user) ? 1 : 0) + (await firstPieceNotice(db, user) ? 1 : 0),
   });
 }

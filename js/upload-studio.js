@@ -20,6 +20,7 @@ import {
 } from './art-taxonomy.js?v=2';
 import { parseTags, tagLine, tagHint } from './tags.js?v=1';
 import { createSaveQueue } from './save-queue.js?v=1';
+import { recordOnboardingEvent } from './onboarding-events.js?v=1';
 
 export const DISPLAY_EDGE = 2000;
 export const THUMB_EDGE = 600;
@@ -207,7 +208,14 @@ export async function runFinish({
 }
 
 /* ------------------------------------------------------------------ main -- */
-export function openUploadStudio({ listing = null, onSaved = () => {}, homeCities = [] } = {}) {
+export function openUploadStudio({ listing = null, onSaved = () => {}, homeCities = [],
+  quickStart = false, onCustomize = () => {}, onShare = () => {}, renderStorefrontPreview = () => {},
+} = {}) {
+  quickStart = quickStart && (!listing || (listing.status === 'draft' && !listing.published_at
+    && (listing.photos || []).length <= 1 && (listing.photos || []).every((photo) => photo.role === 'front')));
+  // A lost publication response must retry the same act, not save a stale
+  // draft over an already-live piece. Keep its fields frozen until resolved.
+  let quickPublishPending = false;
   const state = {
     id: listing?.id || null,
     step: 0,
@@ -261,20 +269,20 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
 
   /* ---------------------------------------------------------- scaffolding -- */
   const root = document.createElement('div');
-  root.className = 'us-backdrop';
+  root.className = `us-backdrop${quickStart ? ' us-quick-start' : ''}`;
   root.innerHTML = `
     <div class="us-modal" role="dialog" aria-modal="true"
       aria-label="${published ? 'Edit listing' : 'Add artwork'}">
       <button class="us-close" type="button" aria-label="Close">&times;</button>
       <header class="us-head">
-        <h2 id="us-title">${published ? 'Edit this listing' : 'Add a work'}</h2>
+        <h2 id="us-title">${quickStart ? 'Start with one piece' : published ? 'Edit this listing' : 'Add a work'}</h2>
         <ol class="us-steps" id="us-steps"></ol>
       </header>
       <div class="us-body" id="us-body"></div>
       <footer class="us-foot">
         <p class="us-error" id="us-error" role="alert"></p>
         <div class="us-actions">
-          <span class="us-savestate" id="us-savestate"></span>
+          <span class="us-savestate" id="us-savestate" role="status"></span>
           <button class="ghost-btn" type="button" id="us-save">${published ? 'save changes' : 'save draft'}</button>
           <button class="btn small" type="button" id="us-back">back</button>
           <button class="btn small solid" type="button" id="us-next">next</button>
@@ -283,6 +291,10 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     </div>`;
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
+  const previousFocus = document.activeElement;
+  const background = [...document.querySelectorAll('main, .site-header, .site-footer, #profile-setup-reminder')];
+  const priorInert = background.map((el) => el.inert);
+  background.forEach((el) => { el.inert = true; });
 
   const $ = (id) => root.querySelector(`#${id}`);
   const close = () => {
@@ -290,6 +302,8 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     document.body.style.overflow = '';
     root.remove();
     document.removeEventListener('keydown', onKey);
+    background.forEach((el, i) => { el.inert = priorInert[i]; });
+    previousFocus?.focus?.();
   };
 
   // Closing is the moment most work used to be lost: nothing read the Details
@@ -299,6 +313,7 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   let discardOnNextClose = false;
   async function requestClose() {
     if (state.busy) return;
+    if (quickPublishPending) { onSaved(lastSaved); close(); return; }
     captureStep();
     if (state.dirty && canPersist() && !discardOnNextClose) {
       try {
@@ -327,7 +342,16 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     if (state.id) onSaved(lastSaved);
     close();
   }
-  const onKey = (e) => { if (e.key === 'Escape') requestClose(); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') requestClose();
+    if (e.key === 'Tab') {
+      const controls = [...root.querySelectorAll('button:not([disabled]), input:not([hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])')]
+        .filter((el) => el.getClientRects().length);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    }
+  };
   document.addEventListener('keydown', onKey);
   root.querySelector('.us-close').addEventListener('click', requestClose);
   root.addEventListener('click', (e) => { if (e.target === root) requestClose(); });
@@ -341,6 +365,11 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
     state.busy = v;
     $('us-next').disabled = v;
     $('us-back').disabled = v;
+    $('us-save').disabled = v;
+    if (quickStart) {
+      root.setAttribute('aria-busy', String(v));
+      $('us-body').querySelectorAll('input, button').forEach((el) => { el.disabled = v; });
+    }
   }
 
   // Freeze everything in the body that a person can change. Finish is the one
@@ -357,12 +386,26 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
       });
   }
 
-  function setError(msg) {
+  function setError(msg, field) {
     state.error = msg || '';
     $('us-error').textContent = state.error;
+    if (!msg) $('us-body').querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
+    if (field && $(field)) {
+      $(field).setAttribute('aria-invalid', 'true');
+      $(field).setAttribute('aria-describedby', 'us-error');
+      $(field).focus();
+    }
   }
 
   function render() {
+    if (quickStart) {
+      $('us-steps').hidden = true;
+      $('us-save').hidden = true;
+      $('us-back').textContent = 'skip for now';
+      $('us-next').textContent = 'publish my piece';
+      renderPhotos();
+      return;
+    }
     $('us-steps').innerHTML = STEPS.map((s, i) =>
       `<li class="${i === state.step ? 'on' : i < state.step ? 'done' : ''}">${esc(s)}</li>`).join('');
     $('us-back').textContent = state.step === 0 ? 'cancel' : 'back';
@@ -382,11 +425,14 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   const approvedPhotos = () => state.photos.filter((p) => p.review === 'approved');
 
   function renderPhotos() {
+    const slots = quickStart ? SLOTS.slice(0, 1) : SLOTS;
     $('us-body').innerHTML = `
-      <p class="us-lede">Two photographs required, five at most. The first is what buyers
-        see in the gallery, so give it the best light you have.</p>
+      <p class="us-lede">${quickStart
+        ? 'One photo and a price are enough to put your first piece on display. You can add more details later.'
+        : published ? 'Your piece stays live while you add details. Extra photographs are optional and go to review before appearing publicly.'
+          : 'Two photographs required, five at most. The first is what buyers see in the gallery, so give it the best light you have.'}</p>
       <div class="us-slots">
-        ${SLOTS.map((s) => {
+        ${slots.map((s) => {
           const p = photoFor(s.role);
           return `
           <div class="us-slot ${p ? 'filled' : ''}" data-role="${s.role}">
@@ -395,7 +441,7 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
                   : `<svg viewBox="0 0 80 96" class="us-line" aria-hidden="true">${s.art}</svg>`}
             </div>
             <div class="us-slot-txt">
-              <strong>${esc(s.label)}${s.required ? '' : ' <em>optional</em>'}</strong>
+              <strong>${esc(s.label)}${s.required && (!published || s.role === 'front') ? '' : ' <em>optional</em>'}</strong>
               ${p && p.review === 'pending' && p.replaces ? '<span class="us-review-tag">in review; your current photo stays on the listing until this is approved</span>'
                 : p && p.review === 'pending' ? '<span class="us-review-tag">in review; buyers see the others meanwhile</span>'
                 : p && p.review === 'rejected' ? '<span class="us-review-tag bad">not approved; replace it or remove it</span>'
@@ -404,17 +450,26 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
                 : ''}
               <span>${esc(s.hint)}</span>
               <div class="us-slot-btns">
-                <label class="btn small" for="us-file-${s.role}">${p ? 'replace' : 'add photo'}</label>
+                <button type="button" class="btn small" data-pick="${s.role}">${p ? 'replace' : 'choose a photo'}</button>
                 ${p ? `<button class="ghost-btn" type="button" data-remove="${s.role}">remove</button>` : ''}
               </div>
               <input type="file" id="us-file-${s.role}" accept="image/jpeg,image/png,image/webp" hidden>
-              <p class="us-slot-status" data-status="${s.role}"></p>
+              <p class="us-slot-status" data-status="${s.role}" role="status"></p>
             </div>
           </div>`;
         }).join('')}
-      </div>`;
+      </div>${quickStart ? `<div class="fld"><label for="us-quick-title">Title <span class="opt">optional for now</span></label>
+        <input id="us-quick-title" maxlength="140" value="${esc(state.fields.title)}" placeholder="Give this piece a name"></div>
+        <div class="fld"><label for="us-quick-price">Price (USD)</label>
+        <input id="us-quick-price" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(state.fields.price)}" placeholder="250.00" required></div>
+        <label class="us-confirm"><input type="checkbox" id="us-quick-ai" ${state.fields.aiConfirm ? 'checked' : ''}>
+          <span>I confirm this is my own work and is not primarily generated using generative AI.</span></label>
+        <p class="us-fine">Public when you publish. Purchases open after you add size and shipping details and connect payouts. JPEG, PNG or WebP, up to 30 MB.</p>` : ''}`;
 
-    for (const s of SLOTS) {
+    for (const s of slots) {
+      $('us-body').querySelector(`[data-pick="${s.role}"]`).addEventListener('click', () => {
+        if (!state.busy) $(`us-file-${s.role}`).click();
+      });
       $(`us-file-${s.role}`).addEventListener('change', (e) => {
         const f = e.target.files?.[0];
         e.target.value = '';
@@ -443,9 +498,11 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   }
 
   async function addPhoto(role, file) {
+    if (state.busy) return;
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
       return setError('JPEG, PNG or WebP only');
     }
+    if (!file.size || file.size > 30 * 1024 * 1024) return setError('Choose an image under 30 MB.');
     if (visiblePhotos().length >= MAX_PHOTOS && !photoFor(role)) {
       return setError(`${MAX_PHOTOS} photos is the maximum`);
     }
@@ -490,6 +547,7 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
         url: `/api/media/${key}`, thumbUrl: `/api/media/${thumbKey}`,
         naturalW: img.naturalWidth, naturalH: img.naturalHeight,
       });
+      if (quickStart) { state.fields.aiConfirm = false; state.aiConfirmFresh = false; }
       markDirty();
       renderPhotos();
     } catch (err) {
@@ -988,6 +1046,12 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   // Reads whatever the current step holds into state. Steps that are pure
   // navigation have nothing to give back.
   function captureStep() {
+    if (quickStart && $('us-quick-title')) {
+      state.fields.title = $('us-quick-title').value;
+      state.fields.price = $('us-quick-price').value;
+      state.fields.aiConfirm = $('us-quick-ai').checked;
+      state.aiConfirmFresh = $('us-quick-ai').checked;
+    }
     if (state.step === 2 && $('f-title')) readDetails();
   }
 
@@ -1006,7 +1070,7 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   }
 
   async function autosave() {
-    if (!queue.dirty || queue.saving || state.busy || !canPersist()) return;
+    if (quickPublishPending || !queue.dirty || queue.saving || state.busy || !canPersist()) return;
     try { await persist(); } catch { /* onState('failed') has already said so */ }
   }
 
@@ -1058,8 +1122,71 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
 
   $('us-next').addEventListener('click', async () => {
     if (state.busy) return;
+    if (quickStart) {
+      if (!photoFor('front')) return setError('Choose a photo of your artwork first, or skip for now.');
+      captureStep();
+      const price = Number(state.fields.price);
+      if (!Number.isFinite(price) || Math.round(price * 100) <= 0 || !Number.isSafeInteger(Math.round(price * 100))) {
+        return setError('Add a price greater than zero in USD.', 'us-quick-price');
+      }
+      if (!state.fields.aiConfirm) return setError('Please confirm this is your own, human-made work.', 'us-quick-ai');
+      clearTimeout(autoTimer);
+      setBusy(true);
+      freezeBody(true);
+      setError('');
+      $('us-next').textContent = 'publishing…';
+      try {
+        let studio;
+        await queue.exclusive(async () => {
+          if (!quickPublishPending) {
+            state.fields.title = state.fields.title.trim() || 'Untitled';
+            await save();
+          }
+          quickPublishPending = true;
+          const r = await fetch('/api/listings', { method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'publish_first', id: state.id }) });
+          const d = await r.json();
+          if (!r.ok) {
+            if (r.status < 500) quickPublishPending = false;
+            throw new Error(d.error || 'Could not publish. Please try again.');
+          }
+          lastSaved = d.listing;
+          studio = d.studio;
+          quickPublishPending = false;
+        });
+        onSaved(lastSaved);
+        recordOnboardingEvent('First artwork published');
+        root.classList.add('us-gallery-reveal');
+        $('us-title').textContent = 'Your current storefront';
+        $('us-body').innerHTML = `<div class="us-first-saved">
+          <p class="us-gallery-begun">Your gallery has begun.</p>
+          <p>Your artwork is public. This is how it hangs in your gallery.</p>
+          <div id="us-storefront-preview"></div>
+          <p>Make it your own with a wall colour, a banner and a different frame.</p>
+          <button type="button" class="btn solid" id="us-first-customize">make it yours</button>
+          <div class="us-first-secondary"><button type="button" class="ghost-btn" id="us-first-share"><span class="share-label" aria-live="polite">share my gallery</span></button>
+          <button type="button" class="ghost-btn" id="us-first-skip">do this later</button></div>
+          <p class="us-fine"><strong>Enable purchases:</strong> add size, shipping details and payouts in Studio. Extra photos and artist details are optional ways to help people discover your work. The frame is for display, not included with the artwork.</p>
+          <p class="us-fine">Need a hand? Click Beta beside the logo to send feedback.</p>
+        </div>`;
+        renderStorefrontPreview($('us-storefront-preview'), lastSaved, studio);
+        root.querySelector('.us-foot').hidden = true;
+        $('us-first-customize').addEventListener('click', () => { close(); onCustomize(); });
+        $('us-first-share').addEventListener('click', () => onShare(lastSaved, $('us-first-share')));
+        $('us-first-skip').addEventListener('click', close);
+        $('us-first-customize').focus();
+      } catch (err) { recordOnboardingEvent('Publication needs retry'); setError(quickPublishPending
+        ? 'Could not confirm publication. Your work is saved; press retry to check the same piece, or find it in Studio.'
+        : err.message || 'Could not publish your piece. Try again.'); }
+      finally {
+        setBusy(false);
+        freezeBody(quickPublishPending);
+        $('us-next').textContent = quickPublishPending ? 'retry publication' : 'publish my piece';
+      }
+      return;
+    }
     if (state.step === 0) {
-      const missing = SLOTS.filter((sl) => sl.required && !photoFor(sl.role));
+      const missing = SLOTS.filter((sl) => sl.required && (!published || sl.role === 'front') && !photoFor(sl.role));
       if (missing.length) {
         return setError(missing.length === SLOTS.filter((x) => x.required).length
           ? 'add the two required photographs to continue'
@@ -1132,5 +1259,6 @@ export function openUploadStudio({ listing = null, onSaved = () => {}, homeCitie
   });
 
   render();
+  root.querySelector('[data-pick], .us-close')?.focus();
   return { close };
 }

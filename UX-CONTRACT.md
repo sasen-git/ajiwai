@@ -1,0 +1,377 @@
+# Ajiwai workflow contracts
+
+This records the invitation onboarding workflow and the shared components it
+uses. It does not certify unrelated legacy screens.
+
+## Product context and evidence
+
+English-language, international art marketplace. The invitation journey is
+primarily used on a phone. Visual intent is in `DESIGN.md`; runtime tokens in
+`css/style.css` remain canonical. Native date and country autofill behavior is
+accepted, with English labels and ISO date-only storage. No custom calendar.
+
+| Domain | Source | UI consequence |
+|---|---|---|
+| Signup scope | Sasen's October 16, 2026 implementation/deployment request supersedes the earlier mini-tour request | Optional public introduction, essential questions, agreement, then one photo plus price with no second signed-in tour |
+| Public introduction | Sasen's revised QR journey, community-discovery emphasis and October 16 lightweight-preview request | Homepage first, three feature stops including a staged room example and captured gallery, then optional account creation; no timed page changes |
+| Invite permissions | `functions/lib/invites.js`, `functions/api/profile.js` | Existing one-use and buyer-only grants remain enforced |
+| Agreement | `js/terms-text.js`, `functions/api/profile.js` | Exact clauses, initially unticked; required acceptance and evidence before upload |
+| Publication and billing | Sasen's explicit “Public immediately; checkout after selling details are ready” decision; `functions/lib/first-artwork.js`, `js/listing-readiness.js` | First-piece publication is an explicit act; autosave stays private. Checkout separately requires size, shipping origin and active payouts |
+| Starting storefront | Sasen's “your current storefront” follow-up; `js/first-storefront.js` | Save a warm curtain and gold display frame once, preserve existing customization, show the saved room before offering customization |
+| Private identity | `functions/lib/session.js`, `js/pub-sections.js` | Short setup never changes omitted visibility settings |
+| Recovery | `js/onboarding.js`, `js/profile-setup.js` | Setup progress lives in the account's existing preferences |
+
+## Canonical UI Map
+
+| Capability | Canonical owner | Variants | Verification |
+|---|---|---|---|
+| Form | `js/profile-controller.js` | Full profile editor; compact `join` setup | Profile regression; phone onboarding exercise |
+| Date | Native date input in profile controller | ISO date-only, private | Server boundary tests; browser validation |
+| Select/Listbox | `js/art-taxonomy.js` | Native country/city dropdowns; compact variant combines state with city; Other supports unlisted towns | Phone selection, country reset, Back, long-option/keyboard checks |
+| Scrollbar | `css/header.css` and application stylesheet | Document scroll; bounded dialogs | Narrow, short viewport checks |
+| Feedback | Inline `role=alert/status`; existing `showFlash` | Field errors; draft saved; published with purchases pending | Failure and retry tests |
+| Upload | `js/upload-studio.js` | Full listing; `quickStart` one-photo publication | Media and save-queue suites; browser exercise |
+| Storefront preview | `js/storefront-controller.js` | Compact saved-room preview shares the drape CSS, palette and ornate-frame renderer with visitor view | Phone screenshot, persisted defaults, actual visitor-view check |
+| Room customization | `js/storefront-controller.js` | Same worktable for real artists and demo; native disclosures, shared wall/frame study, existing full visitor preview | Mobile editing, preview return, failed save, discard protection and saved visitor state |
+| Tour | `js/welcome-tour-controller.js` | Artist/buyer; existing one-time flag | Tour suite; onboarding browser test |
+| Public invitation | `js/invite-arrival.js`, `js/invite-introduction.js` | Shared non-modal companion on home, Explore, Match My Room and public demo storefront | Introduction unit/browser suites; phone onboarding exercise |
+| Invitation showcase | `js/invitation-showcase.js` | Tour-only room illustration and responsive capture of the canonical Van Gogh visitor view; explicit links to real tools | Introduction browser checks; reproducible local capture script |
+| Community discovery | `js/discovery-controller.js`, `js/discovery-filters.js`, `functions/lib/discovery.js` | Public native selects, same predicates for artists and artwork; existing public serializers | Real-handler privacy/pagination tests; phone and desktop state-matrix checks |
+
+## Flow and recovery
+
+- Existing printed `/app?invite=...` QR codes arrive at the real homepage.
+  The invitation is captured before external assets load, removed from the
+  address bar and retained in this tab's session storage. It is not validated
+  or consumed by touring; the existing authentication endpoint owns that gate.
+- A white, non-modal welcome companion leaves the homepage visible. Next visits
+  actual Explore, a Match My Room illustration, and a captured Van Gogh
+  storefront preview. This does not create a demo account. Back, skip to signup and a
+  dismiss control remain available; pages never advance on a timer.
+- The room illustration has three user-controlled beats on the same route:
+  measurement, example analysis, and example matches. Refresh and browser Back
+  preserve the beat. It never loads the detector, uploads a photo, modifies a
+  working room or writes a saved project. Its three museum examples are compiled
+  with the existing colour/size scorer and labelled not for sale; their prices
+  are illustrative. Choosing one changes only the illustration. Palette motion
+  is finite and disabled with reduced motion; no fake percentage or hidden wait.
+- The Van Gogh tour preview uses responsive screenshots generated from the real
+  local visitor renderer with its built-in demo defaults, not parallel storefront
+  markup or a visitor's per-tab customizations. It avoids fetching the
+  full Van Gogh artwork set. The interactive gallery and real room tool remain
+  one explicit link away, retaining the tab's invitation. Real accounts and visits
+  without an invitation keep the ordinary live views. Failed preview images show
+  a readable recovery message and never block signup or the next tour step.
+- On phones, showcase guidance follows the image in natural document flow rather
+  than floating across it. Desktop retains the shared floating companion. Exiting
+  the room example restores the untouched workspace; a dismissed gallery preview
+  remains clearly labelled with its interactive-gallery link.
+- Rebuild captures with `node scripts/build-invitation-previews.mjs` (source
+  server at localhost:8642) after changing the demo's canonical presentation.
+  The script uses the real local renderer and public-domain catalogue, stubs
+  account/API data, and writes only generated assets and example metadata.
+- Community, career-stage and country filters are available publicly in Explore.
+  The introduction explains them and its “try” action focuses the actual controls.
+  Identity matches require exact self-selected values with `vis = show`; private,
+  matching-only, missing and malformed values never count. No identities are
+  inferred from names, photos, biographies, free-form tags, or country. Career
+  stage respects the public practice switch; country means public country of
+  residence, not nationality, heritage or a hidden city. Empty groups stay empty,
+  rather than borrowing museum/demo artists or making up identities.
+- These three filters intersect and run before server pagination, with 24 items
+  per page and explicit “show more”. Existing signed-in artwork search, medium,
+  price, tags, saves and picks compose with them. Relevance and For You order the
+  loaded matching works; additional pages may re-rank that loaded set. Filtered
+  artist search explicitly searches public names. Unfiltered Explore retains its
+  existing behavior. Signed-out artwork keeps its existing account teaser.
+- Selected community affinities are sensitive, transient browsing state. They
+  are deliberately NOT persisted in page URLs or browser storage, and chip
+  analytics use a generic label, not the selected value. This is an intentional
+  exception to shareable URL filter state. Refresh resets these three controls;
+  ordinary in-app navigation retains them. API requests necessarily carry the
+  selection to the same-origin server for matching.
+- Changing filters cancels pending requests and invalidates late responses.
+  Failures retain selections and already-loaded results with a retry. Empty
+  results explain that artists must share these details publicly. Removing one
+  chip preserves other filters; clear resets only these three. Native menus
+  retain platform keyboard/touch behavior, with explicit labels and focus.
+- “Try the filters” folds the introduction into a small Next/Back companion;
+  “show the guide” restores its explanation. On short screens, focusing another
+  filter scrolls it above the companion instead of leaving it covered.
+- Introduction routes contain only fixed public step keys, never the invite.
+  Reload preserves the current stop. Dismiss removes its routing key while
+  retaining the code for a later deliberate sign-in. An existing real account
+  is not interrupted. If session storage is blocked, the same-origin homepage
+  handoff immediately scrubs the code and offers same-page signup from memory
+  instead of navigating away and losing it. Refresh cannot retain that fallback.
+- Feature-to-feature introduction navigation stays inside the existing app
+  document, reusing loaded modules and images. Back and refresh still resolve the
+  explicit step URL; the homepage remains its own document. Newly entered views
+  start at the top. No delay or animation blocks Next, Back, skip or sign-in.
+- Cold room/gallery previews defer the ordinary catalogue and hidden Explore
+  artwork until the visitor leaves the preview for a working view. Explore
+  retains its full catalogue and real filters, but invitation images beyond the
+  first six load only as they approach the viewport. The homepage warms the
+  room currently opening, not every full-size room in the carousel. Existing
+  account behavior, the real room tool and the interactive gallery remain intact.
+- Signup stays on the current page until authentication succeeds. Google is
+  first; email codes remain an alternative. Homepage auth initializes separately
+  from the optional hero data/animation so a failed preview cannot block joining.
+- New accounts receive `prefs.onboarding.version = 1`. Existing accounts are
+  not enrolled. Reload resumes the earliest unfinished required step.
+- Role and each essential answer save before moving forward. Pending requests
+  disable duplicate actions; errors preserve input and expose a retry.
+- Back preserves answers within the current wizard. Only confirmed steps are
+  promised to survive reload. Private dates are not copied to browser storage.
+- The existing agreement remains visible and explicit. Finishing setup records
+  `completedAt` and the artist's deferred-profile reminder together.
+- The welcome offers “take a quick look” and a clearly visible “create my
+  gallery” alternative. No second tour runs after compact signup, regardless of
+  whether the public introduction was finished, skipped or never opened.
+  Completion atomically retires the legacy tour on the account. The client also
+  excludes older compact-onboarded accounts lacking that timestamp. Artists go
+  directly to one-photo upload after the agreement; buyers go to Explore.
+  The legacy tour remains only for legacy accounts and deliberate local previews.
+- Quick upload autosaves a private draft using the existing save queue. Publishing
+  requires a positive USD price and an explicit originality confirmation. The
+  first-piece server action is restricted to an invited artist with completed
+  onboarding. An atomic claim prevents two different first pieces being published
+  concurrently, and retries do not republish paused or sold pieces.
+- A public piece is not necessarily purchasable. Both the public feed and checkout
+  enforce selling readiness; missing size/shipping details are never guessed.
+- After publication, “Your current storefront” says “Your gallery has begun”
+  and shows the saved curtain and gold frame. “Make it yours” is primary;
+  sharing and “do this later” are secondary. The display frame
+  is not represented as included in the sale. Existing designs are not overwritten.
+- Live one-photo listings can be edited without requiring a second photograph.
+  Additional photos retain the existing media moderation rules. The ordinary
+  listing submission path and existing accounts keep their previous gates.
+- Profile, draft and artwork reminders remain unread while unresolved. One
+  persistent profile strip uses benefit-led language and never blocks the site.
+  The artwork notice prioritizes “Enable purchases” until size, shipping and
+  payouts are ready. Only then does it suggest optional discovery improvements.
+  Optional community identity is never counted as a requirement to sell.
+- Fixed onboarding milestones use the existing first-party analytics and its
+  owner, automation and opt-out controls. Backstage shows distinct browsers per
+  milestone within the selected period, not a sequential conversion rate.
+  No field answers, invite tokens, community selections, filenames or raw errors
+  are included. Historical activity cannot be reconstructed by these milestones.
+- Dialogs retain keyboard focus, expose their title, and restore page interaction
+  on close. Short signup screens permit page scrolling within the viewport.
+  Required setup cannot be escaped into a completed account.
+- The public companion is intentionally not a dialog: page navigation remains
+  usable, there is no focus trap, and each step focuses its heading. Escape
+  dismisses it and restores sign-in focus. Short viewports scroll the card;
+  mobile bottom spacing preserves access to the page behind it. Reduced motion
+  removes its arrival animation.
+- Room customization keeps all controls mounted inside native disclosures.
+  Wall and frame choices update a local study without saving; the existing full
+  preview retains unsaved field values on return. Save waits for the server,
+  prevents duplicate writes, and preserves the design on failure. Closing with
+  edits offers “keep playing” or “discard changes”. The editor contains focus
+  and temporarily makes the background inert, releasing it for full preview.
+  Frame options are rendered only when the artwork section is opened.
+
+## Research and implementation plan
+
+The implementation uses focused groups of questions, not one long profile form.
+[GOV.UK question pages](https://design-system.service.gov.uk/patterns/question-pages/)
+support focused steps; [NN/g progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/)
+supports deferring secondary choices. Existing answers are reused following
+[WCAG redundant entry guidance](https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html).
+The production Google control continues to use the
+[Google Identity Services button](https://developers.google.com/identity/gsi/web/guides/display-button).
+
+1. Establish account-backed progress without a schema migration.
+2. Add compact questions inside the existing profile controller and retain the agreement.
+3. Go directly from the agreement to a one-photo variant of Upload Studio.
+4. Add persistent reminders and verify legacy profile, listing, and authentication paths.
+5. Exercise mobile success, failure, back, reload, and repeat-login behavior.
+
+Browser automation substitutes the Google SDK and media transport. It does not
+prove a real Google OAuth session, physical iPhone keyboard, HEIC conversion,
+or in-app browser restrictions. Those need device acceptance testing.
+
+## Review and verification
+
+Run `node scripts/preview-onboarding.mjs` for a disposable loopback-only preview
+at `http://localhost:8643/app?invite=AJW-PREVIEW-ONLY` (override with `PREVIEW_PORT`).
+Its sign-in is simulated; uploads and publication live only in disposable local
+storage. It cannot send email, take payments, or publish anything to production. The
+"start again" link starts a fresh fictional account. Stop it to discard its data.
+The existing printed QR codes and PDF are not changed by this feature.
+
+Checks completed October 11–12, 2026:
+
+- All 20 release-listed suites passed. They include 12 real-handler onboarding checks and 11
+  first-publication checks against disposable D1/R2. The first-publication checks
+  cover eligibility, ownership, consent, concurrent calls, retries and checkout gates.
+- 109 focused Chromium phone checks pass at 320/390px, including short 400px
+  viewport height, failure/retry, Back, reload, consent order, lost publish
+  responses, saved curtain/frame, selling-detail edits and visitor purchase state.
+  Room checks cover focus containment, named colour/frame selections, live wall
+  previews, folded field retention, unsaved-close protection and failed-save retry.
+  Desktop and phone screenshots were visually reviewed.
+- All 25 browser-smoke checks pass under Node 20, including both demo-customizer
+  entry points. Deferring the frame catalog until the artwork section opens
+  resolves the previous entry timeouts. The earlier Node 22 Undici abort was not
+  re-evaluated; this is not a claim of Node 22 browser-smoke compatibility.
+- Syntax, staging and diff checks are local build checks, not a deployment.
+- Design document lint: zero errors, 18 token-reference warnings. The broader
+  legacy-screen static audit is not clean; it is not a release certification.
+  The audit reports 193 findings versus the prior 192. The added finding labels
+  the featured-frame “apply to all” button actionless, but its `.rw-fr-all`
+  click handler is present immediately after the row rendering in the controller.
+  This is a static-parser false positive, not an unimplemented control.
+  New changed lines introduce no native dialogs, inline click attributes or
+  dummy links. Native date picker ownership is intentional.
+
+Physical-device acceptance must check real Google sign-in and photo selection on
+iPhone Safari. The October 16 deployment is explicitly requested so Sasen can
+perform that check; it is not covered by the automated Chromium runs.
+JPEG/PNG/WebP are supported; this tranche does not add HEIC decoding.
+Optional profile information and extra listing photos remain deferred, not
+removed. The ordinary submission/review path is unchanged outside the explicit
+first-piece exception approved above.
+
+### Public introduction verification, October 15, 2026
+
+- All 21 release-listed suites passed; the added `test:introduction` covers
+  seven arrival/routing invariants. The welcome-tour suite now counts its actual
+  14 checks instead of printing a stale hard-coded total.
+- `npm run test:onboarding-browser`: 134 checks passed at 320/390px, including
+  the real-page introduction, refresh and Back, preserved invitation, reduced
+  post-signup tour, agreement, first-piece publication and room customization.
+- `npm run test:introduction-browser`: 24 checks passed, including hero failure,
+  a delayed account response, existing accounts, keyboard/Escape, blocked
+  storage, expired invite correction, 320×400 bounds and normal-motion imagery.
+- `npm run test:browser-smoke`: all 25 checks passed on Node 22.23.2. Its readiness
+  probe now consumes the response body before launching Chromium. Leaving that
+  response unread reproduced an Undici paused-parser assertion with the local
+  HTTP/1.0 server on Node 22 and 24; the product browser flows were not the cause.
+- Desktop and phone screenshots were reviewed. Homepage auth and the public
+  introduction share the existing visual language, while remaining independent
+  of the decorative hero's data load.
+- Design lint remains zero errors and 18 warnings. The broad static project
+  audit remains at 193 findings, unchanged from the prior baseline; it is not
+  a clean audit. Syntax, staging and whitespace checks passed. None of these
+  checks constitute a deployment or physical iPhone Safari verification.
+
+The Explore introduction now describes the implemented opt-in community filters;
+its earlier “coming next” qualifier has been removed.
+
+### Community discovery verification, October 16, 2026
+
+- All 22 release-listed suites passed, including 14 new real-handler discovery
+  checks against disposable D1. They cover opt-in privacy, hidden practice,
+  malformed identity data, country aliases, intersecting filters, older matches
+  beyond the legacy feed limits, pagination, invalid filters, and legacy routes.
+- 51 focused Chromium browser checks passed at desktop, 390×844, 320×844 and
+  320×400. They exercise loading, a late superseded response, failure/retry,
+  pagination, empty results, chip removal/clear, existing price/saves controls,
+  artist name search and visitor links, native keyboard typeahead, focused-control
+  visibility, and the full/compact tour. The native menu was also opened in the
+  interactive review browser. Native OS arrow-key popup behavior is not simulated
+  by the headless test; typeahead and Tab are tested instead.
+- The existing introduction (24), onboarding (134), and browser-smoke (25)
+  checks passed. Physical iPhone Safari remains unverified.
+- Desktop and phone screenshots were reviewed. Design lint is zero errors and
+  18 existing token-reference warnings. The static project audit reports 195
+  findings against the previous 193; its two added actionless-button reports
+  refer to the new filter-clear and search-clear controls. Their actual cross-file
+  handlers are exercised by the browser suite. This is not a clean legacy audit.
+  Evidence is in `/tmp/ajiwai-discovery-audit.json`, outside the release tree.
+- No migration is required. No commit, push, remote data change or deployment
+  was performed as part of this implementation.
+
+### Lightweight invitation showcase verification, October 16, 2026
+
+- All 22 release-listed suites passed. The introduction suite now has nine
+  checks, including strict route eligibility and generated example/asset budgets.
+- 94 introduction browser checks passed at 320, 390 and 1280px, including
+  320×400 recovery, measure/analysis/results, example selection by keyboard,
+  refresh and browser Back, responsive captures, failed images, dismissal,
+  retained invites and explicit navigation to the real gallery. Requests confirm
+  no full sample PNG/model and no full Van Gogh artwork set during the showcases.
+- All 134 phone onboarding checks passed, retaining the agreement, reduced
+  post-setup tour, first-piece publication, checkout gate and customization.
+  All 25 browser-smoke checks passed on an isolated rerun. The initial run
+  alongside the other suites timed out waiting for app startup in case 8;
+  no timeout was extended and no assertions were weakened for the passing rerun.
+- The phone gallery capture is about 97 KB (desktop 214 KB). The room is about
+  50 KB versus its 2 MB source PNG; its three thumbnails total about 66 KB.
+  These are asset weights, not a claim of measured real-device load latency.
+- Desktop and phone screenshots were reviewed. Syntax, staging (74 hashed
+  references), and whitespace checks passed. Design lint remains zero errors
+  and 18 token-reference warnings. The broad static audit remains at 195
+  findings, unchanged; evidence is `/tmp/ajiwai-showcase-audit.json`.
+- Physical iPhone Safari and real cellular latency remain device-acceptance
+  checks. This work does not commit, push, migrate or deploy anything.
+
+### Invitation loading and transition pass, October 16, 2026
+
+- Feature stops now share one app document. Cold room/gallery examples defer
+  hidden catalogue work, invitation Explore images load near the viewport, and
+  the homepage stops preloading every full-size room. Initial and subsequent
+  companion fades no longer overlap. Back after dismissing the tour opens the
+  actual requested view instead of leaving stale preview content under its URL.
+- All 22 release-listed suites passed, plus 111 invitation, 134 onboarding,
+  51 discovery and 25 general browser-smoke checks. The invitation regressions verify one app module
+  request across feature stops, no hidden catalogue requests on a cold room
+  preview, deferred images loading on scroll, history and signup recovery.
+- `node scripts/measure-invitation-load.mjs` provides a reproducible local check.
+  Fresh 390×844 Chromium contexts, fixture API/Google responses, and a fixed
+  1.5-second observation window after the guide is ready recorded these
+  approximate decoded resource totals (MB decimal, excluding the HTML document):
+
+  | Cold entry | Before | After |
+  |---|---:|---:|
+  | Welcome/home | 3.17 MB | 1.18 MB |
+  | Explore | 4.97 MB | 2.46 MB |
+  | Room example | 2.12 MB | 1.51 MB |
+  | Gallery capture | 2.07 MB | 1.49 MB |
+
+  These are local asset observations, not compressed production transfers or
+  real-device latency. Google is stubbed, the hero is animated, and images can
+  continue loading after the window. The `--slow` diagnostic uses 1.6 Mbps,
+  150ms latency and 4× CPU throttling. All guides remained usable, but cold app
+  entry still took roughly 9–12 seconds against the uncompressed development
+  server. The shared app bundle remains a candidate for a separate code-splitting
+  tranche; this pass does not claim that cellular startup is solved.
+- Design lint: zero errors and 18 existing warnings. The static audit reports
+  the same 195 finding identities as the preceding pass, not a clean audit.
+  Evidence: `/tmp/ajiwai-tour-performance-audit.json`. Syntax, whitespace and
+  staging checks passed; screenshots and the interactive local preview were
+  reviewed. No physical iPhone Safari or live Google verification is claimed.
+
+### Signup handoff and release verification, October 16, 2026
+
+- Compact signup now retires the signed-in tour atomically on the account when
+  the agreement and essentials are complete. A client guard also covers older
+  version-one setup records without the timestamp. Neither finishing nor skipping
+  the public introduction can trigger a second tour. Legacy/manual previews remain.
+- Artists go directly to one photo and a price; buyers go to Explore. A saved
+  private one-photo draft resumes that compact editor without downgrading richer
+  drafts or previously published work. Confirmed publication updates local account
+  state, so later listings use the ordinary editor and moderation path.
+- The reveal offers customization, sharing the exact public piece, and doing it
+  later. Notices separate required purchase details from optional discovery work.
+  Allowlisted first-party journey events contain no form answers or invite codes;
+  Backstage counts distinct browsers per milestone, not a cohort conversion rate.
+- All 22 release-listed suites passed. Focused checks include 14 onboarding,
+  11 first-publication and 15 welcome-tour cases. The real-handler analytics check
+  covers admin authorization, distinct browsers, time range, bots and owner views.
+- All 325 Chromium browser checks passed: 138 onboarding, 111 introduction,
+  51 discovery and 25 general smoke checks. A DOM observer confirms no second-tour
+  flash after either public entry path. Coverage includes buyer/artist/both,
+  320/390px widths, short viewports, draft recovery, failures, publication retries,
+  consent, sharing, customization and public checkout gating.
+- The updated 320/390px gallery reveal screenshots were visually reviewed.
+  All 51 staged JavaScript files passed syntax checks, the staged credential scan
+  and whitespace checks passed, and staging generated 82 content-hashed references.
+  Design lint remains zero errors/18 existing warnings; the broad static audit
+  remains at 195 legacy findings, not a clean audit.
+- Physical iPhone Safari, actual Google authentication and cellular behavior are
+  still device-acceptance checks. See `docs/PHONE_INVITATION_TEST.md`. Sasen has
+  requested deployment to perform these checks. Private printable invitation QR
+  exports remain on disk, excluded from Git and the deployed site.

@@ -123,6 +123,14 @@ body.modal-open { overflow: hidden; }
 
 #invite-gate .auth-sec-line { margin-top: .2rem; align-self: stretch; }
 
+/* Scanned invitations use the same compact sign-in variant as the app. */
+.invite-ready #invite-input, .invite-ready #invite-go, .invite-ready #invite-gate > .auth-sec,
+.invite-ready #invite-gate > .auth-note:not(#invite-ok),
+.invite-ready > .auth-sec, .invite-ready #demo-view-btn.demo-cta { display: none; }
+.invite-ready .auth-title { font: 400 32px/1.12 'Romla', Georgia, serif; }
+.invite-ready #invite-ok { color: var(--ink); }
+@media (max-width: 600px) { #email-alt input { font-size: 16px; } }
+
 #gsi-button {
   display: flex;
   justify-content: center;

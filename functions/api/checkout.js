@@ -3,6 +3,7 @@ import { createCheckoutSession, StripeError } from '../lib/stripe.js';
 import { estimateMaxCents } from '../lib/shipping-estimate.js';
 import { tooMany, clientIp } from '../lib/invites.js';
 import { effectiveFeeBps } from '../lib/fees.js';
+import { sellingDetailsReady } from '../../js/listing-readiness.js';
 
 // Single-item checkout for a one-of-one artwork. The reservation + partial
 // unique index guarantee two buyers can't both purchase the same original.
@@ -66,6 +67,10 @@ export async function onRequestPost(context) {
   if (!art || art.status !== 'live') return json({ error: 'this piece isn’t available' }, 409);
   if (art.artist_id === user.id) return json({ error: 'that’s your own listing' }, 400);
   if (!art.price_cents) return json({ error: 'this piece has no price set' }, 409);
+  if (!sellingDetailsReady(art)) return json({
+    error: 'selling_details_required',
+    message: 'This piece is on display. Purchases open once the artist adds its size and shipping details.',
+  }, 409);
 
   // Destination is decided before Stripe: the buyer's chosen country, validated
   // against where the artist ships. The buyer pays the artist's set price for

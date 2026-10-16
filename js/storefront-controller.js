@@ -7,7 +7,7 @@ import { loadImage as loadImageFile, variant, putMedia } from './upload-studio.j
 import { checkComment } from './contact-filter.js?v=1';
 import {
   DEMO_VANGOGH_BANNER, ROOM_NARROW, ROOM_WALLS, ROOM_CHROMES, ROOM_LOGOS,
-  ROOM_HANGS, ROOM_HANG_ART,
+  ROOM_HANGS, ROOM_HANG_ART, WALL_INK,
   activeCrop, bannerSource, normaliseCrop, clampCrop, applyCrop, tintChrome, applyLogoColor,
   unusableLogoColors, logoColorUsable,
 } from './storefront-room.js?v=1';
@@ -184,6 +184,22 @@ export function createStorefrontController(runtime) {
     };
     if (img.complete && img.naturalWidth) go();
     else img.addEventListener('load', go, { once: true });
+  }
+
+  // The compact onboarding preview uses the saved room palette and the same
+  // drape/frame renderers as the visitor storefront, not a pretend mock image.
+  function renderFirstStorefrontPreview(container, listing, studio = {}) {
+    const frame = studio.featuredList?.find((f) => f.id === listing.id)?.frame || studio.frames?.[listing.id] || '';
+    container.className = 'storefront-scene';
+    container.dataset.wall = studio.wall || 'gesso';
+    container.dataset.goldCord = studio.goldCord === false ? 'off' : 'on';
+    container.style.setProperty('--wall', WALL_INK[studio.wall] || WALL_INK.gesso);
+    container.innerHTML = `<figure class="av-entrance">
+      <img src="${esc(listing.photos?.[0]?.url || listing.media?.[0] || '')}" alt="${esc(listing.title)}">
+      <figcaption><strong>${esc(listing.title)}</strong><span>${esc(artPrice({ priceCents: listing.price_cents }))}</span></figcaption>
+    </figure>`;
+    const img = container.querySelector('img');
+    if (frame) ornateBorder(img, frame, { minPx: 12, maxPx: 28 });
   }
 
   // Three explicit viewers, per the seam map: the DEMO (Vincent — no follow, no
@@ -971,18 +987,52 @@ export function createStorefrontController(runtime) {
     // the editor was only hidden, never torn down, so every unsaved choice is
     // still sitting in it
     if (document.getElementById('room-pop')) {
-      $('room-pop').hidden = false;
-      document.body.classList.add('modal-open');
+      showRoomEditor();
     }
   }
 
-  function closeRoomEditor() {
-    dismissRoomPreview();
+  let roomModalCleanup = null;
+  let roomReturnFocus = null;
+  let requestRoomClose = () => closeRoomEditor();
+  function suspendRoomEditor() {
+    roomModalCleanup?.();
+    roomModalCleanup = null;
     $('room-pop').hidden = true;
     document.body.classList.remove('modal-open');
   }
+  function showRoomEditor() {
+    roomModalCleanup?.();
+    const pop = $('room-pop');
+    pop.hidden = false;
+    document.body.classList.add('modal-open');
+    const background = [...document.body.children].filter((el) => el !== pop && !el.contains(pop)
+      && !['SCRIPT', 'STYLE'].includes(el.tagName)).map((el) => [el, el.inert]);
+    background.forEach(([el]) => { el.inert = true; });
+    const keydown = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); requestRoomClose(); }
+      if (e.key !== 'Tab') return;
+      const items = [...pop.querySelectorAll('button, input, summary, [tabindex="0"]')]
+        .filter((el) => !el.disabled && el.getClientRects().length);
+      const at = items.indexOf(document.activeElement);
+      if (!items.length) return;
+      if (e.shiftKey && at <= 0) { e.preventDefault(); items.at(-1).focus(); }
+      else if (!e.shiftKey && (at < 0 || at === items.length - 1)) { e.preventDefault(); items[0].focus(); }
+    };
+    document.addEventListener('keydown', keydown, true);
+    roomModalCleanup = () => {
+      background.forEach(([el, inert]) => { el.inert = inert; });
+      document.removeEventListener('keydown', keydown, true);
+    };
+    $('rw-title')?.focus();
+  }
+  function closeRoomEditor() {
+    dismissRoomPreview();
+    suspendRoomEditor();
+    if (roomReturnFocus?.isConnected) roomReturnFocus.focus();
+  }
 
   async function openRoomEditor(opts = {}) {
+    roomReturnFocus = document.activeElement;
     const account = runtime.account;
     // Two ways into Vincent's room: a demo visitor playing (their changes live in
     // the tab and reset), or an admin dressing it from their own studio, whose
@@ -1044,25 +1094,34 @@ export function createStorefrontController(runtime) {
     }
 
     $('room-body').innerHTML = `
-      <p class="auth-title">${isDemo ? 'Dress the demo' : 'Your room'}</p>
-      <p class="auth-note">${isDemo
-      ? `Play with Vincent's room: the wall, the hang, what greets people first. Save
-         keeps the changes in this tab only, and the room resets for every visitor.${realAdmin
-      ? ' Set as the default makes them the room everyone opens.' : ''}`
-      : 'The choices a gallery makes: the wall, the hang, what greets people first. Your works stay exactly as you listed them.'}</p>
-      <div class="rw-field"><span>The wall</span>
-        <div class="rw-swatches">${ROOM_WALLS.map(([k, label]) => `
+      <header class="rw-heading">
+        <p class="rw-eyebrow">${isDemo ? 'Vincent’s gallery, your imagination' : 'Make yourself at home'}</p>
+        <h2 id="rw-title" tabindex="-1">${isDemo ? 'Dress the demo' : 'Your room'}</h2>
+        <p id="rw-intro">A little gallery, entirely yours. Try a colour, find a frame, set the mood.</p>
+      </header>
+      <div class="rw-workbench">
+        <aside class="rw-preview-panel" aria-label="Wall and frame preview">
+          <div id="rw-room-scene"></div>
+          <p class="rw-preview-caption">Your wall &amp; frames, in miniature</p>
+          <p class="rw-preview-note">${isDemo ? 'Play with Vincent’s room. Your saved version stays in this tab only.' : 'Only your visitor-facing gallery changes. Your artwork stays exactly as you listed it.'}</p>
+        </aside>
+        <div class="rw-tools">
+      <details class="rw-section" open><summary><span>The wall<small>Find your colour</small></span><span class="rw-section-mark" aria-hidden="true">+</span></summary>
+      <div class="rw-field rw-wall-field">
+        <div class="rw-wall-swatches" role="group" aria-label="Wall colour">${ROOM_WALLS.map(([k, label]) => `
           <button type="button" class="rw-swatch${sel.wall === k ? ' on' : ''}" data-wall="${k}"
-            title="${label}" aria-label="${label}"></button>`).join('')}</div>
+            title="${label}" aria-pressed="${sel.wall === k}"><span class="rw-paint-chip" aria-hidden="true"></span><span>${label}</span></button>`).join('')}</div>
         <em class="rw-walllabel" id="rw-walllabel"></em>
         <label class="mini-toggle rw-wall-toggle rw-reveal"><input type="checkbox" id="rw-reveal"${sel.reveal !== false ? ' checked' : ''}>
           reveal the wall as visitors arrive</label>
         <label class="mini-toggle rw-wall-toggle"><input type="checkbox" id="rw-gold-cord"${sel.goldCord !== false ? ' checked' : ''}>
           show the gold cord on dressed walls</label>
+        </div></details>
+      <details class="rw-section rw-finishing"><summary><span>The finishing touches<small>A banner, a wordmark, a soundtrack</small></span><span class="rw-section-mark" aria-hidden="true">+</span></summary>
         <div class="rw-appearance">
           <div class="rw-appearance-group">
             <span class="rw-appearance-label">Header text</span>
-            <em class="rw-appearance-note">Controls the navigation and account links over your banner. Auto reads the image and chooses light or dark for contrast; none leaves your banner unshaded and takes its colour from the logo below.</em>
+            <em class="rw-appearance-note">Auto finds a readable colour. None leaves your banner unshaded and follows your logo.</em>
             <div class="rw-chrome" id="rw-chrome" role="group" aria-label="Header text colour">
               ${ROOM_CHROMES.map(([k, label, hint]) => `
                 <button type="button" class="rw-chip${(sel.chrome || 'auto') === k ? ' on' : ''}"
@@ -1087,16 +1146,16 @@ export function createStorefrontController(runtime) {
             </div>
             <em class="rw-appearance-note rw-logo-clash" id="rw-logo-clash" hidden></em>
           </div>
-        </div></div>
+        </div>
       <div class="rw-field rw-banner-field"><span>Storefront banner <i class="opt">optional</i></span>
         <p class="rw-field-note">A wide studio photograph behind the Ajiwai header at the top of your storefront. After uploading, you can soften it and choose the framing for wide screens and phones.</p>
         <div class="rw-banner${sel.banner ? ' has-img' : ''}" id="rw-banner-box">
           ${sel.banner ? `<img id="rw-banner-img" src="${esc(bannerSource(sel.banner))}" alt="">` : ''}
-          <label class="rw-drop" for="rw-banner-file" id="rw-banner-add">
+          <button type="button" class="rw-drop" id="rw-banner-add">
             <span class="rw-drop-ico" aria-hidden="true">\u2b06</span>
             <span class="rw-drop-main">${sel.banner ? 'replace this banner' : 'upload a banner photograph'}</span>
             <span class="rw-drop-sub">or drop one here \u00b7 JPG, PNG or WebP</span>
-          </label>
+          </button>
           <button type="button" class="ghost-btn" id="rw-banner-clear"${sel.banner ? '' : ' hidden'}>remove banner</button>
           <input type="file" id="rw-banner-file" accept="image/jpeg,image/png,image/webp" hidden>
           <em class="rw-banner-note" id="rw-banner-note" role="status" aria-live="polite"></em>
@@ -1123,14 +1182,16 @@ export function createStorefrontController(runtime) {
           </label>
           <em class="rw-crop-hint" id="rw-crop-hint"></em>
         </div></div>
+      </details>
+      <details class="rw-section rw-artwork"><summary><span>The artwork<small>Choose the pieces, play with frames</small></span><span class="rw-section-mark" aria-hidden="true">+</span></summary>
       <div class="rw-field"><span>The hang</span>
         <div class="rw-hangs">${ROOM_HANGS.map(([k, label, hint]) => `
-          <button type="button" class="rw-hang${sel.hang === k ? ' on' : ''}" data-hang="${k}">
+            <button type="button" class="rw-hang${sel.hang === k ? ' on' : ''}" data-hang="${k}" aria-pressed="${sel.hang === k}">
             <svg viewBox="0 0 44 30" aria-hidden="true">${ROOM_HANG_ART[k]}</svg>
             <b>${label}</b><span>${hint}</span></button>`).join('')}</div></div>
       <div class="rw-field"><span>Featured pieces <i class="opt">up to three hang large, in the order you pick; the rest are the gallery</i></span>
         ${works.length ? `<div class="rw-entrance">${works.map((w) => `
-          <button type="button" class="rw-work" data-id="${esc(w.id)}" title="${esc(w.title || 'untitled')}">
+          <button type="button" class="rw-work" data-id="${esc(w.id)}" title="${esc(w.title || 'untitled')}" aria-label="Feature ${esc(w.title || 'untitled')}">
             <img src="${esc(w.media?.[0] ?? '')}" alt=""></button>`).join('')}</div>
         <div id="rw-featrows"></div>`
       : '<p class="pf-empty">your live works will appear here to choose from</p>'}
@@ -1139,25 +1200,54 @@ export function createStorefrontController(runtime) {
           <div id="rw-galstrip"></div>
           <button type="button" class="ghost-btn rw-per-toggle" id="rw-per-toggle">set them piece by piece</button>
           <div id="rw-perrows" hidden></div></div>` : ''}
+        <label for="rw-note" class="rw-input-label">A note on the wall <i class="opt">optional</i></label>
         <input id="rw-note" maxlength="200" value="${esc(sel.note)}"
-          placeholder="wall text under it, a line in your own voice"></div>
-      <div class="rw-field"><span>In the studio &#9834;</span>
+          placeholder="A line in your own voice"></div>
+      </details>
+      <div class="rw-field rw-soundtrack"><label for="rw-listening" class="rw-input-label">In the studio &#9834; <i class="opt">optional</i></label>
         <div class="rw-listenwrap">
           <input id="rw-listening" maxlength="120" value="${esc(sel.listening)}"
             placeholder="what plays while you work" autocomplete="off">
           <div class="rw-menu" id="rw-spotmenu" hidden></div>
         </div>
+        <label for="rw-listening-url" class="rw-input-label">Music link <i class="opt">optional</i></label>
         <input id="rw-listening-url" maxlength="300" value="${esc(sel.listeningUrl)}"
           placeholder="a link to it (optional)">
         <em class="rw-banner-note">a spotify link becomes a small player on your page</em></div>
-      <p class="us-error" id="rw-error" role="alert"></p>
+      </div></div>
       <div class="rw-foot">
-        <button type="button" class="ghost-btn" id="rw-view">${isDemo ? 'see the room' : 'see your room'}</button>
+        <div class="rw-save-feedback"><p class="us-error" id="rw-error" role="alert"></p><span class="rw-save-note">Try things on. Save when it feels like you.</span>
+          <div id="rw-discard" hidden><p>Leave without saving your room?</p><button type="button" class="ghost-btn" id="rw-keep">keep playing</button><button type="button" class="ghost-btn" id="rw-discard-confirm">discard changes</button></div>
+        </div>
+        <button type="button" class="ghost-btn" id="rw-view">preview full storefront <span aria-hidden="true">↗</span></button>
         <span class="rw-foot-btns">
           ${isDemo && realAdmin ? '<button type="button" class="btn small" id="rw-canon">set as the default</button>' : ''}
-          <button type="button" class="btn small solid" id="rw-save">save</button>
+          <button type="button" class="btn small solid" id="rw-save">save your room</button>
         </span>
       </div>`;
+
+    // Same editor for the demo and real artists. Keep native disclosures and
+    // the original controls mounted, so folding a section never loses edits.
+    const tools = $('room-body').querySelector('.rw-tools');
+    const finishing = tools.querySelector('.rw-finishing');
+    tools.insertBefore(tools.querySelector('.rw-artwork'), finishing);
+    finishing.appendChild(tools.querySelector('.rw-soundtrack'));
+    const paintRoomPreview = () => {
+      const id = sel.featuredList[0]?.id;
+      const work = works.find((w) => w.id === id) || works[0];
+      const scene = $('rw-room-scene');
+      if (work) {
+        renderFirstStorefrontPreview(scene, work, sel);
+        // This is a wall/frame study, not a second price or listing editor.
+        scene.querySelector('figcaption span')?.remove();
+      } else {
+        scene.className = 'storefront-scene rw-scene-empty';
+        scene.dataset.wall = sel.wall;
+        scene.dataset.goldCord = sel.goldCord === false ? 'off' : 'on';
+        scene.innerHTML = '<p>Your next exhibition<br><em>starts here.</em></p><span>Add a live piece to see it on your wall.</span>';
+      }
+    };
+    paintRoomPreview();
 
     const wallLabel = () => {
       $('rw-walllabel').textContent = ROOM_WALLS.find(([k]) => k === sel.wall)?.[1] ?? '';
@@ -1222,17 +1312,25 @@ export function createStorefrontController(runtime) {
     };
     $('room-body').querySelectorAll('.rw-swatch').forEach((b) => b.addEventListener('click', () => {
       sel.wall = b.dataset.wall;
-      $('room-body').querySelectorAll('.rw-swatch').forEach((o) => o.classList.toggle('on', o === b));
+      $('room-body').querySelectorAll('.rw-swatch').forEach((o) => {
+        o.classList.toggle('on', o === b);
+        o.setAttribute('aria-pressed', String(o === b));
+      });
       wallLabel();
       syncLogoChoices();
+      paintRoomPreview();
     }));
     syncLogoChoices();
     $('rw-gold-cord')?.addEventListener('change', (e) => {
       sel.goldCord = e.currentTarget.checked;
+      paintRoomPreview();
     });
     $('room-body').querySelectorAll('.rw-hang').forEach((b) => b.addEventListener('click', () => {
       sel.hang = b.dataset.hang;
-      $('room-body').querySelectorAll('.rw-hang').forEach((o) => o.classList.toggle('on', o === b));
+      $('room-body').querySelectorAll('.rw-hang').forEach((o) => {
+        o.classList.toggle('on', o === b);
+        o.setAttribute('aria-pressed', String(o === b));
+      });
     }));
     // ---- one frame strip, used by the entrance rows and the gallery ----------
     // The swatches ARE the frames, scaled down: you pick a picture of the result,
@@ -1266,10 +1364,16 @@ export function createStorefrontController(runtime) {
       </div>`;
     const wireFrameStrip = (box, onPick) => {
       box.querySelectorAll('.rw-sw').forEach((sw) => {
+        sw.setAttribute('aria-label', sw.title);
+        sw.setAttribute('aria-pressed', String(sw.classList.contains('on')));
         paintFrameSwatch(sw);
         sw.addEventListener('click', () => {
-          box.querySelectorAll('.rw-sw').forEach((o) => o.classList.toggle('on', o === sw));
+          box.querySelectorAll('.rw-sw').forEach((o) => {
+            o.classList.toggle('on', o === sw);
+            o.setAttribute('aria-pressed', String(o === sw));
+          });
           onPick(sw.dataset.frame);
+          paintRoomPreview();
         });
       });
     };
@@ -1329,6 +1433,7 @@ export function createStorefrontController(runtime) {
       $('room-body').querySelectorAll('.rw-work').forEach((o) => {
         const at = sel.featuredList.findIndex((f) => f.id === o.dataset.id);
         o.classList.toggle('on', at >= 0);
+        o.setAttribute('aria-pressed', String(at >= 0));
         if (at >= 0) o.dataset.ord = at + 1; else delete o.dataset.ord;
       });
       const rows = $('rw-featrows');
@@ -1342,14 +1447,7 @@ export function createStorefrontController(runtime) {
               title="every featured piece gets this frame">apply to all</button>` : ''}</div>
           <div class="rw-fr-body">
             <img class="rw-fr-prev" src="${esc(w?.media?.[0] ?? '')}" alt="">
-            <div class="rw-swatches">
-              <button type="button" class="rw-sw rw-sw-none${f.frame ? '' : ' on'}"
-                data-frame="" title="no frame">none</button>
-              ${ORNATE_FRAMES.map((fr) => `<button type="button" class="rw-sw${f.frame === fr.id ? ' on' : ''}"
-                data-frame="${esc(fr.id)}" title="${esc(fr.name)}"><img alt=""></button>`).join('')}
-              ${WOOD_POOL.map((fr) => `<button type="button" class="rw-sw rw-sw-wood${f.frame === fr.id ? ' on' : ''}"
-                data-frame="${esc(fr.id)}" title="${esc(fr.name)}"><img alt=""></button>`).join('')}
-            </div>
+            ${frameSwatchesHtml(f.frame)}
           </div>
         </div>`;
       }).join('');
@@ -1360,31 +1458,10 @@ export function createStorefrontController(runtime) {
         const prev = row.querySelector('.rw-fr-prev');
         const wear = () => ornateBorder(prev, sel.featuredList[k].frame, { minPx: 7, maxPx: 12 });
         wear();
-        row.querySelectorAll('.rw-sw').forEach((sw) => {
-          const id = sw.dataset.frame;
-          const thumbImg = sw.querySelector('img');
-          if (id && thumbImg) {
-            if (id.startsWith('wood-')) {
-              // the atlas is a hollow 720px ring; shown raw at swatch size the
-              // transparent middle swallows it. Scale the whole ring down.
-              const a = woodAtlas(id);
-              if (a) {
-                const c = document.createElement('canvas');
-                c.width = 84; c.height = 64;
-                c.getContext('2d').drawImage(a.canvas, 0, 0, a.w, a.h, 0, 0, 84, 64);
-                thumbImg.src = c.toDataURL('image/png');
-              }
-            } else {
-              frameThumb(id, ORNATE_BY_ID[id].defaultTone, 84, 64)
-                .then((url) => { if (url) thumbImg.src = url; });
-            }
-          }
-          sw.addEventListener('click', () => {
-            sel.featuredList[k].frame = id;
-            row.querySelectorAll('.rw-sw').forEach((o) => o.classList.toggle('on', o === sw));
-            row.querySelector('.rw-fr-name').textContent = frameName(id);
-            wear();
-          });
+        wireFrameStrip(row, (id) => {
+          sel.featuredList[k].frame = id;
+          row.querySelector('.rw-fr-name').textContent = frameName(id);
+          wear();
         });
         // one choice, every wall: copy this row's frame to all featured pieces
         row.querySelector('.rw-fr-all')?.addEventListener('click', () => {
@@ -1395,6 +1472,7 @@ export function createStorefrontController(runtime) {
       });
       // the gallery is whatever the entrance did not take, so it follows from here
       paintGalleryFrames();
+      paintRoomPreview();
     };
     $('room-body').querySelectorAll('.rw-work').forEach((b) => b.addEventListener('click', () => {
       // tap to feature (order = the order you tap), tap again to unhang
@@ -1403,11 +1481,20 @@ export function createStorefrontController(runtime) {
       else if (sel.featuredList.length < 3) sel.featuredList.push({ id: b.dataset.id, frame: '' });
       paintFeatured();
     }));
-    paintFeatured();
+    // Frame atlases are a sizeable canvas job. Do not build every option just
+    // to open the editor; the visible room needs only its current frame.
+    let framesPainted = false;
+    const artworkSection = tools.querySelector('.rw-artwork');
+    artworkSection.addEventListener('toggle', () => {
+      if (artworkSection.open && !framesPainted) {
+        framesPainted = true;
+        paintFeatured();
+      }
+    });
     // the studio photograph rides the same pipeline as artwork photos
-    // Dropping a photo on the target does what choosing one does. The label is
-    // already the file input's trigger, so this only has to route the dropped
-    // file into the same handler rather than duplicate the upload.
+    // The native button is available to pointer and keyboard users alike;
+    // dropping a photo routes into the same file-input handler.
+    $('rw-banner-add').addEventListener('click', () => $('rw-banner-file').click());
     {
       const box = $('rw-banner-box');
       const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
@@ -1657,8 +1744,7 @@ export function createStorefrontController(runtime) {
     });
     $('rw-listening').addEventListener('keydown', (e) => { if (e.key === 'Escape') spotMenu.hidden = true; });
 
-    $('rw-save').addEventListener('click', async () => {
-      const payload = {
+    const roomPayload = () => ({
         wall: sel.wall, hang: sel.hang, featured: sel.featured,
         featuredList: sel.featuredList,
         note: $('rw-note').value.trim(),
@@ -1672,7 +1758,23 @@ export function createStorefrontController(runtime) {
         chrome: sel.chrome || 'auto',
         logoColor: sel.logoColor || 'auto',
         frames: sel.frames,
-      };
+      });
+    const initialRoom = JSON.stringify(roomPayload());
+    let savingRoom = false;
+    requestRoomClose = () => {
+      if (savingRoom) return;
+      if (JSON.stringify(roomPayload()) === initialRoom) { closeRoomEditor(); return; }
+      $('rw-discard').hidden = false;
+      $('rw-keep').focus();
+    };
+    $('rw-keep').addEventListener('click', () => {
+      $('rw-discard').hidden = true;
+      $('room-close').focus();
+    });
+    $('rw-discard-confirm').addEventListener('click', closeRoomEditor);
+    const saveRoom = async (canon = false) => {
+      if (savingRoom) return;
+      const payload = roomPayload();
       // instant feedback; the server runs the same filter as the authority
       for (const [label, text] of [['wall text', payload.note], ['listening', payload.listening]]) {
         if (!text) continue;
@@ -1680,7 +1782,7 @@ export function createStorefrontController(runtime) {
         if (!v.ok) { $('rw-error').textContent = `${label}: ${v.message}`; return; }
       }
       $('rw-error').textContent = '';
-      if (isDemo) {
+      if (isDemo && !canon) {
         try {
           sessionStorage.setItem('ajw_demo_studio', JSON.stringify({
             ...payload,
@@ -1691,56 +1793,48 @@ export function createStorefrontController(runtime) {
         closeRoomEditor();
         return;
       }
-      const r = await fetch('/api/profile', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ section: 'studio', studio: payload }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { $('rw-error').textContent = d.error || 'could not save'; return; }
-      setAccount(d.user);
-      closeRoomEditor();
-    });
-    $('rw-canon')?.addEventListener('click', async () => {
-      const payload = {
-        wall: sel.wall, hang: sel.hang, featured: sel.featured,
-        featuredList: sel.featuredList,
-        note: $('rw-note').value.trim(),
-        listening: $('rw-listening').value.trim(),
-        listeningUrl: $('rw-listening-url').value.trim(),
-        banner: sel.banner ?? '',
-        bannerAlpha: sel.bannerAlpha,
-        bannerCrop: sel.bannerCrop,
-        reveal: $('rw-reveal').checked,
-        goldCord: $('rw-gold-cord').checked,
-        chrome: sel.chrome || 'auto',
-        logoColor: sel.logoColor || 'auto',
-        frames: sel.frames,
-      };
-      const r = await fetch('/api/demo-studio', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ studio: payload }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { $('rw-error').textContent = d.error || 'could not set the default'; return; }
-      demoCanon = d.studio;
-      try { sessionStorage.removeItem('ajw_demo_studio'); } catch { /* ok */ }
-      account.studio = d.studio;
-      closeRoomEditor();
-    });
+      savingRoom = true;
+      const controls = [...$('room-pop').querySelectorAll('button, input')].map((el) => [el, el.disabled]);
+      controls.forEach(([el]) => { el.disabled = true; });
+      $('rw-save').setAttribute('aria-busy', 'true');
+      $('rw-save').textContent = 'saving…';
+      try {
+        const r = await fetch(canon ? '/api/demo-studio' : '/api/profile', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(canon ? { studio: payload } : { section: 'studio', studio: payload }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'Your room could not be saved. Please try again.');
+        if (canon) {
+          demoCanon = d.studio;
+          try { sessionStorage.removeItem('ajw_demo_studio'); } catch { /* ok */ }
+          account.studio = d.studio;
+        } else setAccount(d.user);
+        closeRoomEditor();
+        showFlash('Your room is saved.');
+      } catch (error) {
+        $('rw-error').textContent = error.message || 'Your room could not be saved. Please try again.';
+      } finally {
+        savingRoom = false;
+        controls.forEach(([el, disabled]) => { el.disabled = disabled; });
+        $('rw-save').removeAttribute('aria-busy');
+        $('rw-save').textContent = 'save your room';
+      }
+    };
+    $('rw-save').addEventListener('click', () => saveRoom());
+    $('rw-canon')?.addEventListener('click', () => saveRoom(true));
     // A PREVIEW, not a trip. It shows the settings as they stand in the editor,
     // including the ones you have not saved, and leaving it puts you back in the
     // editor exactly as you left it. Closing the editor here would mean losing
     // every unsaved choice to look at them, which is the wrong way round.
     $('rw-view').addEventListener('click', () => {
-      $('room-pop').hidden = true;                  // out of the way, still mounted
-      document.body.classList.remove('modal-open');
+      suspendRoomEditor();                         // out of the way, still mounted
       openArtistView(isDemo ? 'demo-vangogh' : account.id,
-        { asVisitor: true, arrive: false, studioOverride: { ...sel } });
+        { asVisitor: true, arrive: false, studioOverride: roomPayload() });
       showRoomPreviewBar();
     });
-    $('room-close').onclick = closeRoomEditor;
-    $('room-pop').hidden = false;
-    document.body.classList.add('modal-open');
+    $('room-close').onclick = requestRoomClose;
+    showRoomEditor();
   }
 
   return {
@@ -1754,6 +1848,7 @@ export function createStorefrontController(runtime) {
     openArtistView,
     openReportPop,
     openRoomEditor,
+    renderFirstStorefrontPreview,
     returnToRoomEditor,
   };
 }

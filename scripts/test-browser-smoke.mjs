@@ -42,6 +42,10 @@ const check = (name, ok, detail = '') => {
 try {
   const r = await fetch(`${BASE}/app.html`);
   if (!r.ok) throw new Error(String(r.status));
+  // Drain the readiness probe before starting Chromium. Leaving this large
+  // body unread can trip Undici's paused-parser assertion when the Python
+  // HTTP/1.0 development server closes its connection (Node 22/24).
+  await r.arrayBuffer();
 } catch {
   console.error(`no dev server at ${BASE} — start one with: npm run serve`);
   process.exit(2);

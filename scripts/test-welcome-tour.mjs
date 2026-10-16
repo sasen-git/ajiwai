@@ -17,8 +17,9 @@ if (savedDocument) Object.defineProperty(globalThis, 'document', savedDocument);
 else delete globalThis.document;
 
 const { createWelcomeTourController, welcomeTourSteps } = mod;
+let passed = 0;
 const test = async (name, fn) => {
-  try { await fn(); console.log(`  PASS ${name}`); }
+  try { await fn(); passed++; console.log(`  PASS ${name}`); }
   catch (error) { console.error(`  FAIL ${name}`); throw error; }
 };
 
@@ -46,7 +47,24 @@ await test('every signed-in account is given the Beta feedback control', () => {
   assert.equal(user.beta, true);
 });
 
-function makeHarness({ account, post } = {}) {
+await test('legacy/manual tour can still offer two essentials', () => {
+  const steps = welcomeTourSteps({ roles: ['artist'], name: 'Mika' }, { introductionSeen: true });
+  assert.deepEqual(steps.map((s) => s.key), ['beta', 'finish']);
+  assert.equal(steps.at(-1).action, 'artist');
+});
+
+await test('compact signup never launches a second tour, including older unstamped completions', () => {
+  for (const roles of [['artist'], ['buyer'], ['artist', 'buyer']]) {
+    const h = makeHarness({ account: { id: 'new', roles, termsAt: 100,
+      prefs: { onboarding: { version: 1, completedAt: 200 } } } });
+    assert.equal(h.controller.maybeStart(), false);
+    assert.equal(h.controller.maybeStart({ afterModal: true }), false);
+    assert.equal(h.$('welcome-tour').hidden, true);
+    h.env.restore();
+  }
+});
+
+function makeHarness({ account, post, startFirstArtwork } = {}) {
   const elements = new Map();
   let activeElement = null;
   const make = (id) => {
@@ -126,6 +144,7 @@ function makeHarness({ account, post } = {}) {
     getAccount: () => env.account,
     setAccount: (next) => { env.account = next; env.calls.push(['setAccount']); },
     switchTab: (name) => env.calls.push(['switchTab', name]),
+    startFirstArtwork,
     post: post || (async () => ({ user: { ...env.account, welcomeTourAt: 42 } })),
     later: (fn) => { fn(); return 1; },
     frame: (fn) => fn(),
@@ -148,6 +167,7 @@ await test('only a fully set-up unseen real account starts automatically', () =>
     null,
     { ...freshArtist, demo: true },
     { ...freshArtist, roles: [] },
+    { ...freshArtist, prefs: { onboarding: { version: 1, completedAt: null } } },
     { ...freshArtist, termsAt: null },
     { ...freshArtist, welcomeTourAt: 9 },
   ]) {
@@ -262,4 +282,15 @@ await test('the buyer finish opens Explore without an upload action', async () =
   h.env.restore();
 });
 
-console.log('\n12 welcome-tour checks passed');
+await test('only compact-onboarded artists are offered immediate first-piece publication', async () => {
+  for (const [record, expected] of [[null, 0], [{ completedAt: 100 }, 1], [{ completedAt: 100, firstArtworkId: 'done' }, 0]]) {
+    let called = 0;
+    const h = makeHarness({ account: { ...freshArtist, prefs: { onboarding: record } }, startFirstArtwork: () => called++ });
+    h.controller.maybeStart();
+    await h.$('wt-skip').click();
+    assert.equal(called, expected);
+    h.env.restore();
+  }
+});
+
+console.log(`\n${passed} welcome-tour checks passed`);

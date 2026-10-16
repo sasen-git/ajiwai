@@ -100,6 +100,8 @@ export async function onRequestGet(context) {
       hasOwnTable ? q(`SELECT COUNT(DISTINCT visitor) visitors, COUNT(*) hits
          FROM analytics_events WHERE ts >= ? AND visitor IN (SELECT visitor FROM own_visitors)`)
           : q('SELECT 0 visitors, 0 hits WHERE ? >= 0'),
+      q(`SELECT name, COUNT(DISTINCT visitor) visitors FROM analytics_events
+         WHERE type='onboarding' AND ts >= ?${bots} GROUP BY name LIMIT 20`),
     ]);
   };
 
@@ -118,7 +120,7 @@ export async function onRequestGet(context) {
     }
   }
 
-  const [sum, dur, cities, pages, clicks, trans, visRows, devRows, botRows, hiddenRows, ownRows] = rows.map((r) => r.results);
+  const [sum, dur, cities, pages, clicks, trans, visRows, devRows, botRows, hiddenRows, ownRows, onboarding] = rows.map((r) => r.results);
   let hiddenSet = new Set();
   try {
     const { results: hv } = await db.prepare('SELECT visitor FROM hidden_visitors').all();
@@ -257,7 +259,7 @@ export async function onRequestGet(context) {
     },
     ownFilter: hasOwn && !showOwn,
     ownVisitorSupport: hasOwn, // false means schema_v39 has not been applied yet
-    cities, pages, clicks, transitions: trans, devices,
+    cities, pages, clicks, transitions: trans, devices, onboarding,
     visitors: detail,
     truncated: detail.length >= MAX_VISITORS,
   });

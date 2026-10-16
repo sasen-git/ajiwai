@@ -41,7 +41,7 @@ test('the storefront controller exposes storefront behavior rather than shell in
   assert.deepEqual(Object.keys(controller).sort(), [
     'closeFollowPop', 'collapseTagRow', 'dismissRoomPreview', 'engagementLine',
     'feedbackList', 'loadFollowCounts', 'musicPlayersOff', 'openArtistView',
-    'openReportPop', 'openRoomEditor', 'returnToRoomEditor',
+    'openReportPop', 'openRoomEditor', 'renderFirstStorefrontPreview', 'returnToRoomEditor',
   ]);
   assert.equal('exploreItemsAll' in controller, false);
   assert.equal('renderSaved' in controller, false);

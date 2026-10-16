@@ -75,6 +75,11 @@ check('and keeps the typed name', cityHtml('Little Hamlet, NY, United States').i
 check('extra cities ride at the top',
   locationHtml({ id: 't', value: 'Ornans, France', extraCities: ['Ornans'] }).includes('label="yours"'));
 check('city select carries an Other row', cityHtml('').includes('>Other (type it)<'));
+const compactLocation = locationHtml({ id: 'join', compact: true, value: 'Brooklyn, NY, United States' });
+check('compact location offers cities across states', compactLocation.includes('>Los Angeles, CA<'));
+check('compact location preserves city and state', compactLocation.includes('value="Brooklyn, NY" selected'));
+check('compact location offers native labelled dropdowns', compactLocation.includes('aria-label="Country"')
+  && compactLocation.includes('aria-label="City"') && compactLocation.includes('>Other (type it)<'));
 
 // --- tags ---
 const T = [

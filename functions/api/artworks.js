@@ -1,4 +1,6 @@
 import { currentUser, json } from '../lib/session.js';
+import { checkoutReady } from '../../js/listing-readiness.js';
+import { discoveryQuery, DISCOVERY_PAGE_SIZE } from '../lib/discovery.js';
 
 // Public artwork feed + detail. Only LIVE (or sold, for provenance) listings
 // are visible to anyone but their owner.
@@ -32,6 +34,7 @@ function shapePublic(a) {
     currency: a.currency,
     quantity: a.quantity,
     status: a.status,
+    checkoutReady: checkoutReady(a),
     shipFrom: a.ship_from,
     // destination + buyer-paid shipping price, so the buy panel can show the
     // exact cost before Stripe (null price = estimator default, resolved by
@@ -79,6 +82,7 @@ export async function onRequestGet(context) {
   // needs it: without it the tile falls back to the artwork's physical size,
   // which is not the photograph's shape.
   const base = `SELECT a.*, u.artist_display AS artist_name, u.name AS user_name,
+      (SELECT ca.transfers_status FROM connected_accounts ca WHERE ca.user_id = a.artist_id) AS transfers_status,
       (SELECT COUNT(*) FROM likes l WHERE l.work_id = a.id) AS like_count,
       (SELECT MAX(o.created_at) FROM orders o
         WHERE o.artwork_id = a.id AND o.payment_status = 'paid') AS sold_at,
@@ -100,6 +104,17 @@ export async function onRequestGet(context) {
       if (!user || user.id !== a.artist_id) return json({ error: 'not found' }, 404);
     }
     return json({ artwork: shapePublic(a) });
+  }
+
+  if (url.searchParams.get('discovery') === '1') {
+    let filter;
+    try { filter = discoveryQuery(url.searchParams, { artwork: true }); }
+    catch { return json({ error: 'Invalid discovery filter' }, 400); }
+    const { results } = await db.prepare(`${base} WHERE ${filter.where}
+      ORDER BY a.published_at DESC, a.id DESC LIMIT ? OFFSET ?`)
+      .bind(...filter.args, DISCOVERY_PAGE_SIZE + 1, filter.page * DISCOVERY_PAGE_SIZE).all();
+    return json({ artworks: results.slice(0, DISCOVERY_PAGE_SIZE).map(shapePublic),
+      hasMore: results.length > DISCOVERY_PAGE_SIZE });
   }
 
   const where = artistId

@@ -89,3 +89,7 @@ ajiwai-claude-sessions-*.tar.gz
 # These carry testers' email addresses and user agents; this repo has a GitHub
 # remote, so the inbox stays local.
 claude-inbox/
+
+# Private print exports contain active, single-use invitation QR codes.
+# Keep them on disk for printing, never in the source repository or deployment.
+output/pdf/

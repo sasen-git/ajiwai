@@ -109,6 +109,7 @@ function makeDom() {
   const els = new Map();
   const make = (id) => {
     const handlers = {};
+    const attributes = new Map();
     return {
       id, hidden: false, textContent: '', value: '', disabled: false, checked: false,
       style: {}, dataset: {},
@@ -119,6 +120,10 @@ function makeDom() {
         toggle(c, on) { if (on) this._s.add(c); else this._s.delete(c); },
       },
       focus() { this.focused = true; },
+      setAttribute(name, value) { attributes.set(name, String(value)); },
+      removeAttribute(name) { attributes.delete(name); },
+      hasAttribute(name) { return attributes.has(name); },
+      querySelectorAll() { return []; },
       addEventListener(type, fn) { (handlers[type] ||= []).push(fn); },
       click() { for (const fn of handlers.click || []) fn({}); },
       _fire(type, ev = {}) { return Promise.all((handlers[type] || []).map((fn) => fn(ev))); },
@@ -149,6 +154,7 @@ function makeEnv(options = {}) {
   env.sessionStorage = store(session);
   env.localStorage = store(local);
   env.document = {
+    documentElement: dom.make('html'),
     body: { classList: dom.make('body').classList },
     querySelector: () => dom.make('sh-text'),
     querySelectorAll: () => [dom.make('t1'), dom.make('t2')],
@@ -231,6 +237,37 @@ const settle = async () => { for (let i = 0; i < 12; i += 1) await Promise.resol
 const ARTIST = { id: 'u1', name: 'Real Artist', email: 'a@b.c', roles: ['artist'], termsAt: 1, isAdmin: false };
 const NEWBIE = { id: 'u2', name: 'New', email: 'n@b.c', roles: [], termsAt: 1 };
 const ADMIN = { ...ARTIST, id: 'admin-1', email: 'admin@ajiw.ai', isAdmin: true };
+
+await asyncTest('a public invitation waits for the introduction without losing its code', () => withEnv({
+  search: '?invite=ajw-intro',
+}, async (env) => {
+  env.dom.$('auth-pop').hidden = true;
+  let openings = 0;
+  const auth = createAuthController({ ...makeDeps(env), deferLinkedInvite: true,
+    beforeAuthOpen: () => { openings++; } });
+  auth.initAuthUi();
+  await auth.accountReady;
+  assert.equal(env.dom.$('auth-pop').hidden, true);
+  assert.equal(openings, 0);
+  assert.equal(env.session.get('ajw_invite'), 'AJW-INTRO');
+  auth.openAuthPop();
+  assert.equal(openings, 1);
+  assert.equal(env.dom.$('auth-pop').hidden, false);
+  assert.equal(env.dom.$('invite-input').value, 'AJW-INTRO');
+}));
+
+await asyncTest('memory-only arrival resolves account readiness when storage is blocked', () => withEnv({}, async (env) => {
+  env.window.ajwInviteArrival = { code: 'AJW-MEMORY' };
+  for (const key of ['getItem', 'setItem', 'removeItem']) {
+    env.sessionStorage[key] = () => { throw new Error('Storage blocked'); };
+  }
+  const auth = createAuthController({ ...makeDeps(env), deferLinkedInvite: true });
+  auth.initAuthUi();
+  await auth.accountReady;
+  assert.equal(auth.getAccount(), null);
+  auth.openAuthPop();
+  assert.equal(env.dom.$('invite-input').value, 'AJW-MEMORY');
+}));
 
 await asyncTest('an authenticated admin session is identified immediately', () => withEnv({
   respond: (c) => (c.url === '/api/me' ? { ok: true, json: { user: ADMIN } } : { ok: true, json: {} }),
@@ -529,7 +566,7 @@ await asyncTest('invite_required clears the code, re-opens the gate, and keeps t
   assert.equal(auth.getAccount(), null);
 }));
 
-await asyncTest('applying an invite code shows it and keeps both sign-in paths open', () => withEnv({
+await asyncTest('applying an invite code confirms it without echoing the credential and keeps both sign-in paths open', () => withEnv({
   respond: () => ({ ok: true, json: { user: null } }),
 }, async (env) => {
   const { $ } = env.dom;
@@ -541,7 +578,7 @@ await asyncTest('applying an invite code shows it and keeps both sign-in paths o
   await settle();
   assert.equal(env.session.get('ajw_invite'), 'ABC123', 'stored upper-cased');
   assert.equal($('invite-ok').hidden, false);
-  assert.equal($('invite-ok').textContent, 'code ABC123 applied');
+  assert.equal($('invite-ok').textContent, 'Your invitation is ready. Sign in to continue.');
   assert.equal($('gsi-button').style.display, 'flex');
   assert.equal($('email-alt').hidden, false);
 }));
@@ -554,9 +591,49 @@ await asyncTest('an invitation link applies its code and opens sign-in without p
   auth.initAuthUi();
   assert.equal(env.session.get('ajw_invite'), 'AJW-LINKED');
   assert.equal(env.dom.$('invite-input').value, 'AJW-LINKED');
-  assert.equal(env.dom.$('invite-ok').textContent, 'code AJW-LINKED applied');
+  assert.equal(env.dom.$('invite-ok').textContent, 'Your invitation is ready. Sign in to continue.');
   assert.equal(env.dom.$('auth-pop').hidden, false);
   await auth.accountReady;
+}));
+
+await asyncTest('scanning while already signed in opens Studio without another login or consuming the invitation', () => withEnv({
+  search: '?invite=AJW-UNUSED',
+  respond: () => ({ ok: true, json: { user: ARTIST } }),
+}, async (env) => {
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  await settle();
+  env.runRafs();
+  env.runTimers();
+  assert.equal(env.dom.$('auth-pop').hidden, true);
+  assert.equal(env.session.has('ajw_invite'), false);
+  assert.ok(named(env, 'switchTab').some(([, tab]) => tab === 'studio'));
+  assert.equal(env.fetches.filter((c) => c.url.startsWith('/api/auth/')).length, 0);
+}));
+
+await asyncTest('new-format setup resumes before terms or tour even when a role was already saved', () => withEnv({
+  respond: () => ({ ok: true, json: { user: { ...ARTIST, termsAt: null,
+    prefs: { onboarding: { version: 1, nameSaved: true } } } } }),
+}, async (env) => {
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  await settle();
+  assert.deepEqual(named(env, 'startWizard'), [['startWizard', 'join']]);
+}));
+
+await asyncTest('email network failures preserve the address and restore the send control', () => withEnv({
+  respond: (c) => c.url === '/api/me' ? { json: { user: null } } : new Error('offline'),
+}, async (env) => {
+  const auth = createAuthController(makeDeps(env));
+  auth.initAuthUi();
+  await auth.accountReady;
+  env.dom.$('email-input').value = 'artist@example.test';
+  await env.dom.$('email-go')._fire('click');
+  assert.equal(env.dom.$('email-input').value, 'artist@example.test');
+  assert.equal(env.dom.$('email-go').disabled, false);
+  assert.match(env.dom.$('email-error').textContent, /Check your connection/);
 }));
 
 await asyncTest('a failed email code keeps the verify step open for another try', () => withEnv({

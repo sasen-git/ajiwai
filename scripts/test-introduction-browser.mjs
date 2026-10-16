@@ -1,0 +1,267 @@
+// Public introduction only. All API responses and Google are local fixtures;
+// no account, invite, email, consent or production data is written.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const base = process.env.SMOKE_BASE || 'http://localhost:8642';
+const browser = await chromium.launch();
+const output = join(tmpdir(), 'ajiwai-onboarding');
+await mkdir(output, { recursive: true });
+let passed = 0;
+function check(name, value) { assert.ok(value, name); passed++; console.log(`PASS ${name}`); }
+async function scene(options = {}) {
+  const ctx = await browser.newContext({ viewport: options.viewport || { width: 390, height: 844 },
+    reducedMotion: options.motion || 'reduce' });
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({
+    contentType: 'text/javascript', body: `window.google={accounts:{id:{initialize(o){this.o=o},
+      renderButton(el){const b=document.createElement('button');b.textContent='Continue with Google';
+      b.onclick=()=>this.o.callback({credential:'fixture-only'});el.append(b)},disableAutoSelect(){}}}};`,
+  }));
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const data = path === '/api/me' ? { user: options.user || null }
+      : path === '/api/auth/google' ? { error: 'invite_required', message: 'That invitation has expired. Please enter another code.' }
+      : path === '/api/likes' ? { ids: [] } : {};
+    if (path === '/api/me') await options.accountGate;
+    return route.fulfill({ status: path === '/api/auth/google' ? 400 : 200,
+      contentType: 'application/json', body: JSON.stringify(data) });
+  });
+  if (options.heroFailure) await page.route('**/hero/hero-data.json*', (route) => route.fulfill({ status: 503, body: 'Unavailable' }));
+  if (options.storageBlocked) await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('Storage blocked', 'SecurityError'); } });
+  });
+  return { page, ctx, errors };
+}
+async function clean(scene) {
+  check('no uncaught browser errors', scene.errors.length === 0);
+  await scene.ctx.close();
+}
+try {
+  {
+    const s = await scene({ heroFailure: true });
+    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
+    await s.page.locator('#ii-title').waitFor();
+    check('failed decorative hero does not block the invitation', await s.page.locator('#ii-copy').innerText() === 'You have been invited as an artist.');
+    check('hero failure is explained', (await s.page.locator('.hero-note').innerText()).includes('could not load'));
+    await s.page.locator('#ii-title').press('Tab');
+    check('keyboard reaches the primary tour action', await s.page.locator('#ii-next').evaluate((el) => el === document.activeElement));
+    await s.page.locator('#ii-next').press('Escape');
+    check('Escape dismisses the non-modal introduction', await s.page.locator('#invite-introduction').count() === 0);
+    check('dismissal restores sign-in focus', await s.page.locator('#signin-btn').evaluate((el) => el === document.activeElement));
+    await s.page.reload();
+    await s.page.locator('#signin-btn').waitFor();
+    check('dismissed introduction does not return on refresh', await s.page.locator('#invite-introduction').count() === 0);
+    await s.page.locator('#signin-btn').click();
+    await s.page.locator('#auth-pop').waitFor();
+    check('dismissed introduction retains the invitation for later signup', await s.page.locator('#auth-signin').evaluate((el) => el.classList.contains('invite-ready')));
+    await clean(s);
+  }
+  {
+    let release;
+    const accountGate = new Promise((resolve) => { release = resolve; });
+    const s = await scene({ accountGate });
+    // A returning signed-out visitor has a pre-painted sign-in control before
+    // /api/me resolves. First-ever visitors intentionally wait for the header.
+    await s.page.addInitScript(() => localStorage.setItem('ajw_hdr_v1', JSON.stringify({ mode: 'out' })));
+    await s.page.goto(`${base}/?invite=AJW-FIXTURE`, { waitUntil: 'domcontentloaded' });
+    await s.page.locator('#signin-btn').click();
+    await s.page.locator('#auth-pop').waitFor();
+    const meResponse = s.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/me');
+    release();
+    await meResponse;
+    await s.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    check('late account response cannot reopen the intro over sign-in', await s.page.locator('#invite-introduction').count() === 0);
+    await clean(s);
+  }
+  {
+    const s = await scene({ user: { id: 'existing-fixture', roles: ['artist'], name: 'Existing Artist', termsAt: 1, prefs: {} } });
+    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
+    await s.page.locator('#account-name').waitFor();
+    check('existing account is not interrupted by another invitation', await s.page.locator('#invite-introduction').count() === 0);
+    check('existing account is not sent into signup', !await s.page.locator('#auth-pop').isVisible());
+    await clean(s);
+  }
+  {
+    const s = await scene({ storageBlocked: true });
+    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
+    await s.page.locator('#ii-title').waitFor();
+    check('blocked storage falls back to same-page signup', await s.page.locator('#ii-next-text').innerText() === 'create my account');
+    check('blocked storage still scrubs the invite from the address bar', !s.page.url().includes('invite='));
+    await s.page.locator('#ii-next').click();
+    await s.page.locator('#gsi-button').getByRole('button', { name: 'Continue with Google' }).click();
+    await s.page.locator('#invite-error').filter({ hasText: 'expired' }).waitFor();
+    check('expired invitation explains how to recover', await s.page.locator('#invite-input').isVisible());
+    await s.page.locator('#invite-input').fill('AJW-RETRY');
+    await s.page.locator('#invite-go').click();
+    check('invite correction works without storage', !await s.page.locator('#invite-input').isVisible());
+    await clean(s);
+  }
+  {
+    const s = await scene({ viewport: { width: 320, height: 400 } });
+    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
+    await s.page.locator('#ii-title').waitFor();
+    await s.page.locator('#ii-skip').scrollIntoViewIfNeeded();
+    const skip = await s.page.locator('#ii-skip').boundingBox();
+    check('short narrow screens keep signup reachable', skip.y >= 0 && skip.y + skip.height <= 400);
+    check('short narrow card has no horizontal clipping', await s.page.locator('.ii-card').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    await s.page.screenshot({ path: join(output, '320x400-intro-home.png') });
+    await clean(s);
+  }
+  {
+    const s = await scene({ motion: 'no-preference' });
+    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
+    await s.page.locator('#stage.on').waitFor();
+    await s.page.locator('#ii-title').waitFor();
+    await s.page.waitForFunction(() => ['expanded', 'empty', 'matched'].includes(window.__phase));
+    const stage = await s.page.locator('#stage').boundingBox(), card = await s.page.locator('.ii-card').boundingBox();
+    check('normal-motion phone shows the real room above the welcome', stage.y < card.y && stage.height > 50);
+    const photo = await s.page.locator('#photo').boundingBox();
+    check('welcome leaves a useful room preview instead of a tiny thumbnail', photo.height >= 150 && photo.y + photo.height <= card.y);
+    await s.page.screenshot({ path: join(output, '390-intro-home-motion.png') });
+    await clean(s);
+  }
+  for (const width of [320, 390, 1280]) {
+    const s = await scene({ viewport: { width, height: 844 } });
+    const page = s.page, requests = [];
+    page.on('request', (request) => requests.push(request.url()));
+    await page.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
+    await page.goto(`${base}/app?tab=match&invitation=match`);
+    await page.locator('#ii-showcase[data-phase="0"]').waitFor();
+    await page.locator('.ii-room-base').evaluate((img) => img.decode());
+    check(`${width}: measurement is an explicit example`, await page.getByLabel('Example wall measurement: 300 centimetres').isVisible());
+    check(`${width}: the real working room is untouched`, await page.evaluate(() => window.__art.room === null));
+    check(`${width}: tour avoids the full room photo and model`, !requests.some((url) => /brown_example|\.onnx|ort-wasm/.test(url)));
+    check(`${width}: cold room preview does not load hidden catalogue data or artwork`, !requests.some((url) => /\/data\/(catalog|profiles)\.json|\/gallery\/photos\.json|\/art\//.test(url)));
+    check(`${width}: no horizontal page overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (width < 700) {
+      const picture = await page.locator('#ii-showcase').boundingBox(), guide = await page.locator('#invite-introduction').boundingBox();
+      check(`${width}: guide follows the picture without workspace-toolbar padding`, guide.y - picture.y - picture.height <= 30);
+    }
+    await page.screenshot({ path: join(output, `${width}-example-measure.png`), fullPage: true });
+    await page.locator('#ii-next').click();
+    await page.locator('#ii-showcase[data-phase="1"]').waitFor();
+    check(`${width}: analysis has real sample colours`, await page.locator('.ii-palette i').evaluateAll((items) => items.length === 5 && items.every((el) => el.style.backgroundColor)));
+    check(`${width}: reduced motion does not animate analysis`, await page.locator('.ii-analysis').evaluate((el) => getComputedStyle(el).animationName === 'none'));
+    await page.reload();
+    await page.locator('#ii-showcase[data-phase="1"]').waitFor();
+    check(`${width}: refresh preserves the analysis beat`, (await page.locator('#ii-title').innerText()) === 'Analysing your space');
+    await page.locator('#ii-next').click();
+    await page.locator('#ii-showcase[data-phase="2"]').waitFor();
+    check(`${width}: three honest example matches`, await page.locator('.ii-work').count() === 3 && (await page.locator('#ii-detail').innerText()).includes('not for sale'));
+    await page.locator('.ii-work').nth(2).click();
+    check(`${width}: choosing an example puts it on the wall`, (await page.locator('.ii-hung-art img').getAttribute('alt')) === 'The Calm Sea');
+    await page.locator('.ii-work').nth(0).press('Enter');
+    check(`${width}: examples are keyboard operable`, (await page.locator('.ii-work').nth(0).getAttribute('aria-pressed')) === 'true');
+    await page.screenshot({ path: join(output, `${width}-example-results.png`), fullPage: true });
+    await page.locator('#ii-back').click();
+    await page.locator('#ii-showcase[data-phase="1"]').waitFor();
+    await page.goBack();
+    await page.locator('#ii-showcase[data-phase="2"]').waitFor();
+    check(`${width}: browser Back restores the correct same-page beat`, await page.locator('.ii-result-set').isVisible());
+    const tourDocument = await page.evaluate(() => performance.timeOrigin);
+    await page.locator('#ii-next').click();
+    await page.locator('.ii-gallery-picture img').evaluate((img) => img.decode());
+    check(`${width}: room to storefront retains the same document`, await page.evaluate(() => performance.timeOrigin) === tourDocument);
+    check(`${width}: storefront is a captured preview`, await page.locator('.ii-gallery-picture').isVisible() && await page.locator('#av-feat-0').count() === 0);
+    check(`${width}: screenshot keeps the normal application shell`, await page.evaluate(() => !document.body.classList.contains('room-full') && document.getElementById('artist-view').dataset.wall === 'gesso'));
+    check(`${width}: preview avoids the full Van Gogh asset set`, !requests.some((url) => /\/demo-art\/|\/data\/vangogh.json|\/api\/demo-studio/.test(url)));
+    check(`${width}: appropriate responsive capture is selected`, (await page.locator('.ii-gallery-picture img').evaluate((img) => img.currentSrc)).includes(width < 700 ? 'storefront-phone' : 'storefront-wide'));
+    await page.screenshot({ path: join(output, `${width}-example-storefront.png`), fullPage: true });
+    await page.locator('#ii-next').click();
+    await page.locator('#invite-introduction[data-step="ready"]').waitFor();
+    check(`${width}: ready uses the same preview without duplication`, await page.locator('#ii-showcase').count() === 1);
+    await page.locator('.ii-live-link').click();
+    await page.locator('#av-feat-0').waitFor();
+    check(`${width}: explicit gallery link opens the real interactive room`, await page.locator('#ii-showcase').count() === 0 && !page.url().includes('invitation='));
+    check(`${width}: opening the real gallery retains the invite`, await page.evaluate(() => sessionStorage.getItem('ajw_invite')) === 'AJW-FIXTURE');
+    await clean(s);
+  }
+  {
+    const s = await scene({ motion: 'no-preference' });
+    const p = s.page, requests = [];
+    p.on('request', (request) => requests.push(new URL(request.url()).pathname));
+    await p.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
+    await p.goto(`${base}/app?tab=gallery&invitation=explore`);
+    await p.locator('#ii-title').waitFor();
+    await p.waitForFunction(() => window.__art?.catalog.length > 0 && document.querySelectorAll('#gallery-grid .gallery-item').length > 6);
+    const origin = await p.evaluate(() => performance.timeOrigin);
+    check('Explore defers off-screen invitation art without changing the full catalogue',
+      await p.locator('#gallery-grid img[data-tour-src]').count() > 0);
+    const nextImage = p.locator('#gallery-grid img[data-tour-src]').last();
+    const nextSource = await nextImage.getAttribute('data-tour-src');
+    await nextImage.scrollIntoViewIfNeeded();
+    await p.waitForFunction((src) => !!document.querySelector(`#gallery-grid img[src="${src}"]`)?.naturalWidth, nextSource);
+    check('deferred artwork loads when scrolled into view', true);
+    await p.locator('#ii-next').click();
+    await p.locator('#ii-showcase[data-phase="0"]').waitFor();
+    check('Explore to room does not reload the application', await p.evaluate(() => performance.timeOrigin) === origin);
+    await p.locator('#ii-next').click();
+    await p.locator('#ii-next').click();
+    await p.locator('#ii-next').click();
+    await p.locator('.ii-gallery-picture').waitFor();
+    check('all feature stops use one app document', await p.evaluate(() => performance.timeOrigin) === origin);
+    await p.goBack();
+    await p.locator('#ii-showcase[data-phase="2"]').waitFor();
+    check('browser Back restores the room from the gallery without duplicated scenes', await p.locator('#ii-showcase').count() === 1);
+    for (let i = 0; i < 3; i++) await p.locator('#ii-back').click();
+    await p.locator('#invite-introduction[data-step="explore"]').waitFor();
+    check('Back to Explore restores real filters and removes preview-only layout',
+      await p.locator('#discovery-community').isVisible() && await p.locator('#ii-showcase').count() === 0
+      && !await p.locator('body').evaluate((el) => el.classList.contains('invitation-showcase')));
+    check('rapid Next and Back do not accumulate guide animations', await p.locator('.ii-card').evaluate((el) => el.getAnimations().length <= 1));
+    check('feature tour requests the app module only once', requests.filter((path) => path === '/js/app.js').length === 1);
+    await p.locator('#ii-skip').click();
+    await p.locator('#auth-pop').waitFor();
+    check('signup after in-place navigation keeps the invitation', await p.locator('#auth-signin').evaluate((el) => el.classList.contains('invite-ready')));
+    await p.goBack();
+    await p.locator('#demo-photo').waitFor();
+    check('Back after leaving the tour opens the actual requested view, not stale preview content',
+      await p.locator('#match-view').isVisible() && await p.locator('#ii-showcase').count() === 0
+      && await p.locator('#invite-introduction').count() === 0 && !p.url().includes('invitation='));
+    await clean(s);
+  }
+  {
+    const s = await scene({ viewport: { width: 320, height: 400 }, motion: 'no-preference' });
+    await s.page.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
+    await s.page.route('**/assets/invitation/**', (route) => route.abort());
+    await s.page.goto(`${base}/app?tab=match&invitation=match-analysis`);
+    await s.page.locator('.ii-image-error').waitFor();
+    check('image failure explains recovery and leaves the tour usable', await s.page.locator('#ii-next').isEnabled());
+    check('normal motion illustrates analysis without an infinite fake job', await s.page.locator('.ii-palette i').first().evaluate((el) => getComputedStyle(el).animationIterationCount === '1'));
+    await s.page.locator('#ii-next').click();
+    await s.page.locator('#ii-showcase[data-phase="2"]').waitFor();
+    await s.page.locator('#ii-skip').scrollIntoViewIfNeeded();
+    const skip = await s.page.locator('#ii-skip').boundingBox();
+    check('short phone keeps skip reachable through natural scroll', skip.y >= 0 && skip.y + skip.height <= 400);
+    await s.page.locator('#ii-skip').click();
+    await s.page.locator('#auth-pop').waitFor();
+    check('skip restores the untouched upload workspace and opens signup', await s.page.locator('#ii-showcase').count() === 0 && await s.page.locator('#dropzone').isVisible());
+    await clean(s);
+  }
+  {
+    const s = await scene();
+    await s.page.goto(`${base}/app?tab=match&invitation=match-results`);
+    await s.page.locator('#demo-photo').waitFor();
+    check('a step URL without an invitation does not replace the real room', await s.page.locator('#ii-showcase').count() === 0);
+    await clean(s);
+  }
+  {
+    const s = await scene();
+    await s.page.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
+    await s.page.route('**/assets/invitation/storefront-*.jpg', (route) => route.abort());
+    await s.page.goto(`${base}/app?tab=artist&artist=demo-vangogh&invitation=storefront`);
+    await s.page.locator('.ii-image-error').waitFor();
+    check('gallery image failure leaves a working route to the real gallery', await s.page.locator('.ii-live-link').getAttribute('href') === '/app?tab=artist&artist=demo-vangogh');
+    await s.page.locator('#ii-close').click();
+    check('dismissing the snapshot clears tour-only layout but keeps its honest label', await s.page.evaluate(() => !document.body.classList.contains('invitation-showcase')) && await s.page.locator('.ii-example-note').isVisible());
+    await s.page.getByRole('button', { name: 'Explore', exact: true }).click();
+    check('ordinary navigation after a snapshot is not held in the tour', await s.page.locator('#gallery-view').isVisible() && await s.page.locator('#invite-introduction').count() === 0);
+    await clean(s);
+  }
+  console.log(`${passed} public invitation browser checks passed`);
+} finally { await browser.close(); }

@@ -301,6 +301,27 @@ async function withBrowser(options, fn) {
 
 const settle = async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); };
 
+await asyncTest('onboarding milestones reject arbitrary or sensitive payloads', () => withBrowser({}, async (env) => {
+  const analytics = createAnalyticsController();
+  analytics.init();
+  const emit = env.listeners.document['ajiwai:onboarding'][0];
+  emit({ detail: 'First artwork published' });
+  emit({ detail: 'AJW-PRIVATE-CODE' });
+  emit({ detail: { name: 'Account setup completed', email: 'private@example.test' } });
+  env.timeouts[0].fn();
+  const events = JSON.parse(env.fetches[0].init.body).events.filter((event) => event.type === 'onboarding');
+  assert.equal(events.length, 1);
+  assert.equal(events[0].name, 'First artwork published');
+  assert.equal(JSON.stringify(env.fetches).includes('private@example.test'), false);
+  assert.equal(JSON.stringify(env.fetches).includes('AJW-PRIVATE-CODE'), false);
+}));
+
+await asyncTest('onboarding collection respects the existing opt-out', () => withBrowser({ storage: { aj_notrack: '1' } }, async (env) => {
+  createAnalyticsController().init();
+  assert.equal(env.listeners.document['ajiwai:onboarding'], undefined);
+  assert.equal(env.fetches.length, 0);
+}));
+
 await asyncTest('events batch at twelve and post to the injected endpoint', () => withBrowser({}, async (env) => {
   const analytics = createAnalyticsController({ endpoint: '/test/track' });
   analytics.init();

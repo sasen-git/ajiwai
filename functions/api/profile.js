@@ -2,6 +2,7 @@ import { currentUser, publicUser, json } from '../lib/session.js';
 import { mergePubSections } from '../../js/pub-sections.js';
 import { TERMS_VERSION, REQUIRED_KEYS, termsHash } from '../../js/terms-text.js';
 import { checkComment } from '../../js/contact-filter.js';
+import { needsOnboarding, onboardingRecord, birthDateError } from '../../js/onboarding.js';
 import {
   artistBasicsComplete, artistPracticeComplete, withProfileSetup,
 } from '../../js/profile-setup.js';
@@ -46,6 +47,48 @@ export async function onRequestPost(context) {
     }
     await db.prepare('UPDATE users SET roles = ? WHERE id = ?')
       .bind(roles.join(','), user.id).run();
+
+  } else if (section === 'onboarding') {
+    // Narrow PATCH semantics: a short signup must not erase optional profile
+    // fields or change visibility settings that it never displayed.
+    if (!needsOnboarding(user)) {
+      // A lost final response is safe to retry; it must not reset the reminder.
+      if (body.step === 'complete' && onboardingRecord(user).completedAt) {
+        return json({ user: publicUser(user, context.env) });
+      }
+      return json({ error: 'Account setup is already complete.' }, 409);
+    }
+    const roles = (user.roles || '').split(',').filter(Boolean);
+    if (!roles.length) return json({ error: 'Choose how you will use ajiwai first.' }, 409);
+    const prefs = JSON.parse(user.prefs || '{}');
+    const artist = roles.includes('artist');
+    if (body.step === 'name') {
+      const name = clip(body.displayName, 80);
+      if (!name) return json({ error: 'Enter the name you would like people to see.', field: 'join-name' }, 400);
+      prefs.onboarding = { ...prefs.onboarding, nameSaved: true };
+      await db.prepare('UPDATE users SET name = ?, artist_display = ?, prefs = ? WHERE id = ?')
+        .bind(name, artist ? name : user.artist_display, JSON.stringify(prefs), user.id).run();
+    } else if (body.step === 'artist' && artist) {
+      const country = clip(body.country, 56), city = clip(body.city, 80), dob = clip(body.dob, 10);
+      const error = birthDateError(dob);
+      if (error) return json({ error, field: 'join-dob' }, 400);
+      if (!country || !city) return json({ error: 'Add your city and country.', field: 'join-city' }, 400);
+      prefs.onboarding = { ...prefs.onboarding, artistSaved: true };
+      await db.prepare('UPDATE users SET city = ?, country = ?, dob = ?, prefs = ? WHERE id = ?')
+        .bind(city, country, dob, JSON.stringify(prefs), user.id).run();
+    } else if (body.step === 'complete') {
+      if (!user.terms_at || !prefs.onboarding.nameSaved || !clip(user.name, 80)
+        || (artist && (!prefs.onboarding.artistSaved || birthDateError(user.dob)
+          || !clip(user.city, 80) || !clip(user.country, 56)))) {
+        return json({ error: 'Finish the essential questions and accept the agreement first.' }, 409);
+      }
+      const next = artist ? withProfileSetup(prefs, 'deferred') : prefs;
+      next.onboarding = { ...prefs.onboarding, completedAt: Date.now() };
+      // Completion retires the signed-in tour on the account itself. This is
+      // atomic with setup and survives reload, another device and lost replies.
+      await db.prepare('UPDATE users SET prefs = ?, welcome_tour_at = COALESCE(welcome_tour_at, ?) WHERE id = ?')
+        .bind(JSON.stringify(next), next.onboarding.completedAt, user.id).run();
+    } else return json({ error: 'Unknown account setup step.' }, 400);
 
   } else if (section === 'basics') {
     const name = clip(body.displayName, 80);

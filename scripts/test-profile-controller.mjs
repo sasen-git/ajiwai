@@ -658,7 +658,7 @@ await asyncTest('an artist can defer every page after Basics and enter the app',
 
 await asyncTest('the profile reminder reopens every deferred artist page and completes once', async () => {
   const env = harness({
-    account: { ...ARTIST, avatar: 'data:image/jpeg;base64,X', prefs: {
+    account: { ...ARTIST, avatar: 'data:image/jpeg;base64,X', dob: '1995-01-01', city: 'New York', country: 'US', prefs: {
       profileSetup: { deferredAt: 42, completedAt: null },
     } },
   });

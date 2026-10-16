@@ -1,5 +1,6 @@
 import { artistCard, json } from '../lib/session.js';
 import { pubShows } from '../../js/pub-sections.js';
+import { discoveryQuery, DISCOVERY_PAGE_SIZE } from '../lib/discovery.js';
 
 // Explore rail + single-artist detail (?id=). Public sections (likes,
 // following) appear only when that artist opted in via privacy settings.
@@ -7,6 +8,25 @@ export async function onRequestGet(context) {
   const env = context.env;
   const params = new URL(context.request.url).searchParams;
   const id = params.get('id');
+
+  if (!id && params.get('discovery') === '1') {
+    let filter;
+    try { filter = discoveryQuery(params); }
+    catch { return json({ error: 'Invalid discovery filter' }, 400); }
+    // Search only public names here. Biography/identity free-text search would
+    // need to repeat their visibility rules, not search raw database columns.
+    const search = (params.get('search') || '').toLowerCase();
+    if (search.length > 300) return json({ error: 'Search is too long' }, 400);
+    const terms = search.split(/\s+/).filter(Boolean).slice(0, 8);
+    const nameWhere = terms.map(() => "instr(lower(COALESCE(NULLIF(u.artist_display, ''), u.name, '')), ?) > 0");
+    const { results } = await env.DB.prepare(`SELECT u.*,
+        (SELECT COUNT(*) FROM follows f WHERE f.artist_id = u.id) AS fc
+      FROM users u WHERE ${filter.where}${nameWhere.length ? ' AND ' + nameWhere.join(' AND ') : ''}
+      ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`)
+      .bind(...filter.args, ...terms, DISCOVERY_PAGE_SIZE + 1, filter.page * DISCOVERY_PAGE_SIZE).all();
+    return json({ artists: results.slice(0, DISCOVERY_PAGE_SIZE).map((u) => artistCard(u, u.fc)).filter(Boolean),
+      hasMore: results.length > DISCOVERY_PAGE_SIZE });
+  }
 
   // Mention picker: the short list behind "@" in a comment. Names only, so it
   // stays cheap and gives away nothing a visitor cannot already see.

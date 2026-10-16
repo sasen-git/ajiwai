@@ -16,6 +16,8 @@
 // a viewport narrower than the desktop breakpoint. Any one of the three is
 // enough: a desktop browser dragged narrow reads as mobile here, deliberately,
 // because that is what the layout is doing.
+import { ONBOARDING_EVENTS } from './onboarding-events.js?v=1';
+
 export const MOBILE_UA = /Mobi|Android|iPhone|iPad|iPod|Windows Phone|BlackBerry|Opera Mini|IEMobile/i;
 export const MOBILE_QUERY = '(max-width: 820px)';
 
@@ -120,6 +122,9 @@ export function createAnalyticsController({ endpoint = '/api/track' } = {}) {
     push('pageview', curTab, { frm: null });
     if (wired) return;
     wired = true;
+    document.addEventListener('ajiwai:onboarding', (event) => {
+      if (ONBOARDING_EVENTS.has(event.detail)) push('onboarding', event.detail);
+    });
     setInterval(() => { if (!document.hidden) push('heartbeat', curTab); }, 25000);
     // dur = ENGAGED time (tab visible), not wall-clock — a pinned background
     // tab stops accruing the moment it is hidden.

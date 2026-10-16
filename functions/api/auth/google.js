@@ -1,5 +1,6 @@
 import { makeSession, sessionCookie, publicUser, json } from '../../lib/session.js';
 import { checkInvite, redeemInvite, tooMany, clientIp } from '../../lib/invites.js';
+import { NEW_ONBOARDING } from '../../../js/onboarding.js';
 
 // "Continue with Google": the browser sends the Google ID token; we confirm
 // it with Google (signature, expiry), check it was minted for OUR client id,
@@ -69,8 +70,9 @@ export async function onRequestPost(context) {
       const id = crypto.randomUUID();
       const roles = invite?.invite?.role === 'buyer' ? 'buyer' : '';
       await env.DB.prepare(
-        'INSERT INTO users (id, email, name, google_sub, roles, created_at) VALUES (?,?,?,?,?,?)')
-        .bind(id, claims.email, claims.name ?? '', claims.sub, roles, Date.now()).run();
+        'INSERT INTO users (id, email, name, google_sub, roles, prefs, created_at) VALUES (?,?,?,?,?,?,?)')
+        .bind(id, claims.email, claims.name ?? '', claims.sub, roles,
+          JSON.stringify({ onboarding: NEW_ONBOARDING }), Date.now()).run();
       user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
       if (!devAuth && !await redeemInvite(env, invite, user, request.cf?.country || '')) {
         await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();

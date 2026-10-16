@@ -440,8 +440,13 @@ await test('a replacement claim naming nothing approved is refused, with no medi
 await test('a draft is still replaced wholesale, as it always was', async () => {
   const a = await newPhoto('front');
   const draft = await (await post(listingsPost, 'artist', {
-    action: 'save', fields: { title: 'Draft', aiConfirm: false }, photos: [a],
+    action: 'save', fields: { title: '', aiConfirm: false }, photos: [a],
   })).json();
+  assert.equal(draft.listing.status, 'draft', 'one photo can start a private draft without sale details');
+  assert.equal((await rows(draft.listing.id)).length, 1);
+  assert.deepEqual(await publicPhotos(draft.listing.id), [], 'the starter photo is never public');
+  assert.equal((await post(listingsPost, 'artist', { action: 'submit', id: draft.listing.id })).status, 400,
+    'quick start cannot bypass the required sale details and originality confirmation');
   const b = await newPhoto('front');
   await post(listingsPost, 'artist', {
     action: 'save', id: draft.listing.id, fields: { title: 'Draft' }, photos: [b],

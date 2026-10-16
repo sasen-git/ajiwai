@@ -131,9 +131,10 @@ export function artistCard(u, followerCount = 0) {
   const identity = parse(u.identity, {});
   const shownIdentity = [];
   for (const key of ['ethnicity', 'gender', 'communities']) {
-    const f = identity[key];
+    const f = identity?.[key];
     if (f?.vis === 'show') {
-      shownIdentity.push(...(f.values ?? []).filter((v) => v !== 'Prefer not to say'));
+      shownIdentity.push(...(Array.isArray(f.values) ? f.values : [])
+        .filter((v) => typeof v === 'string' && v !== 'Prefer not to say'));
       if (f.custom) shownIdentity.push(f.custom);
     }
   }

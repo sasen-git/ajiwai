@@ -2,6 +2,7 @@ import { currentUser, json } from '../lib/session.js';
 import { checkComment } from '../../js/contact-filter.js';
 import { parseTags } from '../../js/tags.js';
 import { ARTIST_LISTING_TRANSITIONS } from '../../js/listing-rules.js';
+import { publishFirstArtwork } from '../lib/first-artwork.js';
 
 // The listing lifecycle, enforced server-side. Client state never decides
 // what is purchasable.
@@ -474,6 +475,15 @@ export async function onRequestPost(context) {
     const fresh = await db.prepare(
       `SELECT a.*, ${MEDIA_SELECT} FROM artworks a WHERE a.id = ?`).bind(id).first();
     return json({ listing: shapeOwn(fresh) });
+  }
+
+  if (body.action === 'publish_first') {
+    const result = await publishFirstArtwork(db, user, body.id, now);
+    if (result.error) return json({ error: result.error }, result.status);
+    const fresh = await db.prepare(`SELECT a.*, ${MEDIA_SELECT} FROM artworks a WHERE a.id = ?`)
+      .bind(result.id).first();
+    const owner = await db.prepare('SELECT studio FROM users WHERE id = ?').bind(user.id).first();
+    return json({ listing: shapeOwn(fresh), studio: JSON.parse(owner.studio || '{}') });
   }
 
   // state transitions

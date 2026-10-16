@@ -16,6 +16,8 @@
 // Public: the browser client id is not a secret, and the same value is already
 // served in the page. Injectable so a test can construct without it.
 import { artistProfileSetupPending } from './profile-setup.js?v=1';
+import { needsOnboarding } from './onboarding.js?v=1';
+import { recordOnboardingEvent } from './onboarding-events.js?v=1';
 
 export const GOOGLE_CLIENT_ID =
   '261059103696-ful2f25e1g4aht1mvamauhacnug8jknd.apps.googleusercontent.com';
@@ -44,6 +46,8 @@ export function createAuthController({
   // homepage reuses this controller for its sign-in card, but it must remain a
   // homepage until the person deliberately signs in or follows an app link.
   landSignedInAccount = true,
+  deferLinkedInvite = false,
+  beforeAuthOpen = () => {},
 } = {}) {
   // The account, and the subscribers told whenever it changes. assign() is the
   // only writer; every path below goes through it so no consumer can observe a
@@ -130,12 +134,19 @@ export function createAuthController({
 
   let authCloseTimer = null;
   let landAfterSignIn = false;
+  let authPreviousFocus = null;
+  let backgroundInert = null;
+  const authBackground = () => [...document.querySelectorAll('main, .site-header, .site-footer, #profile-setup-reminder')];
 
   // #auth-pop fades in on the .open class. Clearing `hidden` alone leaves a
   // full-screen overlay sitting at opacity 0 that still swallows every click,
   // which reads as the whole page freezing — and that is exactly what "edit
   // basics" did. Every caller goes through here so none can half-reveal it.
   function showAuthPop() {
+    beforeAuthOpen();
+    if ($('auth-pop').hidden) authPreviousFocus = document.activeElement;
+    if (!backgroundInert) backgroundInert = authBackground().map((el) => [el, el.inert]);
+    backgroundInert.forEach(([el]) => { el.inert = true; });
     clearTimeout(authCloseTimer);          // reopening mid-fade must not re-hide
     // The demo nudge points AT the sign-in button, so once the card it opens is
     // on screen the nudge has done its job and is only in the way: on a phone it
@@ -149,12 +160,18 @@ export function createAuthController({
   }
 
   function openAuthPop({ land = false } = {}) {
+    if ((!account || account.demo) && inviteCode) recordOnboardingEvent('Signup started');
     if (land) landAfterSignIn = true;
     showAuthPop();
     const real = account && !account.demo; // a demo account still needs to sign in for real
     const needsOnboard = real && !account.roles.length;
+    if (!real) {
+      $('auth-close').hidden = false;
+      $('auth-pop').removeAttribute('data-nodismiss');
+    }
     $('auth-signin').hidden = real;
-    if (needsOnboard) startWizard('onboard');
+    if (needsOnboarding(account)) startWizard('join');
+    else if (needsOnboard) startWizard('onboard');
     else $('wizard').hidden = true;
     if (!real) mountGoogleButton();
   }
@@ -166,6 +183,10 @@ export function createAuthController({
     const pop = $('auth-pop');
     pop.classList.remove('open');
     document.body.classList.remove('modal-open');
+    document.documentElement.classList.remove('invite-arrival');
+    backgroundInert?.forEach(([el, inert]) => { el.inert = inert; });
+    backgroundInert = null;
+    authPreviousFocus?.focus?.();
     clearTimeout(authCloseTimer);
     authCloseTimer = setTimeout(() => {
       pop.hidden = true;
@@ -180,15 +201,20 @@ export function createAuthController({
   function wireEmailSignIn() {
     const err = (m) => { $('email-error').textContent = m || ''; };
     const post = async (payload) => {
-      const r = await fetch('/api/auth/email', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...payload, inviteCode: currentInvite() }),
-      });
-      return { ok: r.ok, data: await r.json().catch(() => ({})) };
+      try {
+        const r = await fetch('/api/auth/email', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...payload, inviteCode: currentInvite() }),
+        });
+        return { ok: r.ok, data: await r.json().catch(() => ({})) };
+      } catch {
+        return { ok: false, data: { message: 'Could not connect. Check your connection and try again.' } };
+      }
     };
 
     $('email-go').addEventListener('click', async () => {
+      if ($('email-go').disabled) return;
       const email = $('email-input').value.trim();
       if (!email) return err('enter your email address');
       err('');
@@ -207,6 +233,7 @@ export function createAuthController({
     });
 
     $('email-verify').addEventListener('click', async () => {
+      if ($('email-verify').disabled) return;
       const email = $('email-input').value.trim();
       const code = $('email-code').value.trim();
       if (!code) return err('enter the code from your email');
@@ -246,8 +273,11 @@ export function createAuthController({
     const ok = $('invite-ok');
     if (ok) {
       ok.hidden = !inviteCode;
-      ok.textContent = inviteCode ? `code ${inviteCode} applied` : '';
+      ok.textContent = inviteCode ? 'Your invitation is ready. Sign in to continue.' : '';
     }
+    $('auth-signin')?.classList.toggle('invite-ready', !!inviteCode);
+    if (!account || account.demo) $('auth-pop')?.classList.toggle('join-flow', !!inviteCode);
+    if ($('auth-heading')) $('auth-heading').textContent = inviteCode ? 'A space for your art' : 'sign in to ajiwai';
   }
 
   // Whatever the user has typed, even if they never pressed "apply".
@@ -291,7 +321,15 @@ export function createAuthController({
     mountGoogleButton._mounted = true;
   }
 
+  let googleBusy = false;
   async function onGoogleCredential(resp) {
+    if (googleBusy) return;
+    googleBusy = true;
+    try { await exchangeGoogleCredential(resp); }
+    finally { googleBusy = false; }
+  }
+
+  async function exchangeGoogleCredential(resp) {
     // Google has signed the person in by this point; everything below is our own
     // exchange. It used to fail silently, which looked exactly like the button
     // doing nothing — on a static dev server there is no /api at all.
@@ -310,7 +348,7 @@ export function createAuthController({
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       if (d.error === 'invite_required') {
-        sessionStorage.removeItem('ajw_invite');
+        try { sessionStorage.removeItem('ajw_invite'); } catch { /* memory-only signup */ }
         inviteCode = '';
         applyInviteGate();
         err.textContent = d.message || 'that code didn’t work, check it and try again';
@@ -328,10 +366,15 @@ export function createAuthController({
   // Shared by Google and email sign-in. Profile and terms setup comes before
   // the welcome tour, because its instructions depend on the role they chose.
   function finishSignIn(user) {
+    if (needsOnboarding(user)) recordOnboardingEvent('Authentication completed');
+    try { sessionStorage.removeItem('ajw_invite'); } catch { /* ok */ }
+    inviteCode = '';
     setAccount(user);
     renderAccount();
     loadLikes();
-    if (account && !account.roles.length) {
+    if (needsOnboarding(account)) {
+      startWizard('join');
+    } else if (account && !account.roles.length) {
       $('auth-signin').hidden = true;
       startWizard('onboard');
     } else if (account && !account.termsAt) {
@@ -434,7 +477,9 @@ export function createAuthController({
       if (!r.ok) throw new Error('no api');
       setAccount((await r.json()).user);
     } catch { /* static dev server or offline — fall through */ }
-    if (!account && sessionStorage.getItem('ajw_demo') === '1') {
+    let restoreDemo = false;
+    try { restoreDemo = sessionStorage.getItem('ajw_demo') === '1'; } catch { /* storage is optional */ }
+    if (!account && restoreDemo) {
       enterDemo(true); // demo view survives navigation and reloads
       markAccountReady();
       const boot = new URLSearchParams(location.search).get('tab');
@@ -451,7 +496,17 @@ export function createAuthController({
     // A wizard opened from init cannot be dismissed into a half-signed state,
     // because the step refuses to advance until the three are ticked and there is
     // nothing behind it to do instead.
-    if (!account.demo && !account.termsAt) {
+    if (landAfterSignIn && currentInvite() && !account.demo && account.roles.length
+      && account.termsAt && !needsOnboarding(account)) {
+      // Scanning while already signed in must not leave a second login card
+      // over the account or consume a code intended for somebody else.
+      try { sessionStorage.removeItem('ajw_invite'); } catch { /* ok */ }
+      inviteCode = '';
+      switchTab(signedInLanding(account));
+      closeAuthPop();
+    } else if (needsOnboarding(account)) {
+      startWizard('join');
+    } else if (!account.demo && !account.termsAt) {
       startWizard('terms');
     }
     if (account.prefs?.pins) {
@@ -480,7 +535,7 @@ export function createAuthController({
       // "once" but this ran on EVERY page load, so a user without a role got the
       // modal thrown at them on every refresh. Ask once per browser session; the
       // sign-in button and profile still lead back to it any time.
-      if (account && !account.roles.length) {
+      if (account && !account.roles.length && !needsOnboarding(account)) {
         // Keyed to the account and kept in localStorage, so it survives closing
         // the tab. sessionStorage only lasted the tab, and if storage throws
         // (Safari private browsing) we now assume ALREADY ASKED rather than
@@ -521,10 +576,11 @@ export function createAuthController({
     // Read once, here rather than at module scope: importing or constructing
     // the controller must not touch storage.
     const params = new URLSearchParams(location.search || '');
-    const linkedInvite = String(params.get('invite') || '').trim().slice(0, 40).toUpperCase();
-    inviteCode = linkedInvite || sessionStorage.getItem('ajw_invite') || '';
+    const linkedInvite = String(params.get('invite') || window.ajwInviteArrival?.code || '').trim().slice(0, 40).toUpperCase();
+    inviteCode = linkedInvite;
+    try { inviteCode ||= sessionStorage.getItem('ajw_invite') || ''; } catch { /* memory-only signup still works */ }
     if (linkedInvite) {
-      sessionStorage.setItem('ajw_invite', linkedInvite);
+      try { sessionStorage.setItem('ajw_invite', linkedInvite); } catch { /* retain in memory */ }
       $('invite-input').value = linkedInvite;
       // Remove the single-use code from the address bar immediately. It still
       // lives in this tab's session storage, but will not leak through copied
@@ -547,16 +603,35 @@ export function createAuthController({
         return;
       }
       inviteCode = code.toUpperCase();
-      sessionStorage.setItem('ajw_invite', inviteCode);
+      try { sessionStorage.setItem('ajw_invite', inviteCode); } catch { /* memory-only signup */ }
       $('invite-error').textContent = '';
       applyInviteGate();
     });
     $('invite-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') $('invite-go').click();
     });
+    $('invite-change')?.addEventListener('click', () => {
+      inviteCode = '';
+      try { sessionStorage.removeItem('ajw_invite'); } catch { /* ok */ }
+      applyInviteGate();
+      $('invite-input').focus();
+    });
     wireEmailSignIn();
     $('demo-view-btn').addEventListener('click', () => enterDemo());
     $('auth-close').addEventListener('click', closeAuthPop);
+    $('auth-pop').addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        if (!$('auth-pop').hasAttribute('data-nodismiss')) closeAuthPop();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const controls = [...$('auth-pop').querySelectorAll('button:not([disabled]), input:not([hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe')]
+        .filter((el) => el.getClientRects().length);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    });
     $('signout-btn').addEventListener('click', signOut);
     $('profile-setup-reminder')?.addEventListener('click', () => startWizard('finish-profile'));
     // The pre-paint preview (js/header.js) has already painted the header from
@@ -572,7 +647,7 @@ export function createAuthController({
     // the page that looks pressable and is not.
     document.querySelector('#signin-hint .sh-text')
       ?.addEventListener('click', () => openAuthPop({ land: true }));
-    if (linkedInvite) openAuthPop({ land: true });
+    if (linkedInvite && !deferLinkedInvite) openAuthPop({ land: true });
     warmGoogle();   // so the sign-in card opens complete rather than filling in
     initAccount();
   }
