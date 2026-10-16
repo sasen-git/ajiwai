@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="css/header.css?v=2">
 <link rel="stylesheet" href="css/landing-auth.css?v=1">
+<link rel="stylesheet" href="css/auth-layout.css?v=1">
 <link rel="stylesheet" href="css/invite-introduction.css?v=1">
 <link rel="preconnect" href="https://accounts.google.com" crossorigin>
 <link rel="dns-prefetch" href="https://accounts.google.com">
@@ -61,7 +62,9 @@
   .tile.hidden { visibility: hidden; }
 
   /* ------- stage ------- */
-  #stage { position: fixed; inset: 0; z-index: 20; display: none; pointer-events: none; }
+  /* Follow the document when phone keyboard focus scrolls the homepage. A
+     fixed stage let the heading slide underneath the room's analysis text. */
+  #stage { position: absolute; inset: 0; z-index: 20; display: none; pointer-events: none; }
   @media (max-width: 820px) {
     /* photo left, analysis right — the desktop shape at phone scale, sized so
        the carousel stays on screen underneath it */
@@ -212,9 +215,9 @@
     #car-viewport { padding: .2rem 0 .25rem; }
     /* breathing room between each beat: sign-in, headline, blurb, tagline */
     .hero-head { margin: .75rem auto .5rem; padding: 0 1.15rem; display: block; }
-    /* one unbroken line — the <br> is for the desktop two-up measure */
+    /* Let enlarged text wrap; the explicit <br> is for the desktop measure. */
     .hero-head h1 { font-size: 1.26rem; line-height: 1.2; max-width: none;
-      white-space: nowrap; margin-bottom: 1.25rem; }
+      margin-bottom: 1.25rem; }
     .hero-head h1 br { display: none; }
     .hero-head p { font-size: .85rem; line-height: 1.45; max-width: none;
       margin-top: 0; padding-bottom: 0; }
@@ -318,7 +321,7 @@
         <div id="email-step-verify" hidden>
           <p class="auth-note" id="email-sent-note"></p>
           <input id="email-code" type="text" inputmode="numeric" placeholder="6-digit code"
-                 maxlength="6" autocomplete="one-time-code" aria-label="Your six-digit sign-in code">
+                 maxlength="6" autocomplete="one-time-code" aria-label="Your six-digit sign-in code" aria-describedby="email-sent-note email-error">
           <button id="email-verify" class="btn small solid" type="button">sign in</button>
           <button id="email-restart" class="ghost-btn" type="button">use a different email</button>
         </div>
@@ -727,12 +730,22 @@ const svgNS = 'http://www.w3.org/2000/svg';
 const STACK_BELOW = 820;
 const stacked = () => innerWidth < STACK_BELOW;
 
+function stageTop() {
+  return document.querySelector('.hero-head').getBoundingClientRect().bottom
+    + (stacked() ? 26 : 16);
+}
+// Text size, fonts and a wrapping header can change after the room opens.
+// Move the whole illustration together without restarting its animation.
+const stageAnchor = new ResizeObserver(() => {
+  if (stage.classList.contains('on')) inner.style.top = (stageTop() + scrollY) + 'px';
+});
+stageAnchor.observe(document.querySelector('.hero-head'));
+stageAnchor.observe(document.querySelector('.site-header'));
+
 function layoutStage(aspect) {
   const railW = 280, gap = 56;
   // the stage lives strictly below the hero heading, never over it
-  const headBottom = document.querySelector('.hero-head').getBoundingClientRect().bottom;
-  // on mobile this gap is tuned to match the one above the headline
-  const top = headBottom + (innerWidth < STACK_BELOW ? 26 : 16);
+  const top = stageTop();
 
   if (stacked()) {
     const pad = 14, gap = 10;
@@ -753,7 +766,7 @@ function layoutStage(aspect) {
     let W = Math.min(maxW, availH * aspect);        // fit both bounds, keep the ratio
     let H = W / aspect;
     const railW = Math.max(120, colW - W - gap);
-    inner.style.left = pad + 'px'; inner.style.top = top + 'px';
+    inner.style.left = pad + 'px'; inner.style.top = (top + scrollY) + 'px';
     inner.style.width = colW + 'px'; inner.style.height = Math.max(H, availH) + 'px';
     photo.style.left = '0px'; photo.style.top = '0px';
     photo.style.width = W + 'px'; photo.style.height = H + 'px';
@@ -789,7 +802,7 @@ function layoutStage(aspect) {
   if (W > maxW) { W = maxW; H = W / aspect; }
   const groupW = W + gap + railW;
   const left = Math.max(24, (innerWidth - groupW) / 2);
-  inner.style.left = left + 'px'; inner.style.top = top + 'px';
+  inner.style.left = left + 'px'; inner.style.top = (top + scrollY) + 'px';
   inner.style.width = groupW + 'px'; inner.style.height = H + 'px';
   photo.style.left = '0px'; photo.style.top = '0px';
   photo.style.width = W + 'px'; photo.style.height = H + 'px';

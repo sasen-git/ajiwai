@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css?v=50">
   <link rel="stylesheet" href="css/header.css?v=2">
+  <link rel="stylesheet" href="css/auth-layout.css?v=1">
   <link rel="stylesheet" href="css/invite-introduction.css?v=1">
   <!-- A shared link names its view in the query string, but app.html marks Match
        My Room as the active section, so the browser paints it before app.js has
@@ -1188,7 +1189,7 @@
           <div id="email-step-verify" hidden>
             <p class="auth-note" id="email-sent-note"></p>
             <input id="email-code" type="text" inputmode="numeric" placeholder="6-digit code"
-                   maxlength="6" autocomplete="one-time-code" aria-label="Your six-digit sign-in code">
+                   maxlength="6" autocomplete="one-time-code" aria-label="Your six-digit sign-in code" aria-describedby="email-sent-note email-error">
             <button id="email-verify" class="btn small solid" type="button">sign in</button>
             <button id="email-restart" class="ghost-btn" type="button">use a different email</button>
           </div>

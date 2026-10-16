@@ -563,6 +563,7 @@ body.welcome-tour-open .tabs.wt-target-row { overflow: visible; }
 #auth-pop.join-flow { background: var(--bg); padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
 #auth-pop.join-flow .auth-card {
   width: min(100%, 560px); max-height: calc(100dvh - 2rem);
+  container-type: inline-size;
   overflow-y: auto; overscroll-behavior: contain;
   background: var(--card); border: 1px solid var(--line);
   box-shadow: 0 14px 48px rgba(0,0,0,.05); padding: clamp(1.25rem, 5vw, 2.5rem);
@@ -570,7 +571,9 @@ body.welcome-tour-open .tabs.wt-target-row { overflow: visible; }
 .join-flow .join-brand {
   display: flex; justify-content: center; align-items: baseline; gap: .18em;
   color: var(--logo-cobalt); font-family: 'Romla', Georgia, serif;
-  font-size: clamp(2.8rem, 12vw, 4rem); line-height: 1.1; margin: 0 0 1.8rem;
+  /* Scale the wordmark as one unit, keeping Beta on its baseline even when
+     enlarged text leaves a narrower card content area. */
+  font-size: min(clamp(2.8rem, 12vw, 4rem), 18cqi); line-height: 1.1; margin: 0 0 1.8rem;
 }
 .join-brand sup { font: inherit; font-size: .32em; position: static; vertical-align: baseline; }
 .join-flow .auth-title { font-family: 'Romla', Georgia, serif; font-weight: normal;

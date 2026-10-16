@@ -15,6 +15,7 @@
     "test:analytics": "node scripts/test-analytics-controller.mjs",
     "test:app-shell": "node scripts/test-app-shell.mjs",
     "test:auth": "node scripts/test-auth-controller.mjs",
+    "test:auth-layout-browser": "node scripts/test-auth-layout-browser.mjs",
     "test:invite-export": "node scripts/test-invite-export.mjs",
     "test:invite-list": "node scripts/test-invite-list.mjs",
     "test:invite-email": "node scripts/test-invite-email.mjs",

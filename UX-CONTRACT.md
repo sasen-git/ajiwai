@@ -26,6 +26,7 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 | Capability | Canonical owner | Variants | Verification |
 |---|---|---|---|
 | Form | `js/profile-controller.js` | Full profile editor; compact `join` setup | Profile regression; phone onboarding exercise |
+| Sign-in layout | `css/auth-layout.css`, `js/auth-controller.js` | Homepage and app share email-step spacing, wrapping help/error text and bounded card scrolling; page-specific styles own decoration | `test:auth-layout-browser`, auth regression |
 | Date | Native date input in profile controller | ISO date-only, private | Server boundary tests; browser validation |
 | Select/Listbox | `js/art-taxonomy.js` | Native country/city dropdowns; compact variant combines state with city; Other supports unlisted towns | Phone selection, country reset, Back, long-option/keyboard checks |
 | Scrollbar | `css/header.css` and application stylesheet | Document scroll; bounded dialogs | Narrow, short viewport checks |
@@ -117,6 +118,10 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 - Signup stays on the current page until authentication succeeds. Google is
   first; email codes remain an alternative. Homepage auth initializes separately
   from the optional hero data/animation so a failed preview cannot block joining.
+  Verification messages and long addresses wrap above the code input with a
+  real layout gap. Enlarged text and short screens scroll inside the sign-in
+  card; browser zoom remains enabled. The homepage illustration follows the
+  document and stays below its heading when scrolling or text reflow occurs.
 - New accounts receive `prefs.onboarding.version = 1`. Existing accounts are
   not enrolled. Reload resumes the earliest unfinished required step.
 - Role and each essential answer save before moving forward. Pending requests
@@ -375,3 +380,26 @@ its earlier “coming next” qualifier has been removed.
   still device-acceptance checks. See `docs/PHONE_INVITATION_TEST.md`. Sasen has
   requested deployment to perform these checks. Private printable invitation QR
   exports remain on disk, excluded from Git and the deployed site.
+
+### Sign-in text-overlap verification, October 16, 2026
+
+- Shared email-step geometry keeps the confirmation, input and actions separate
+  on the homepage and app. Long addresses wrap without clipping; enlarged text
+  keeps the complete signup wordmark inside its card without separating Beta.
+- All 68 focused Chromium layout checks passed at 320/390/1280px, including
+  doubled root text size, a 400px-high viewport, failed-code recovery, keyboard
+  dismissal and document scrolling. The original committed CSS failed the
+  message-gap and long-address checks. With the same controlled scroll range,
+  the original homepage scrolled 90px while its fixed analysis moved 0px;
+  the repaired illustration scrolls with the text and follows text reflow.
+- Auth-controller and introduction unit suites passed, as did all 124 public
+  introduction and 138 phone-onboarding browser checks. Screenshots were reviewed;
+  inline JavaScript syntax, staging and whitespace checks passed.
+- The strict static audit retains the same 195 legacy findings (193 violations,
+  two unresolved ownership reports), with no new finding identities. It is not
+  a clean project audit. Evidence: `/tmp/ajiwai-auth-layout-audit.json`.
+- These checks use mocked email/Google responses and disposable onboarding data.
+  No email was sent or real invitation consumed. Chromium viewport resizing is
+  not a physical iPhone keyboard test; Safari device acceptance remains needed.
+  These are pre-release checks; deployment is tracked separately by the release
+  commit and production verification.
