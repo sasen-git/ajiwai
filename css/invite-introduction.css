@@ -3,11 +3,14 @@
 :root { --z-invitation: 25; }
 #invite-introduction { position: fixed; z-index: var(--z-invitation); right: max(24px, env(safe-area-inset-right));
   bottom: max(24px, env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 32px));
+  display: flex; flex-direction: column; max-height: calc(100dvh - 48px);
   color: var(--ink); font-family: Georgia, 'Times New Roman', serif; }
 .ii-card { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 20px;
   box-shadow: 0 12px 45px rgba(0,0,0,.11); padding: 22px 24px 14px;
+  min-height: 0; flex: 0 1 auto;
   max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-width: thin;
-  scrollbar-color: var(--muted) transparent; animation: invitation-enter .8s ease both; }
+  scrollbar-color: var(--muted) transparent; }
+#invite-introduction.ii-arriving .ii-card { animation: invitation-enter .8s ease both; }
 .ii-card * { box-sizing: border-box; }
 .ii-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #ii-label { color: var(--accent-ink, #646464); font-size: 12px; margin: 0; font-style: italic; }
@@ -28,7 +31,8 @@
 #ii-progress { color: var(--accent-ink, #646464); font-size: 11px; flex: 1; white-space: nowrap; }
 #invite-introduction #ii-back { font-size: 23px; padding-left: 0; min-width: 44px; }
 #invite-introduction #ii-next { display: inline-flex; gap: 10px; align-items: center; font-size: 15px; padding-right: 0; }
-#ii-next > span:last-child { font-size: 23px; color: var(--accent-ink, #646464); }
+#ii-next > .ii-next-arrow { font-size: 23px; color: var(--accent-ink, #646464); }
+#invite-introduction #ii-next.nudge-wrap { padding-right: 12px; }
 #invite-introduction #ii-skip { display: block; margin: 0 auto; color: var(--accent-ink, #646464); font-style: italic; font-size: 12px; }
 #invite-introduction[data-step="welcome"] #ii-title { color: var(--logo-cobalt, var(--blue, #0000f6)); font-size: 32px; }
 #invite-introduction[data-step="welcome"] #ii-skip {
@@ -48,7 +52,7 @@
   body.invitation-home .hero-head .free-line { margin-top: .7rem; }
   body.invitation-home:has(#stage.on) #car-viewport { visibility: hidden; }
   #invite-introduction { width: auto; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
-    bottom: max(12px, env(safe-area-inset-bottom)); }
+    bottom: max(12px, env(safe-area-inset-bottom)); max-height: calc(100dvh - 24px); }
   .ii-card { padding: 16px 20px 6px; border-radius: 18px; }
   #ii-title { font-size: 30px; margin: 8px 0 10px; }
   #invite-introduction[data-step="welcome"] #ii-title { font-size: clamp(20px, 5.4vw, 24px); }
@@ -62,7 +66,7 @@
   .ii-card { max-height: calc(100dvh - 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ii-card { animation: none; }
+  #invite-introduction.ii-arriving .ii-card { animation: none; }
   #invite-introduction button { transition: none; }
 }
 
@@ -103,7 +107,7 @@ body.invitation-showcase main > [hidden] { display: none; }
 .ii-hung-art { position: absolute; opacity: 0; pointer-events: none; clip-path: inset(0 100% 0 0);
   transition: opacity .4s ease, clip-path 1s ease; }
 .ii-hung-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
-[data-phase="2"]:not(.ii-show-empty) .ii-hung-art { opacity: 1; clip-path: inset(0); }
+[data-phase="2"] .ii-hung-art { opacity: 1; clip-path: inset(0); }
 [data-phase="2"] :is(.ii-measure, .ii-space-label) { display: none; }
 [data-phase="2"] .ii-wall-space { border-color: transparent; box-shadow: none; }
 .ii-room-steps { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; margin: 0; list-style: none;
@@ -118,33 +122,25 @@ body.invitation-showcase main > [hidden] { display: none; }
 .ii-work:hover { background: var(--bg); border-color: var(--accent-ink); }
 .ii-work:active { background: var(--line); }
 .ii-work[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.ii-work:focus-visible, .ii-live-link:focus-visible { outline: 2px solid var(--logo-cobalt); outline-offset: 3px; }
+.ii-work:focus-visible { outline: 2px solid var(--logo-cobalt); outline-offset: 3px; }
 .ii-selection, .ii-example-note, .ii-image-error { font-size: 13px; line-height: 1.45; margin: 12px 0; }
 .ii-example-note { color: var(--accent-ink); }
 .ii-credit { font-size: 11px; line-height: 1.5; color: var(--accent-ink); }
-.ii-compare { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--card); color: var(--ink); font: 14px Georgia, serif; cursor: pointer; }
-.ii-compare:hover { background: var(--bg); border-color: var(--accent-ink); }
-.ii-compare:active { background: var(--line); }
-.ii-compare:focus-visible { outline: 2px solid var(--logo-cobalt); outline-offset: 3px; }
+.ii-room-notes { flex: none; padding: 0 12px; overflow-wrap: anywhere; }
+.ii-room-notes .ii-example-note { font-size: 12px; margin: 12px 0 6px; }
+.ii-room-notes .ii-credit { margin: 0; }
 .ii-loading-line { width: 120px; height: 2px; background: var(--line); overflow: hidden; }
 .ii-loading-line::after { content: ''; display: block; height: 100%; background: var(--accent-ink); transform-origin: left;
   animation: ii-analyse 2s ease-out both; }
 @keyframes ii-analyse { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.ii-live-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: 14px; text-underline-offset: 4px; }
-.ii-live-link:hover { color: var(--accent-ink); }
 .ii-gallery-picture { display: block; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .ii-gallery-picture img { display: block; width: 100%; height: auto; }
 @keyframes ii-colour-arrive { from { opacity: .1; } to { opacity: 1; } }
 @media (max-width: 700px) {
   .invitation-showcase main { padding: 0 14px 24px; }
   .invitation-intro #ii-showcase { margin: 12px auto 0; }
-  .invitation-showcase #invite-introduction { position: relative; inset: auto; width: 100%; margin: 16px auto 24px; }
+  .invitation-showcase #invite-introduction { position: relative; inset: auto; width: 100%; margin: 16px auto 24px; max-height: none; }
   .invitation-showcase .ii-card { max-height: none; box-shadow: 0 5px 24px #0001; }
-  /* Full visitor gallery, with guidance between its first painting and grid.
-     No floating bubble covers the artwork on a phone. */
-  .invitation-gallery #invite-introduction { position: relative; inset: auto; width: min(390px, 100%); margin: 24px auto; }
-  .invitation-gallery .ii-card { max-height: none; }
   .ii-scene-heading { font-size: 15px; margin-bottom: 8px; }
   .ii-room-steps { font-size: 13px; }
   .ii-work { padding: 5px; font-size: 12px; }
@@ -152,6 +148,32 @@ body.invitation-showcase main > [hidden] { display: none; }
   .ii-works { gap: 7px; }
   .ii-gallery-picture { background: var(--bg); }
   .ii-gallery-picture img { height: 430px; object-fit: contain; }
+}
+/* The storefront guide is a non-modal disclosure, not another dialog. Lift its
+   white handle into the upper-right banner area, with the panel below it. */
+#invite-introduction.ii-floating { --ii-float-top: max(env(safe-area-inset-top), clamp(180px, 24dvh, 224px));
+  left: auto; right: max(clamp(20px, 10vw, 120px), env(safe-area-inset-right));
+  top: var(--ii-float-top); bottom: auto; width: min(390px, calc(100vw - 40px)); gap: 12px;
+  max-height: calc(100dvh - var(--ii-float-top) - max(20px, env(safe-area-inset-bottom))); }
+#invite-introduction.ii-collapsed { width: 56px; }
+#invite-introduction #ii-guide-toggle { display: grid; place-items: center; align-self: flex-end; flex: none;
+  width: 56px; height: 56px; padding: 0; color: var(--ink); background: var(--card, #fff);
+  border: 1px solid var(--line); box-shadow: 0 5px 24px #0002; }
+#invite-introduction #ii-guide-toggle:hover { background: var(--bg); border-color: var(--accent-ink); }
+#invite-introduction #ii-guide-toggle:active { background: var(--line); }
+#ii-guide-toggle svg { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; }
+#ii-guide-toggle[aria-expanded="true"] .ii-plus-stem { display: none; }
+#invite-introduction #ii-guide-toggle[hidden], #invite-introduction .ii-card[hidden] { display: none; }
+#invite-introduction.ii-floating .ii-card { animation: none; }
+@media (max-width: 700px) {
+  #invite-introduction.ii-floating { --ii-float-top: max(152px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    width: calc(100vw - 32px);
+    max-height: calc(100dvh - var(--ii-float-top) - max(12px, env(safe-area-inset-bottom))); }
+  #invite-introduction.ii-floating.ii-collapsed { width: 56px; }
+}
+@media (max-height: 360px) {
+  #invite-introduction.ii-floating { --ii-float-top: max(12px, env(safe-area-inset-top)); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-phase="1"] .ii-analysis, [data-phase="1"] .ii-palette i, .ii-loading-line::after { animation: none; }

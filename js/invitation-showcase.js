@@ -1,3 +1,5 @@
+export const ROOM_ILLUSTRATION_NOTE = 'Illustrated before-and-after, not a live recommendation or a listing for sale.';
+
 export function invitationShowcaseKind(search) {
   const query = new URLSearchParams(search), step = query.get('invitation');
   if (query.get('tab') === 'match' && ['match', 'match-analysis', 'match-results'].includes(step)) return 'room';
@@ -9,7 +11,7 @@ export function invitationShowcaseKind(search) {
 // Reuse the homepage's credited empty room and aligned artwork overlay. This
 // is an illustration, never a live analysis, upload or saved working room.
 export function createInvitationShowcase({ getAccount, openStorefront } = {}) {
-  let root = null, kind = null, hiddenChildren = [], ready = Promise.resolve();
+  let root = null, notes = null, kind = null, hiddenChildren = [], ready = Promise.resolve();
   let controller = null, generation = 0;
   function eligible() {
     if (getAccount?.() && !getAccount().demo) return false;
@@ -22,6 +24,7 @@ export function createInvitationShowcase({ getAccount, openStorefront } = {}) {
     const guide = document.getElementById('invite-introduction');
     if (guide) document.body.append(guide);
     root?.remove(); root = null;
+    notes?.remove(); notes = null;
     document.body.classList.remove('invitation-showcase', 'invitation-gallery');
     document.getElementById('match-view').classList.remove('ii-room-preview');
     hiddenChildren.forEach(([el, hidden]) => { el.hidden = hidden; }); hiddenChildren = [];
@@ -45,18 +48,16 @@ export function createInvitationShowcase({ getAccount, openStorefront } = {}) {
         <div class="ii-wall-space"><span class="ii-space-label">≈ 75 × 105 cm</span></div>
         <div class="ii-analysis" aria-hidden="true"><span>Analysing your space</span><div class="ii-palette"></div><small>colour · composition · scale</small><i class="ii-loading-line"></i></div>
       </div>
-      <p class="ii-image-error" role="status" hidden>The room example could not load. You can keep touring or <a href="/app?tab=match">try Match My Room</a>.</p>
+      <p class="ii-image-error" role="status" hidden>The room example could not load. You can keep touring or create your account below.</p>
       <ol class="ii-room-steps" aria-label="Room example stages"><li>Measure</li><li>Analyse</li><li>Find art</li></ol>
       <p class="ii-criteria">Example criteria: size · budget · colour · mood</p>
-      <div class="ii-result-set" hidden><p class="ii-selection" role="status">From an empty wall to art in context.</p>
-        <button type="button" class="ii-compare" aria-pressed="false">see the empty wall</button>
-        <p class="ii-example-note">An illustrated before-and-after, not a live recommendation or a listing for sale.</p></div>
-      <p class="ii-credit"></p><a class="ii-live-link" href="/app?tab=match">try it with your own room ↗</a>`;
-    scene.querySelector('.ii-compare').addEventListener('click', (event) => {
-      const empty = scene.classList.toggle('ii-show-empty');
-      event.currentTarget.setAttribute('aria-pressed', String(empty));
-      event.currentTarget.textContent = empty ? 'see it with art' : 'see the empty wall';
-    });
+      <div class="ii-result-set" hidden><p class="ii-selection" role="status">From empty wall to art in context.*</p></div>`;
+    notes = document.createElement('footer'); notes.className = 'ii-room-notes';
+    notes.innerHTML = `<p class="ii-example-note"></p><p class="ii-credit"></p>`;
+    // Keep the clarification and source immediately below the white guide,
+    // not among its primary signup actions. This node follows the room only.
+    const credit = notes.querySelector('.ii-credit');
+    credit.textContent = 'Room photograph credit is loading.';
     controller = new AbortController();
     const abort = controller;
     const timeout = setTimeout(() => abort.abort(), 5000);
@@ -77,7 +78,7 @@ export function createInvitationShowcase({ getAccount, openStorefront } = {}) {
         const swatch = document.createElement('i'); swatch.style.backgroundColor = color;
         scene.querySelector('.ii-palette').append(swatch);
       }
-      scene.querySelector('.ii-credit').textContent = room.credit.full;
+      credit.textContent = room.credit.full;
       // Decode the visible pair before starting the two-second example. A slow
       // or failed image has a bounded fallback and can never trap the visitor.
       await Promise.race([
@@ -85,17 +86,23 @@ export function createInvitationShowcase({ getAccount, openStorefront } = {}) {
         new Promise((_, reject) => abort.signal.addEventListener('abort', () => reject(new Error('Room unavailable')), { once: true })),
       ]);
     } catch {
-      if (current === generation) scene.querySelector('.ii-image-error').hidden = false;
+      if (current === generation) {
+        scene.querySelector('.ii-image-error').hidden = false;
+        if (credit.textContent === 'Room photograph credit is loading.') credit.textContent = 'Room photograph credit is unavailable while the example is offline.';
+      }
     } finally { clearTimeout(timeout); }
   }
   function placeGuide() {
     const guide = document.getElementById('invite-introduction');
     if (!guide) return;
     if (kind === 'storefront') {
-      const first = document.getElementById('av-feat-0');
-      if (first) first.after(guide);
-      else document.body.append(guide);
-    } else document.querySelector('main').append(guide);
+      // Portal the fixed disclosure outside the dressed gallery: transformed
+      // artwork wrappers must never become its scrolling containing block.
+      document.body.append(guide);
+    } else {
+      document.querySelector('main').append(guide);
+      if (notes) guide.append(notes);
+    }
   }
   function prepare(step) {
     if (!eligible()) { clear(); return; }
@@ -121,10 +128,8 @@ export function createInvitationShowcase({ getAccount, openStorefront } = {}) {
     if (kind === 'room') {
       const phase = step === 'match-analysis' ? 1 : step === 'match-results' ? 2 : 0;
       root.dataset.phase = String(phase);
-      root.classList.remove('ii-show-empty');
-      root.querySelector('.ii-compare').setAttribute('aria-pressed', 'false');
-      root.querySelector('.ii-compare').textContent = 'see the empty wall';
       root.querySelector('.ii-result-set').hidden = phase !== 2;
+      notes.querySelector('.ii-example-note').textContent = `${phase === 2 ? '* ' : ''}${ROOM_ILLUSTRATION_NOTE}`;
       root.querySelectorAll('.ii-room-steps li').forEach((el, i) => {
         if (phase === i) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
       });

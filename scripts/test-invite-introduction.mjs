@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { INVITATION_STEPS, invitationStep, invitationPath, createInviteIntroduction } from '../js/invite-introduction.js';
-import { invitationShowcaseKind } from '../js/invitation-showcase.js';
+import { invitationShowcaseKind, ROOM_ILLUSTRATION_NOTE } from '../js/invitation-showcase.js';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log(`PASS ${name}`); };
@@ -105,7 +105,8 @@ test('homepage reveal reuses a credited lightweight room and aligned artwork pai
   }
   assert.ok(size < 200000, `Visible pair must stay lightweight: ${size} bytes`);
   assert.ok(room.overlays[0].rect.every((n) => n > 0 && n < 1));
-  assert.ok(INVITATION_STEPS[4].detail.includes('not a live recommendation'));
+  assert.ok(ROOM_ILLUSTRATION_NOTE.includes('not a live recommendation'));
+  assert.equal(INVITATION_STEPS[4].detail, '', 'the clarification belongs beneath the card, not inside it');
 });
 test('constructing the introduction has no side effects', () => {
   assert.deepEqual(Object.keys(createInviteIntroduction()), ['init', 'dismiss']);

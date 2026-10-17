@@ -128,10 +128,12 @@ async function scenario(width, role) {
     await page.locator('#av-feat-0 img[data-frame]').waitFor();
     check(`${width}: gallery visit never impersonates the demo artist`, await page.evaluate(() => sessionStorage.getItem('ajw_demo')) === null);
     await page.screenshot({ path: join(output, `${width}-intro-storefront.png`) });
+    await page.locator('#ii-guide-toggle').click();
     await page.locator('#ii-next').click();
     await page.locator('#invite-introduction[data-step="ready"]').waitFor();
     await page.goBack();
     await page.locator('#invite-introduction[data-step="storefront"]').waitFor();
+    await page.locator('#ii-guide-toggle').click();
     await page.locator('#ii-next').click();
     await page.locator('#invite-introduction[data-step="ready"]').waitFor();
     const rect = await page.locator('.ii-card').boundingBox();

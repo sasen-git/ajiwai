@@ -56,6 +56,8 @@ try {
     await s.page.locator('#invite-introduction[data-step="welcome"]').waitFor();
     check(`${width}: printed signin-plus-invite card opens welcome before signup`,
       !await s.page.locator('#auth-pop').isVisible() && await s.page.evaluate(() => window.__signinAppearances) === 0);
+    check(`${width}: take a quick look uses the shared three sparkles`, await s.page.locator('#ii-next.nudge-wrap .sparkle:not([hidden])').count() === 3);
+    check(`${width}: welcome no longer says at your own pace`, !(await s.page.locator('#invite-introduction').innerText()).includes('At your own pace'));
     check(`${width}: printed card removes both transient flags`,
       !new URL(s.page.url()).searchParams.has('signin') && !new URL(s.page.url()).searchParams.has('invite'));
     await s.page.locator('#ii-next').click();
@@ -153,6 +155,7 @@ try {
     await s.page.locator('#stage.on').waitFor();
     await s.page.locator('#ii-title').waitFor();
     await s.page.waitForFunction(() => ['expanded', 'empty', 'matched'].includes(window.__phase));
+    check('welcome sparkles use the existing gentle twinkle animation', await s.page.locator('#ii-next .sparkle').first().evaluate((el) => getComputedStyle(el).animationName === 'nudge-twinkle'));
     const stage = await s.page.locator('#stage').boundingBox(), card = await s.page.locator('.ii-card').boundingBox();
     check('normal-motion phone shows the real room above the welcome', stage.y < card.y && stage.height > 50);
     const photo = await s.page.locator('#photo').boundingBox();
@@ -173,6 +176,13 @@ try {
     check(`${width}: tour avoids the full room PNG and model`, !requests.some((url) => /brown_example|\.onnx|ort-wasm/.test(url)));
     check(`${width}: cold room preview does not load hidden catalogue data or artwork`, !requests.some((url) => /\/data\/(catalog|profiles)\.json|\/gallery\/photos\.json|\/art\//.test(url)));
     check(`${width}: no horizontal page overflow`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    check(`${width}: analyze action reuses the shared reduced-motion sparkles`, await page.locator('#ii-next-text').innerText() === 'analyze this room'
+      && await page.locator('#ii-next.nudge-wrap .sparkle:not([hidden])').count() === 3
+      && await page.locator('#ii-next .sparkle').first().evaluate((el) => getComputedStyle(el).animationName === 'none'));
+    check(`${width}: room example offers no off-tour room link or comparison button`, await page.locator('#ii-showcase a, .ii-live-link, .ii-compare').count() === 0);
+    const measureCard = await page.locator('.ii-card').boundingBox(), measureNotes = await page.locator('.ii-room-notes').boundingBox();
+    check(`${width}: photo details sit below the measurement bubble`, measureNotes.y >= measureCard.y + measureCard.height
+      && await page.locator('.ii-card .ii-credit').count() === 0);
     if (width < 700) {
       const picture = await page.locator('#ii-showcase').boundingBox(), guide = await page.locator('#invite-introduction').boundingBox();
       check(`${width}: guide follows the picture without covering it`, guide.y >= picture.y + picture.height && guide.y - picture.y - picture.height <= 30);
@@ -192,11 +202,12 @@ try {
     check(`${width}: analysis automatically reveals art after about two seconds`, Date.now() - started >= 1700);
     check(`${width}: result uses the same correctly aligned homepage art`, (await page.locator('.ii-hung-art img').getAttribute('src')).includes('overlay_img5_0.webp'));
     check(`${width}: the example is credited and not a fabricated recommendation`,
-      (await page.locator('.ii-credit').innerText()).includes('The Modern House') && (await page.locator('#ii-detail').innerText()).includes('not a live recommendation'));
-    await page.locator('.ii-compare').click();
-    check(`${width}: comparison can hide the painting`, await page.locator('#ii-showcase').evaluate((el) => el.classList.contains('ii-show-empty')));
-    await page.locator('.ii-compare').press('Enter');
-    check(`${width}: comparison is keyboard operable`, await page.locator('.ii-compare').getAttribute('aria-pressed') === 'false');
+      (await page.locator('.ii-credit').innerText()).includes('The Modern House') && (await page.locator('.ii-room-notes').innerText()).includes('not a live recommendation'));
+    check(`${width}: result caption links to the illustrated footnote with an asterisk`, await page.locator('.ii-selection').innerText() === 'From empty wall to art in context.*'
+      && (await page.locator('.ii-example-note').innerText()).startsWith('* Illustrated before-and-after'));
+    const resultCard = await page.locator('.ii-card').boundingBox(), resultNotes = await page.locator('.ii-room-notes').boundingBox();
+    check(`${width}: result clarifications and photo credit are below, not inside, the white bubble`, resultNotes.y >= resultCard.y + resultCard.height
+      && await page.locator('.ii-card .ii-example-note, .ii-card .ii-credit').count() === 0 && !await page.locator('#ii-detail').isVisible());
     await page.screenshot({ path: join(output, `${width}-example-results.png`), fullPage: true });
     await page.locator('#ii-back').click();
     await page.locator('#ii-showcase[data-phase="0"]').waitFor();
@@ -214,16 +225,53 @@ try {
     check(`${width}: first painting wears a gold display frame`, await page.locator('#av-feat-0 img').getAttribute('data-frame') === 'u_15');
     check(`${width}: gallery uses the actual dressed visitor shell`, await page.evaluate(() => document.body.classList.contains('room-full')));
     check(`${width}: gallery uses live demo data, not the capture`, requests.some((url) => url.includes('/data/vangogh.json')) && !requests.some((url) => /storefront-(phone|wide)\.jpg/.test(url)));
-    if (width < 700) {
-      const first = await page.locator('#av-feat-0').boundingBox(), guide = await page.locator('#invite-introduction').boundingBox();
-      check(`${width}: guide never overlaps the framed painting`, guide.y >= first.y + first.height);
+    check(`${width}: storefront starts as a white circular plus rather than a card over the art`, !await page.locator('.ii-card').isVisible()
+      && await page.locator('#ii-guide-toggle').getAttribute('aria-expanded') === 'false'
+      && await page.locator('#ii-guide-toggle').evaluate((el) => getComputedStyle(el).backgroundColor === 'rgb(255, 255, 255)'));
+    const handle = await page.locator('#ii-guide-toggle').boundingBox();
+    check(`${width}: circular handle is prominent in the upper-right viewport`, handle.x > width / 2
+      && handle.x + handle.width <= width - 12 && handle.y >= 152 && handle.y <= 224
+      && handle.width === handle.height && handle.width >= 44);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    check(`${width}: handle clears the header navigation`, await page.locator('#ii-guide-toggle').evaluate((el) => {
+      const bubble = el.getBoundingClientRect();
+      return [...document.querySelectorAll('.site-header button, .site-header a')].every((control) => {
+        const rect = control.getBoundingClientRect();
+        return !rect.width || !rect.height || rect.right <= bubble.left || rect.left >= bubble.right
+          || rect.bottom <= bubble.top || rect.top >= bubble.bottom;
+      });
+    }));
+    if (width <= 700) {
+      const nameRow = await page.locator('.av-name-row').boundingBox();
+      check(`${width}: phone handle sits above the artist name`, handle.y + handle.height <= nameRow.y);
     }
-    await page.screenshot({ path: join(output, `${width}-example-storefront.png`), fullPage: true });
+    await page.screenshot({ path: join(output, `${width}-example-storefront-arrival.png`) });
+    await page.evaluate(() => window.scrollBy(0, 500));
+    const scrolled = await page.locator('#ii-guide-toggle').boundingBox();
+    check(`${width}: handle follows scrolling without moving its viewport position`, Math.abs(scrolled.y - handle.y) < 1);
+    await page.screenshot({ path: join(output, `${width}-example-storefront-collapsed.png`) });
+    await page.locator('#ii-guide-toggle').press('Enter');
+    check(`${width}: keyboard opens the full guide and focuses its title`, await page.locator('#ii-title').evaluate((el) => el === document.activeElement)
+      && await page.locator('#ii-guide-toggle').getAttribute('aria-expanded') === 'true' && await page.locator('#ii-next').isVisible());
+    const panel = await page.locator('.ii-card').boundingBox();
+    check(`${width}: expanded storefront guide stays in the viewport`, panel.x >= 0 && panel.y >= 0 && panel.x + panel.width <= width && panel.y + panel.height <= 844);
+    const openHandle = await page.locator('#ii-guide-toggle').boundingBox();
+    check(`${width}: guide expands below without moving its handle`, Math.abs(openHandle.x - handle.x) < 1
+      && Math.abs(openHandle.y - handle.y) < 1 && panel.y >= openHandle.y + openHandle.height);
+    await page.screenshot({ path: join(output, `${width}-example-storefront.png`) });
+    await page.locator('#ii-guide-toggle').click();
+    check(`${width}: the same handle collapses the guide and restores focus`, !await page.locator('.ii-card').isVisible()
+      && await page.locator('#ii-guide-toggle').evaluate((el) => el === document.activeElement));
+    await page.locator('#ii-guide-toggle').press('Enter');
+    await page.locator('#ii-title').press('Escape');
+    check(`${width}: Escape collapses rather than abandoning the invitation`, !await page.locator('.ii-card').isVisible() && page.url().includes('invitation=storefront'));
+    await page.locator('#ii-guide-toggle').click();
     const firstNode = await page.locator('#av-feat-0').evaluateHandle((el) => el);
     await page.locator('#ii-next').click();
     await page.locator('#invite-introduction[data-step="ready"]').waitFor();
     check(`${width}: ready retains the gallery without repainting`, await firstNode.evaluate((el) => el === document.getElementById('av-feat-0')));
     await page.locator('#ii-close').click();
+    await page.locator('#ii-guide-toggle').press('Escape');
     check(`${width}: dismiss leaves a usable full gallery and retains invite`, await page.locator('#av-feat-0').isVisible()
       && await page.evaluate(() => sessionStorage.getItem('ajw_invite')) === 'AJW-FIXTURE');
     await clean(s);
@@ -247,6 +295,7 @@ try {
     await p.locator('#ii-next').click();
     await p.locator('#ii-showcase[data-phase="0"]').waitFor();
     check('Explore to room does not reload the application', await p.evaluate(() => performance.timeOrigin) === origin);
+    check('analyze this room uses the shared twinkling animation', await p.locator('#ii-next .sparkle').first().evaluate((el) => getComputedStyle(el).animationName === 'nudge-twinkle'));
     await p.locator('#ii-next').click();
     await p.locator('#ii-showcase[data-phase="2"]').waitFor();
     await p.locator('#ii-next').click();
@@ -270,6 +319,30 @@ try {
     check('Back after leaving the tour opens the actual requested view, not stale preview content',
       await p.locator('#match-view').isVisible() && await p.locator('#ii-showcase').count() === 0
       && await p.locator('#invite-introduction').count() === 0 && !p.url().includes('invitation='));
+    await clean(s);
+  }
+  {
+    const s = await scene({ viewport: { width: 320, height: 400 }, motion: 'no-preference' });
+    const p = s.page;
+    await p.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
+    await p.goto(`${base}/app?tab=artist&artist=demo-vangogh&invitation=storefront`);
+    await p.locator('#av-feat-0').waitFor();
+    await p.locator('#ii-guide-toggle').click();
+    const bounds = await p.locator('#invite-introduction').boundingBox();
+    check('short phone expanded guide fits the viewport', bounds.x >= 0 && bounds.y >= 0
+      && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 400);
+    await p.locator('#ii-next').scrollIntoViewIfNeeded();
+    const next = await p.locator('#ii-next').boundingBox();
+    check('short phone guide scrolls internally to its Next action', next.y >= 0 && next.y + next.height <= 400);
+    await p.screenshot({ path: join(output, '320-short-storefront.png') });
+    await p.locator('#ii-guide-toggle').click();
+    check('short phone handle remains available to collapse', !await p.locator('.ii-card').isVisible());
+    await p.locator('#ii-guide-toggle').click();
+    await p.locator('#ii-next').click();
+    await p.locator('#invite-introduction[data-step="ready"]').waitFor();
+    await p.locator('#ii-next').click();
+    await p.locator('#auth-pop').waitFor();
+    check('short phone disclosure can reach signup', await p.locator('#auth-signin').evaluate((el) => el.classList.contains('invite-ready')));
     await clean(s);
   }
   {
@@ -302,8 +375,10 @@ try {
     await s.page.route('**/demo-art/**', (route) => route.abort());
     await s.page.goto(`${base}/app?tab=artist&artist=demo-vangogh&invitation=storefront`);
     await s.page.locator('#av-feat-0').waitFor();
+    await s.page.locator('#ii-guide-toggle').click();
     check('gallery image failure leaves signup and full gallery content usable', await s.page.locator('#ii-skip').isEnabled() && await s.page.locator('#artist-view #pf-id').isVisible());
     await s.page.locator('#ii-close').click();
+    await s.page.locator('#ii-guide-toggle').press('Escape');
     check('dismissing gallery guidance preserves the live page', await s.page.evaluate(() => !document.body.classList.contains('invitation-gallery')) && await s.page.locator('.av-demo').isVisible());
     await s.page.getByRole('button', { name: 'Explore', exact: true }).click();
     check('ordinary navigation after the gallery is not held in the tour', await s.page.locator('#gallery-view').isVisible() && await s.page.locator('#invite-introduction').count() === 0);
@@ -332,6 +407,7 @@ try {
     await page.route('**/api/demo-studio', async (route) => { await pending; await route.fulfill({ json: {} }); });
     await page.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
     await page.goto(`${base}/app?tab=artist&artist=demo-vangogh&invitation=storefront`);
+    await page.locator('#ii-guide-toggle').click();
     await page.locator('#ii-back').click();
     await page.locator('#ii-showcase[data-phase="2"]').waitFor();
     release();

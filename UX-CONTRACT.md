@@ -35,7 +35,7 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 | Storefront preview | `js/storefront-controller.js` | Compact saved-room preview shares the drape CSS, palette and ornate-frame renderer with visitor view | Phone screenshot, persisted defaults, actual visitor-view check |
 | Room customization | `js/storefront-controller.js` | Same worktable for real artists and demo; native disclosures, shared wall/frame study, existing full visitor preview | Mobile editing, preview return, failed save, discard protection and saved visitor state |
 | Tour | `js/welcome-tour-controller.js` | Artist/buyer; existing one-time flag | Tour suite; onboarding browser test |
-| Public invitation | `js/invite-arrival.js`, `js/invite-introduction.js` | Shared non-modal companion on home, Explore, Match My Room and public demo storefront | Introduction unit/browser suites; phone onboarding exercise |
+| Public invitation | `js/invite-arrival.js`, `js/invite-introduction.js` | Shared non-modal companion; gallery variant is a fixed collapsible disclosure, using native hidden/aria-expanded and normal document focus order | Introduction unit/browser suites; phone onboarding exercise |
 | Invitation showcase | `js/invitation-showcase.js` | Credited homepage room illustration; canonical full Van Gogh visitor renderer with a display-only first-frame default | Introduction browser checks, timer cancellation, stale-gallery checks |
 | Community discovery | `js/discovery-controller.js`, `js/discovery-filters.js`, `functions/lib/discovery.js` | Public native selects, same predicates for artists and artwork; existing public serializers | Real-handler privacy/pagination tests; phone and desktop state-matrix checks |
 
@@ -64,10 +64,23 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   default never rewrites saved demo choices. The demo does not need the unrelated
   liked-art catalogue. A late gallery response cannot supersede Back or signup.
   Historical gallery captures are no longer used in the tour.
-- On phones, room guidance follows the picture and gallery guidance follows the
-  first framed painting in natural flow, never covering either. Analysis brings
+- On phones, room guidance follows the picture in natural flow. The illustrated
+  example clarification and photo credit sit directly below, outside the white
+  card on all viewports. The result caption carries a matching asterisk. There
+  is no empty-wall comparison button or working-room link competing with signup.
+  Welcome and analyze actions use the shared nudge sparkles, static with reduced
+  motion. The progress row never says “At your own pace”. Analysis brings
   the room onscreen so the reveal can be seen. Exiting the room example restores
   the untouched workspace; dismissing gallery guidance leaves the live page.
+- The storefront guide starts collapsed as a fixed white circular plus in the
+  upper-right banner area. Its panel opens below without moving the handle.
+  It follows document scrolling without blocking the gallery. The same
+  handle, header close and Escape collapse an open panel; collapsing restores
+  focus to the handle, while opening focuses the title without scrolling.
+  Escape from the collapsed handle dismisses the introduction. The final ready
+  step opens expanded so signup remains explicit. It is non-modal: no backdrop,
+  focus trap or inert background. Keep it below auth and artwork dialogs, bounded
+  to the viewport, with internal panel scrolling when the screen is short.
 - Community, career-stage and country filters are available publicly in Explore.
   The introduction explains them and its “try” action focuses the actual controls.
   Identity matches require exact self-selected values with `vis = show`; private,
@@ -430,3 +443,30 @@ its earlier “coming next” qualifier has been removed.
   strict static audit retains the same 195 legacy finding identities, with no
   new findings; evidence is `/tmp/ajiwai-tour-refinement-audit.json`. It is not
   a clean project-wide audit. Physical iPhone Safari remains a device check.
+
+### Tour companion and sparkle verification, October 16, 2026
+
+- Room clarifications and credits now follow the white card; the result caption
+  carries an asterisk. Comparison and working-room detours are removed. Welcome
+  and analyze buttons reuse the existing nudge sparkles, with reduced motion.
+- The real storefront starts with a fixed circular plus on the left. Its guide
+  expands and collapses with keyboard or pointer, restores focus, scrolls
+  internally on short screens, and leaves signup reachable. The initial CSS
+  fade cannot restart and stack with a subsequent step's transition.
+- All 182 introduction, 142 phone-onboarding and 79 discovery Chromium browser
+  checks passed, plus 11 introduction unit checks and the 19 storefront-room
+  checks. Screenshots at 320/390/1280px and 320×400 were visually reviewed.
+  Syntax and whitespace checks passed; staging hashed 83 asset references.
+- Design lint remains zero errors/18 existing warnings. The strict static audit
+  retains the same 195 legacy finding identities, with no new findings; evidence
+  is `/tmp/ajiwai-tour-disclosure-audit.json`. This is not a clean project audit.
+- Tests use mocked authentication and disposable data, not real email or invite
+  consumption. Physical iPhone Safari remains unverified. This refinement is
+  local and uncommitted; deployment requires a separate release.
+- Follow-up placement revision: the existing handle is now upper-right, with
+  the panel beneath it and stable open/closed geometry. On phones its arrival
+  position clears both navigation and the artist name. All 190 updated public
+  introduction browser checks and 11 unit checks passed; narrow, desktop and
+  short-screen screenshots were reviewed. Staging and syntax checks passed.
+  Design lint and the static finding identities are unchanged; current audit
+  evidence is `/tmp/ajiwai-tour-position-audit.json`. Still not deployed.

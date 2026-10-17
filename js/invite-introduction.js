@@ -9,16 +9,16 @@ export const INVITATION_STEPS = [
     detail: 'Try the filters above. Artists choose which details to share publicly.' },
   { key: 'match', path: '/app?tab=match', label: 'Match My Room · 2 of 3', title: 'Make room for art',
     copy: 'Help buyers picture your work at home. They add a room photo, measure a familiar length and mark where art could hang.',
-    detail: 'Here is a prepared example. No measuring needed for the tour.', next: 'analyse this room' },
+    detail: '', next: 'analyze this room' },
   { key: 'match-analysis', path: '/app?tab=match', label: 'Match My Room · 2 of 3', title: 'Analysing your space',
     copy: 'ajiwai looks at colour, composition and scale to help find work that feels at home.',
     detail: 'A two-second illustration using a room from our homepage. The reveal follows automatically.' },
   { key: 'match-results', path: '/app?tab=match', label: 'Match My Room · 2 of 3', title: 'See the difference art makes',
-    copy: 'From an empty wall to a piece that belongs. Buyers can find work by size, budget and aesthetic, then picture it in their space.',
-    detail: 'This before-and-after is an illustrated example, not a live recommendation or an artwork for sale.', next: 'see a storefront' },
+    copy: 'Buyers can find work by size, budget and aesthetic, then picture it in their space.',
+    detail: '', next: 'see a storefront' },
   { key: 'storefront', path: '/app?tab=artist&artist=demo-vangogh', label: 'Your storefront · 3 of 3', title: 'Make it your own',
     copy: 'Choose your colours, frames and atmosphere. Your storefront becomes a little gallery.',
-    detail: 'Explore Van Gogh’s full demo gallery below. These museum works are not for sale.' },
+    detail: 'Explore Van Gogh’s full demo gallery. These museum works are not for sale.' },
   { key: 'ready', path: '/app?tab=artist&artist=demo-vangogh', label: 'Your invitation is ready', title: 'Ready to get started?',
     copy: 'Create your account, meet the essentials, then start with one photo and a price.',
     detail: 'Your piece can be public right away. Add selling details when you are ready to accept purchases.', next: 'create my gallery' },
@@ -112,6 +112,16 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
         && INVITATION_STEPS[index].path.startsWith('/app?'));
   }
 
+  function expandGuide(expanded, { focus = true } = {}) {
+    card.hidden = !expanded;
+    root.classList.toggle('ii-collapsed', !expanded);
+    const toggle = byId('ii-guide-toggle');
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.setAttribute('aria-label', expanded ? 'Collapse storefront guide' : 'Open storefront guide');
+    toggle.title = expanded ? 'Collapse guide' : 'Make it your own';
+    if (focus) (expanded ? byId('ii-title') : toggle).focus({ preventScroll: true });
+  }
+
   function paint() {
     clearTimeout(advanceTimer);
     const revision = ++paintRevision;
@@ -121,6 +131,12 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     byId('ii-title').textContent = step.title;
     byId('ii-copy').textContent = step.copy;
     byId('ii-detail').textContent = step.detail;
+    byId('ii-detail').hidden = !step.detail;
+    const floating = step.key === 'storefront' || step.key === 'ready';
+    root.classList.toggle('ii-floating', floating);
+    byId('ii-guide-toggle').hidden = !floating;
+    expandGuide(step.key !== 'storefront', { focus: false });
+    byId('ii-close').setAttribute('aria-label', floating ? 'Collapse storefront guide' : 'Browse without the introduction');
     root.classList.remove('ii-trying');
     byId('ii-filters').textContent = 'try the community filters ↑';
     byId('ii-filters').setAttribute('aria-expanded', 'true');
@@ -129,20 +145,24 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     byId('ii-next').hidden = step.key === 'match-analysis';
     byId('ii-loading').hidden = step.key !== 'match-analysis';
     byId('ii-next-text').textContent = canPersist() ? (step.next || 'next') : 'create my account';
+    const sparkle = step.key === 'match' || step.key === 'welcome';
+    byId('ii-next').classList.toggle('nudge-wrap', sparkle);
+    byId('ii-next').querySelectorAll('.sparkle').forEach((star) => { star.hidden = !sparkle; });
     byId('ii-skip').hidden = index === INVITATION_STEPS.length - 1;
     byId('ii-skip').textContent = index === 0 ? 'create my gallery' : 'skip to creating my account';
     const feature = step.key === 'explore' ? 1 : step.key.startsWith('match') ? 2 : step.key === 'storefront' ? 3 : 0;
-    byId('ii-progress').textContent = feature ? `${feature} / 3` : 'At your own pace';
+    byId('ii-progress').textContent = feature ? `${feature} / 3` : '';
     document.title = `${step.label} · ajiwai`;
     // CSS owns the initial arrival. Do not layer another fade over it or stack
     // animations when someone taps Next/Back quickly. Controls never wait.
+    root.classList.toggle('ii-arriving', !painted);
     transition?.cancel();
-    if (painted && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (painted && !card.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       card.getAnimations?.().forEach((animation) => animation.cancel());
       transition = card.animate?.([{ opacity: .75 }, { opacity: 1 }], { duration: 180 });
     }
     painted = true;
-    byId('ii-title').focus({ preventScroll: true });
+    (card.hidden ? byId('ii-guide-toggle') : byId('ii-title')).focus({ preventScroll: true });
     // A late preparation must not resurrect a dismissed or superseded step.
     Promise.resolve().then(() => {
       if (active && INVITATION_STEPS[index].key === step.key) return prepare(step.key);
@@ -173,13 +193,17 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     root.setAttribute('aria-label', 'Your artist invitation');
     // Fixed, non-modal companion: the real page remains scrollable and usable.
     // All text below is static product copy, never an invitation or user value.
-    root.innerHTML = `<section class="ii-card" aria-labelledby="ii-title">
+    root.innerHTML = `<button type="button" id="ii-guide-toggle" aria-controls="ii-panel" aria-expanded="false" aria-label="Open storefront guide" hidden>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 12h14"/><path class="ii-plus-stem" d="M12 5v14"/></svg>
+    </button>
+    <section id="ii-panel" class="ii-card" aria-labelledby="ii-title">
       <div class="ii-top"><p id="ii-label"></p><button type="button" id="ii-close" aria-label="Browse without the introduction">×</button></div>
       <h2 id="ii-title" tabindex="-1"></h2>
       <p id="ii-copy"></p><p id="ii-detail"></p>
       <button type="button" id="ii-filters" class="ghost-btn" hidden>try the community filters ↑</button>
       <div class="ii-actions"><button type="button" id="ii-back" aria-label="Previous page"><span aria-hidden="true">⟵</span></button>
-        <span id="ii-progress"></span><span id="ii-loading" role="status" hidden>Finding the fit…</span><button type="button" id="ii-next"><span id="ii-next-text"></span><span aria-hidden="true">⟶</span></button></div>
+        <span id="ii-progress"></span><span id="ii-loading" role="status" hidden>Finding the fit…</span><button type="button" id="ii-next"><span id="ii-next-text"></span><span class="ii-next-arrow" aria-hidden="true">⟶</span>
+          <span class="sparkle s1" aria-hidden="true" hidden>✦</span><span class="sparkle s2" aria-hidden="true" hidden>✦</span><span class="sparkle s3" aria-hidden="true" hidden>✦</span></button></div>
       <button type="button" id="ii-skip">skip to creating my account</button>
     </section>`;
     document.body.appendChild(root);
@@ -189,7 +213,11 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     byId('ii-next').addEventListener('click', () => go(index + 1));
     byId('ii-back').addEventListener('click', () => go(index - (INVITATION_STEPS[index].key === 'match-results' ? 2 : 1)));
     byId('ii-skip').addEventListener('click', signup);
-    byId('ii-close').addEventListener('click', () => dismiss({ restoreFocus: true }));
+    byId('ii-close').addEventListener('click', () => {
+      if (root.classList.contains('ii-floating')) expandGuide(false);
+      else dismiss({ restoreFocus: true });
+    });
+    byId('ii-guide-toggle').addEventListener('click', () => expandGuide(card.hidden));
     byId('discovery-filters')?.addEventListener('focusin', revealFilter);
     byId('ii-filters').addEventListener('click', () => {
       const trying = root.classList.toggle('ii-trying');
@@ -202,11 +230,13 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     });
     root.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
-      event.stopPropagation(); dismiss({ restoreFocus: true });
+      event.stopPropagation();
+      if (root.classList.contains('ii-floating') && !card.hidden) expandGuide(false);
+      else dismiss({ restoreFocus: true });
     });
-    const size = () => document.body.style.setProperty('--invitation-height', `${Math.ceil(card.getBoundingClientRect().height) + 32}px`);
+    const size = () => document.body.style.setProperty('--invitation-height', `${Math.ceil(root.getBoundingClientRect().height) + 32}px`);
     resizeObserver = new ResizeObserver(size);
-    resizeObserver.observe(card);
+    resizeObserver.observe(root);
     window.addEventListener('popstate', () => {
       const next = invitationStep(location.search);
       if (!active) {

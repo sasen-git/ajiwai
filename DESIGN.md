@@ -130,12 +130,19 @@ below sign-in, and gentle arrival motion disappears with reduced motion.
 
 The invitation's room showcase reuses the homepage's credited yellow-sofa room
 and its aligned artwork overlay. Measurement leads to a two-second illustrative
-analysis, then automatically reveals the painting with a gentle wipe. Offer an
-explicit empty-wall/art comparison. Never present this as a live recommendation
-or a listing for sale; reduced motion keeps the transition still.
-On phones, the companion follows the example in natural document flow. The
-Van Gogh stop uses the full canonical visitor renderer, with its first painting
-in a gold display frame and guidance after that painting, never covering it.
+analysis, then automatically reveals the painting with a gentle wipe. The result
+caption has an asterisk; the illustrated-example clarification and original
+photo credit sit below the white companion, outside its signup actions. Do not
+add an empty-wall toggle or a detour into the working room. Never present this
+as a live recommendation or a listing for sale; reduced motion keeps it still.
+On phones, the companion follows the example in natural document flow.
+“Take a quick look” and “analyze this room” reuse the shared nudge sparkles.
+The Van Gogh stop uses the full canonical visitor renderer, with its first
+painting in a gold display frame. Its guide starts as a fixed white circular
+plus in the upper-right banner area, expanding into the full non-modal companion
+below the handle. Keep the handle anchored when expanding or collapsing.
+It can collapse again without losing the tour or moving the gallery. The final
+signup step opens expanded. Keep all controls in the phone's safe viewport.
 `js/invitation-showcase.js` coordinates this tour-only variant without changing
 the working Match My Room tool, saved rooms, or demo canon.
 Feature stops reuse the loaded application instead of flashing through document
