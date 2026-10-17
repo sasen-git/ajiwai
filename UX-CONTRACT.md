@@ -147,8 +147,11 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   preserves the visitor's scroll position and the room, card and action geometry;
   loading status replaces the label in the disabled action without a card fade.
   On completion, the old room companion fades out for 220ms before changing
-  its copy/height, then the result companion fades in for 700ms, including
-  criteria, while the below-fold credits remain independent. The room image and scroll position remain unchanged.
+  its action, then the result companion fades in for 700ms, including
+  criteria, while the below-fold credits remain independent. All three phases
+  retain “Make room for art”, the same copy and card geometry. The phone image
+  uses the freed space up to full content width, without cropping. The room image,
+  action footprint and scroll position remain unchanged across the reveal.
   Back/skip/dismiss cancel a pending handoff; changing to reduced motion
   completes it immediately. This result-reveal variant does not delay signup.
   There is no automatic scroll to the picture. Exiting the room example restores
@@ -170,7 +173,9 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   Escape from the collapsed handle dismisses the introduction. The final ready
   step opens expanded so signup remains explicit. The storefront action says
   “ready to get started?” and opens “create my gallery”, whose arrow-only
-  cobalt action opens sign-in. The action retains that accessible name, the
+  cobalt action opens sign-in. The storefront footer has only Back and Next;
+  no skip link or duplicate 4 / 4 beneath the existing step label. The final
+  action retains that accessible name, the
   shared gentle glow and reduced-motion behavior. Back restores the text action.
   It is non-modal: no backdrop,
   focus trap or inert background. Keep it below auth and artwork dialogs, bounded

@@ -154,7 +154,7 @@ keeps the same image footprint. Starting analysis never scrolls the page:
 the room, companion copy and button keep their geometry, and loading status
 replaces the button label in place without another card fade. The result
 uses a quiet handoff: the existing guidance fades out for 220ms before its
-copy and height change, then the whole companion (including criteria) fades in
+action changes, then the whole companion (including criteria) fades in
 over 700ms alongside the artwork reveal. Footer credits stay independent. No translation,
 scaling or automatic scroll. Back and signup remain usable during the handoff;
 reduced motion makes both phases instant. Other bubbles keep the shared 500ms
@@ -165,7 +165,10 @@ add an empty-wall toggle or a detour into the working room. Never present this
 as a live recommendation or a listing for sale; reduced motion keeps it still.
 On phones, the companion follows the example in natural document flow. Scale
 the whole room illustration for shorter viewports and keep “analyze this room”
-on one line, visible without manual scrolling on standard phone sizes. Example
+on one line, visible without manual scrolling on standard phone sizes. Keep the
+same “Make room for art” heading, copy and compact card geometry through all
+three room phases. Give the mobile picture the released space, up to the full
+content width, without cropping its measurement or art overlays. Example
 criteria follow “space.” inline inside the bubble, in the shared readable grey,
 with a normal space and no forced line break; the clarification remains below. Enlarged text and
 exceptionally short screens must retain normal accessible scrolling.
@@ -228,7 +231,9 @@ The collapsed handle has a slow outward halo, never a moving tap target. Stop
 the pulse when expanded; reduced motion uses a still outline instead.
 It can collapse again without losing the tour or moving the gallery. The final
 signup step opens expanded. “Make it your own” advances with “ready to get
-started?”; the next bubble is titled “create my gallery”. Its signup action
+started?”. Keep only Back and that action in its footer: omit the skip link and
+duplicate progress count, since the eyebrow already says “4 of 4”.
+The next bubble is titled “create my gallery”. Its signup action
 is an arrow-only circular variant of the same cobalt, gently pulsing button,
 with “create my gallery” retained as its accessible name. Keep all controls
 in the phone's safe viewport.

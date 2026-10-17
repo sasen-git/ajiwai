@@ -2,21 +2,21 @@
 // consuming the invitation, or changing the artist's eventual account role.
 import { recordOnboardingEvent } from './onboarding-events.js?v=1';
 const ROOM_CRITERIA = 'Example criteria: size · budget · colour · mood';
+// Keep one companion footprint while the room moves from measuring to results.
+const ROOM_GUIDE = {
+  path: '/app?tab=match', label: 'Match My Room · 2 of 4', title: 'Make room for art',
+  copy: 'Buyers add a room photo and measure their wall to picture your art in their space.',
+  criteria: ROOM_CRITERIA, detail: '',
+};
 export const INVITATION_STEPS = [
   { key: 'welcome', path: '/', label: '', title: 'welcome to ajiwai',
     copy: 'You have been invited as an artist.', detail: 'A home for your art. A way for it to find its people.', next: 'Quick tour' },
   { key: 'explore', path: '/app?tab=gallery', label: 'Explore · 1 of 4', title: 'Find your people',
     copy: 'Buyers can discover New York–based artists, Black artists, LGBTQ+ artists and other communities they want to support, find emerging artists and students, or browse by country.',
     detail: 'Artists choose which details to share publicly.' },
-  { key: 'match', path: '/app?tab=match', label: 'Match My Room · 2 of 4', title: 'Make room for art',
-    copy: 'Buyers add a room photo and measure their wall to picture your art in their space.', criteria: ROOM_CRITERIA,
-    detail: '', next: 'analyze this room' },
-  { key: 'match-analysis', path: '/app?tab=match', label: 'Match My Room · 2 of 4', title: 'Analysing your space',
-    copy: 'ajiwai looks at colour, composition and scale to help find work that feels at home.',
-    detail: 'A two-second illustration using a room from our homepage. The reveal follows automatically.' },
-  { key: 'match-results', path: '/app?tab=match', label: 'Match My Room · 2 of 4', title: 'See the difference art makes',
-    copy: 'Buyers can find work by size, budget and aesthetic, then picture it in their space.', criteria: ROOM_CRITERIA,
-    detail: '', next: 'meet Tastemaker' },
+  { ...ROOM_GUIDE, key: 'match', next: 'analyze this room' },
+  { ...ROOM_GUIDE, key: 'match-analysis' },
+  { ...ROOM_GUIDE, key: 'match-results', next: 'meet Tastemaker' },
   { key: 'taste', path: '/app?tab=taste', label: 'Tastemaker (the AI) · part 1 of 2', title: 'Learn my taste',
     copy: 'Tastemaker has two parts. First, learning your taste in art. What kind of art do you like?',
     detail: 'Select your preferred piece to continue.' },
@@ -228,7 +228,7 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     const choosing = step.key === 'taste' || step.key === 'taste-room';
     // Loading belongs to the room already on screen, not a new layout. Keep
     // its heading/copy and replace only the action's label while it runs.
-    const content = analysing ? INVITATION_STEPS.find(item => item.key === 'match') : step;
+    const content = step;
     root.dataset.step = step.key;
     byId('ii-label').textContent = step.label;
     byId('ii-label').hidden = !step.label;
@@ -272,10 +272,11 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
       byId('ii-next').removeAttribute('aria-label');
       byId('ii-next').removeAttribute('title');
     }
-    byId('ii-skip').hidden = index === INVITATION_STEPS.length - 1;
+    byId('ii-skip').hidden = step.key === 'storefront' || index === INVITATION_STEPS.length - 1;
     byId('ii-skip').textContent = index === 0 ? 'skip to making my gallery' : 'skip to creating my account';
     const feature = step.key === 'explore' ? 1 : step.key.startsWith('match') ? 2 : choosing ? 3 : step.key === 'storefront' ? 4 : 0;
     byId('ii-progress').textContent = feature ? `${feature} / 4` : '';
+    byId('ii-progress').hidden = step.key === 'storefront'; // The eyebrow already says 4 of 4.
     document.title = `${step.label || 'Welcome'} · ajiwai`;
     // New bubbles and reopened guides use the same fade, without movement or
     // stacking CSS/JS animations. Analysis is an in-place status, not an entrance.

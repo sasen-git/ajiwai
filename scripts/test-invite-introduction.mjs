@@ -93,6 +93,16 @@ test('four concise feature stops explain communities, matching, Tastemaker and t
   assert.equal(INVITATION_STEPS.at(-1).nextIconOnly, true, 'signup keeps its accessible name with only an arrow visible');
   assert.equal(INVITATION_STEPS.at(-1).next, 'create my gallery', 'finishing the tour is not described as skipping it');
 });
+test('room measurement, analysis and results share the same compact companion', () => {
+  const steps = INVITATION_STEPS.filter(s => s.key.startsWith('match'));
+  assert.equal(steps.length, 3);
+  for (const step of steps) {
+    assert.equal(step.title, 'Make room for art');
+    for (const key of ['copy', 'criteria', 'detail', 'label']) assert.equal(step[key], steps[0][key]);
+  }
+  assert.equal(steps[0].next, 'analyze this room');
+  assert.equal(steps[2].next, 'meet Tastemaker');
+});
 test('Tastemaker has two concise choices with the supplied paintings and matching bedroom photos', () => {
   const step = INVITATION_STEPS.find(s => s.key === 'taste');
   const roomStep = INVITATION_STEPS.find(s => s.key === 'taste-room');

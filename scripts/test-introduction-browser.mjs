@@ -434,7 +434,7 @@ try {
     check('ordinary homepage keeps its existing room demonstration', !await s.page.locator('body').evaluate(el => el.classList.contains('invitation-rooms')));
     await clean(s);
   }
-  for (const [width, height] of [[320, 568], [375, 667], [390, 700]]) {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 700], [402, 740], [390, 844]]) {
     const s = await scene({ viewport: { width, height } }), p = s.page;
     await p.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
     await p.goto(`${base}/app?tab=match&invitation=match`);
@@ -455,6 +455,10 @@ try {
     await p.screenshot({ path: join(output, `${width}x${height}-room-action.png`) });
     // A coordinate click cannot silently scroll the action into view for us.
     const beforeAnalysis = await roomLayout(p);
+    const originalCopy = await p.locator('#ii-copy').textContent();
+    const imageWidth = beforeAnalysis.rects[0][2];
+    if (height >= 667) check(`${width}×${height}: the room uses the freed mobile space`,
+      imageWidth >= (width === 375 ? 250 : width === 390 && height === 700 ? 300 : width - 44));
     await p.mouse.click(next.x + next.width / 2, next.y + next.height / 2);
     await p.locator('#ii-showcase[data-phase="1"]').waitFor();
     check(`${width}×${height}: the visible action starts analysis`, true);
@@ -463,6 +467,14 @@ try {
     await p.waitForTimeout(500);
     check(`${width}×${height}: loading keeps the page and layout exactly still`,
       JSON.stringify(await roomLayout(p)) === JSON.stringify(beforeAnalysis));
+    await p.locator('#invite-introduction[data-step="match-results"]').waitFor();
+    check(`${width}×${height}: results keep the same heading, copy and complete geometry`,
+      await p.locator('#ii-title').textContent() === 'Make room for art'
+      && await p.locator('#ii-copy').textContent() === originalCopy
+      && JSON.stringify(await roomLayout(p)) === JSON.stringify(beforeAnalysis));
+    check(`${width}×${height}: the results action still advances to Tastemaker`,
+      await p.locator('#ii-next-text').textContent() === 'meet Tastemaker' && await p.locator('#ii-next').isEnabled());
+    await p.screenshot({ path: join(output, `${width}x${height}-room-results.png`) });
     await clean(s);
   }
   {
@@ -790,7 +802,7 @@ try {
     await s.page.goto(`${base}/app?tab=artist&artist=demo-vangogh&invitation=storefront`);
     await s.page.locator('#av-feat-0').waitFor();
     await s.page.locator('#ii-guide-toggle').click();
-    check('gallery image failure leaves signup and full gallery content usable', await s.page.locator('#ii-skip').isEnabled() && await s.page.locator('#artist-view #pf-id').isVisible());
+    check('gallery image failure leaves the signup path and full gallery content usable', await s.page.locator('#ii-next').isEnabled() && await s.page.locator('#artist-view #pf-id').isVisible());
     await s.page.locator('#ii-close').click();
     await s.page.locator('#ii-guide-toggle').press('Escape');
     check('dismissing gallery guidance preserves the live page', await s.page.evaluate(() => !document.body.classList.contains('invitation-gallery')) && await s.page.locator('.av-demo').isVisible());
@@ -1022,11 +1034,16 @@ try {
     await page.locator('#ii-guide-toggle').click();
     check(`${width}: storefront asks whether the visitor is ready`, await page.locator('#ii-title').innerText() === 'Make it your own'
       && await page.locator('#ii-next-text').innerText() === 'ready to get started?');
+    check(`${width}: storefront omits the skip link and duplicate footer count`,
+      await page.locator('#ii-skip').isHidden() && await page.locator('#ii-progress').isHidden()
+      && await page.locator('#ii-label').innerText() === 'Your storefront · 4 of 4'
+      && await page.locator('#ii-back').isVisible());
     check(`${width}: long storefront action fits inside its bubble`, await page.locator('#ii-next').evaluate(el => {
       const button = el.getBoundingClientRect(), card = el.closest('.ii-card').getBoundingClientRect();
       return button.left >= card.left && button.right <= card.right && button.bottom <= card.bottom
         && el.scrollWidth <= el.clientWidth;
     }));
+    await page.screenshot({ path: join(output, `${width}-storefront-compact-guide.png`) });
     await page.locator('#ii-next').click();
     await page.mouse.move(0, 0);
     check(`${width}: final bubble says create my gallery with only an arrow visible`, await page.locator('#ii-title').innerText() === 'create my gallery'
@@ -1198,8 +1215,8 @@ try {
     await page.locator('#auth-pop.open').waitFor();
     await clean(s);
   }
-  // Room-result handoff: hold both phases to prove that the old copy leaves
-  // before any resize, and that interrupted fades cannot resurrect results.
+  // Room-result handoff: hold both phases to prove the companion keeps its
+  // footprint, and that interrupted fades cannot resurrect results.
   for (const width of [390, 1280]) {
     const s = await scene({ viewport: { width, height: 844 }, motion: 'no-preference' });
     const p = s.page;
@@ -1234,17 +1251,17 @@ try {
     }));
     await p.evaluate(() => window.__resultFades[0].finish());
     await p.waitForFunction(() => window.__resultFades.length === 2);
-    check(`${width}: result copy is swapped while transparent, then gently revealed`, await p.evaluate(() => {
+    check(`${width}: results retain the compact heading through the gentle reveal`, await p.evaluate(() => {
       const root = document.getElementById('invite-introduction'), animation = window.__resultFades[1];
-      return root.dataset.step === 'match-results' && document.getElementById('ii-title').textContent === 'See the difference art makes'
+      return root.dataset.step === 'match-results' && document.getElementById('ii-title').textContent === 'Make room for art'
         && getComputedStyle(root).opacity === '0' && animation.effect.getTiming().duration === 700
         && animation.effect.getKeyframes().every(frame => !('transform' in frame))
         && document.getElementById('ii-panel').getAnimations().length === 0;
     }));
     await p.evaluate(() => { window.__resultFades[1].currentTime = 350; });
     const mid = await roomLayout(p);
-    check(`${width}: room and scroll stay still during the result reveal`, mid.scrollY === before.scrollY
-      && JSON.stringify(mid.rects[0]) === JSON.stringify(before.rects[0]));
+    check(`${width}: room, companion and scroll stay still during the result reveal`,
+      JSON.stringify(mid) === JSON.stringify(before));
     await p.screenshot({ path: join(output, `${width}-room-result-mid-fade.png`) });
     await p.evaluate(() => window.__resultFades[1].finish());
     await p.waitForFunction(() => document.getElementById('invite-introduction').getAnimations().length === 0);
@@ -1548,7 +1565,7 @@ try {
       .filter(r => /\/demo-art\/|\/frames\/src\//.test(r.name)).reduce((sum, r) => sum + r.encodedBodySize, 0)));
     check(`${width}: plus guidance remains available during artwork arrival`, await p.locator('#ii-guide-toggle').isEnabled());
     await p.locator('#ii-guide-toggle').click();
-    check(`${width}: signup is not gated on artwork readiness`, await p.locator('#ii-skip').isEnabled());
+    check(`${width}: signup path is not gated on artwork readiness`, await p.locator('#ii-next').isEnabled());
     await p.locator('#ii-guide-toggle').click();
     await p.evaluate(() => document.fonts.ready);
     const first = p.locator('#av-feat-0');
@@ -1617,7 +1634,8 @@ try {
     await p.locator('#av-feat-0[data-reveal="ready"]').waitFor();
     check('failed painting leaves its caption visible', await p.locator('#av-feat-0 figcaption').isVisible());
     await p.locator('#ii-guide-toggle').click();
-    await p.locator('#ii-skip').click();
+    await p.locator('#ii-next').click();
+    await p.locator('#ii-next').click();
     check('failed painting never blocks signup', await p.locator('#auth-pop.open').isVisible());
     await clean(s);
   }

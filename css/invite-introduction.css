@@ -296,16 +296,16 @@ body.invitation-showcase:not(.invitation-taste) main > :is(#match-view, #invite-
   .ii-gallery-picture img { height: 430px; object-fit: contain; }
   /* Keep the room and its action together on a phone. Scale the complete
      illustration, including its measurement overlay, without cropping it. */
-  .ii-room-photo { width: min(100%, calc(max(104px, 100dvh - 564px) * 1.5)); margin-inline: auto; }
+  .ii-room-photo { width: min(100%, calc(max(104px, 100dvh - 500px) * 1.5)); margin-inline: auto; }
   .ii-space-label { left: auto; right: 0; transform: translateY(-50%); }
   .ii-analysis { gap: 6px; }
   .ii-analysis > span { font: 14px/1.2 Georgia, 'Times New Roman', serif; }
   .ii-analysis small { font-size: 10px; }
   .ii-palette i { width: 18px; height: 18px; }
-  #invite-introduction:is([data-step="match"], [data-step="match-analysis"]) #ii-title { font-size: clamp(24px, 6vw, 30px); }
+  #invite-introduction[data-step^="match"] #ii-title { font-size: clamp(24px, 6vw, 30px); }
   #invite-introduction[data-step^="match"] #ii-progress { display: none; } /* Already in the step label. */
-  #invite-introduction:is([data-step="match"], [data-step="match-analysis"]) .ii-actions { justify-content: space-between; }
-  #invite-introduction:is([data-step="match"], [data-step="match-analysis"]) #ii-next { white-space: nowrap; }
+  #invite-introduction[data-step^="match"] .ii-actions { justify-content: space-between; }
+  #invite-introduction[data-step^="match"] #ii-next { white-space: nowrap; }
   #ii-taste-showcase { margin: 12px auto 0; }
   .ii-taste-stage { min-height: clamp(180px, 29dvh, 300px); }
   .ii-taste-pair { --ii-choice-gap: 12px; }
@@ -317,9 +317,9 @@ body.invitation-showcase:not(.invitation-taste) main > :is(#match-view, #invite-
   #invite-introduction[data-step^="taste"] .ii-card { padding-top: 12px; }
 }
 @media (max-width: 700px) and (max-height: 650px) {
-  #invite-introduction:is([data-step="match"], [data-step="match-analysis"]) .ii-card { padding-top: 12px; }
-  #invite-introduction:is([data-step="match"], [data-step="match-analysis"]) #ii-title { margin: 6px 0 8px; }
-  #invite-introduction:is([data-step="match"], [data-step="match-analysis"]) .ii-actions { margin-top: 8px; }
+  #invite-introduction[data-step^="match"] .ii-card { padding-top: 12px; }
+  #invite-introduction[data-step^="match"] #ii-title { margin: 6px 0 8px; }
+  #invite-introduction[data-step^="match"] .ii-actions { margin-top: 8px; }
 }
 /* The storefront guide is a non-modal disclosure, not another dialog. Lift its
    white handle into the upper-right banner area, with the panel below it. */
