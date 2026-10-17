@@ -67,6 +67,32 @@ try {
     await p.screenshot({ path: join(output, 'phone-controls.png'), fullPage: false });
     await close(s);
   }
+  for (const width of [320, 390, 1280]) {
+    const s = await scene({ width, signedIn: width === 1280, respond: (url) => {
+      const empty = url.searchParams.get('country') === 'CA';
+      return url.pathname === '/api/artists'
+        ? { artists: empty ? [] : [{ id: 'nyc-fixture', name: 'NYC Fixture', location: 'Brooklyn, NY, United States', identity: [], tags: [], practice: {} }], hasMore: false }
+        : { artworks: empty ? [] : [work('nyc-fixture')], hasMore: false };
+    } });
+    const p = s.page;
+    check(`${width}px New York is the first community option`, await p.locator('#discovery-community option').nth(1).getAttribute('value') === 'new-york');
+    await p.locator('#discovery-community').selectOption('new-york'); await ready(p);
+    check(`${width}px New York selection reaches the shared API`, s.requests.at(-1).searchParams.get('community') === 'new-york');
+    check(`${width}px New York has a clearly labelled removable chip`, await p.getByRole('button', { name: 'Remove New York–based artists filter' }).isVisible());
+    check(`${width}px New York label does not overflow`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (width === 1280) {
+      await p.locator('#explore-scope').selectOption('artists'); await ready(p);
+      check('New York selection also filters artist cards', s.requests.at(-1).pathname === '/api/artists' && s.requests.at(-1).searchParams.get('community') === 'new-york' && await p.locator('#discovery-items .artist-card').count() === 1);
+    }
+    await p.locator('#discovery-country').selectOption('CA'); await ready(p);
+    check(`${width}px conflicting country gives an honest empty state`, (await p.locator('#discovery-status').innerText()).includes('No matches yet'));
+    await p.getByRole('button', { name: 'Remove Canada filter' }).click(); await ready(p);
+    check(`${width}px removing country preserves New York`, await p.locator('#discovery-community').inputValue() === 'new-york' && (await p.locator('#discovery-status').innerText()).includes('1 '));
+    await p.screenshot({ path: join(output, `new-york-${width}.png`), fullPage: false });
+    await p.getByRole('button', { name: 'Remove New York–based artists filter' }).click();
+    check(`${width}px removing New York restores unfiltered Explore`, !await p.locator('#gallery-grid').evaluate((el) => el.classList.contains('discovery-mode')));
+    await close(s);
+  }
   {
     let release, started;
     const held = new Promise((resolve) => { release = resolve; });
@@ -124,6 +150,7 @@ try {
     await p.goto(`${base}/app?tab=gallery&invitation=explore`);
     await p.locator('#ii-filters').waitFor();
     check(`${width}px tour describes available filters`, !(await p.locator('#ii-copy').innerText()).includes('Coming next'));
+    check(`${width}px tour names New York artists first`, (await p.locator('#ii-copy').innerText()).startsWith('Buyers can discover New York–based artists, Black artists, LGBTQ+ artists'));
     await p.locator('#ii-filters').click();
     check(`${width}px tour leads to the real community control`, await p.locator('#discovery-community').evaluate((el) => el === document.activeElement));
     const bounds = await p.locator('#discovery-community').boundingBox(), bubble = await p.locator('.ii-card').boundingBox();

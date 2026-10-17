@@ -82,6 +82,7 @@ test('three concise feature stops explain community filters and the gallery', ()
   for (const word of ['Black', 'LGBTQ+', 'emerging', 'students', 'country']) {
     assert.ok(INVITATION_STEPS[1].copy.includes(word));
   }
+  assert.ok(INVITATION_STEPS[1].copy.startsWith('Buyers can discover New York–based artists, Black artists, LGBTQ+ artists'));
   assert.ok(INVITATION_STEPS.every((s) => (s.copy + s.detail).split(/\s+/).length < 55));
 });
 test('room beats share a page and gallery routing is restricted to the demo invitation', () => {

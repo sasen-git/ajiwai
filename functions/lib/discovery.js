@@ -11,18 +11,37 @@ export const DISCOVERY_PAGE_SIZE = 24;
 export function discoveryQuery(params, { artwork = false } = {}) {
   const where = ["u.roles LIKE '%artist%'", 'u.public_profile != 0'];
   const args = [];
+  function basedInCountry(code) {
+    const entry = COUNTRIES.find((item) => item.code === code);
+    if (!entry) throw new Error('Unknown country');
+    const aliases = ({ US: ['USA', 'United States of America'], GB: ['UK', 'Great Britain'] })[code] || [];
+    const names = [...new Set([entry.code, entry.name, ...aliases].map((value) => value.toLowerCase()))];
+    where.push(`lower(trim(u.country)) IN (${names.map(() => '?').join(',')})`);
+    args.push(...names);
+  }
   const community = params.get('community') || '';
   if (community) {
     const filter = COMMUNITY_FILTERS.find((item) => item.key === community);
     if (!filter) throw new Error('Unknown community filter');
-    const fields = [filter.field, filter.alternate].filter(Boolean);
-    where.push(`(${fields.map((field) => {
-      args.push(filter.value);
-      return `(json_extract(${identity}, '$.${field}.vis') = 'show'
-        AND json_type(${identity}, '$.${field}.values') = 'array'
-        AND EXISTS (SELECT 1 FROM json_each(${identity}, '$.${field}.values')
-          WHERE type = 'text' AND value = ?))`;
-    }).join(' OR ')})`);
+    if (filter.location) {
+      basedInCountry(filter.location.country);
+      // Match the same public-city boundary as artistCard. A country-only
+      // profile must not disclose its hidden city through inclusion in a group.
+      where.push('COALESCE(u.show_city, 1) != 0');
+      const cities = filter.location.cities.flatMap((city) =>
+        ['', ', NY', ', New York', ',NY', ',New York'].map((suffix) => (city + suffix).toLowerCase()));
+      where.push('lower(trim(u.city)) IN (SELECT value FROM json_each(?))');
+      args.push(JSON.stringify(cities));
+    } else {
+      const fields = [filter.field, filter.alternate].filter(Boolean);
+      where.push(`(${fields.map((field) => {
+        args.push(filter.value);
+        return `(json_extract(${identity}, '$.${field}.vis') = 'show'
+          AND json_type(${identity}, '$.${field}.values') = 'array'
+          AND EXISTS (SELECT 1 FROM json_each(${identity}, '$.${field}.values')
+            WHERE type = 'text' AND value = ?))`;
+      }).join(' OR ')})`);
+    }
   }
   const stage = params.get('stage') || '';
   if (stage) {
@@ -33,14 +52,9 @@ export function discoveryQuery(params, { artwork = false } = {}) {
   }
   const country = params.get('country') || '';
   if (country) {
-    const entry = COUNTRIES.find((item) => item.code === country);
-    if (!entry) throw new Error('Unknown country');
     // Legacy text input and the newer dropdown both describe where an artist
     // is based. Country is already public; this never searches hidden city.
-    const aliases = ({ US: ['USA', 'United States of America'], GB: ['UK', 'Great Britain'] })[country] || [];
-    const names = [...new Set([entry.code, entry.name, ...aliases].map((value) => value.toLowerCase()))];
-    where.push(`lower(trim(u.country)) IN (${names.map(() => '?').join(',')})`);
-    args.push(...names);
+    basedInCountry(country);
   }
   const page = Number(params.get('page') || 0);
   if (!Number.isSafeInteger(page) || page < 0 || page > 100000) throw new Error('Invalid page');

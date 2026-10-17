@@ -76,6 +76,13 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   stage respects the public practice switch; country means public country of
   residence, not nationality, heritage or a hidden city. Empty groups stay empty,
   rather than borrowing museum/demo artists or making up identities.
+  “New York–based artists” appears first in the community menu and tour copy.
+  It means New York City and its five boroughs, matched against the artist's
+  public city and US country, never a biography or hidden city. It is a
+  location group, not an inferred identity; country and career filters still
+  intersect with it.
+  Regression coverage includes public borough aliases, hidden-city and private
+  profile exclusions, conflicting countries, and matching before pagination.
 - These three filters intersect and run before server pagination, with 24 items
   per page and explicit “show more”. Existing signed-in artwork search, medium,
   price, tags, saves and picks compose with them. Relevance and For You order the

@@ -5,7 +5,7 @@ export const INVITATION_STEPS = [
   { key: 'welcome', path: '/', label: 'An invitation for you', title: 'welcome to ajiwai',
     copy: 'You have been invited as an artist.', detail: 'A home for your art. A way for it to find its people.', next: 'take a quick look' },
   { key: 'explore', path: '/app?tab=gallery', label: 'Explore · 1 of 3', title: 'Find your people',
-    copy: 'Buyers can discover Black artists, LGBTQ+ artists and other communities they want to support, find emerging artists and students, or browse by country.',
+    copy: 'Buyers can discover New York–based artists, Black artists, LGBTQ+ artists and other communities they want to support, find emerging artists and students, or browse by country.',
     detail: 'Try the filters above. Artists choose which details to share publicly.' },
   { key: 'match', path: '/app?tab=match', label: 'Match My Room · 2 of 3', title: 'Make room for art',
     copy: 'Help buyers picture your work at home. They add a room photo, measure a familiar length and mark where art could hang.',

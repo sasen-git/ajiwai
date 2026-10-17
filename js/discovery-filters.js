@@ -1,6 +1,9 @@
-// Explicit self-identification only. Never derive these from a name, image,
-// biography, nationality, or another identity field. Shared by UI and API.
+// Identity groups require explicit self-identification. Place-based groups use
+// only public profile locations. Never infer either from names, images or bios.
+// Shared by UI and API.
 export const COMMUNITY_FILTERS = [
+  { key: 'new-york', label: 'New York–based artists', location: { country: 'US',
+    cities: ['New York', 'New York City', 'NYC', 'Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'The Bronx', 'Staten Island'] } },
   { key: 'black', label: 'Black artists', field: 'ethnicity', value: 'Black or African descent' },
   { key: 'lgbtq', label: 'LGBTQ+ artists', field: 'communities', value: 'LGBTQ+' },
   { key: 'indigenous', label: 'Indigenous artists', field: 'communities', value: 'Indigenous', alternate: 'ethnicity' },

@@ -10,10 +10,10 @@ const shown = (value, vis = 'show') => ({ values: [value], vis });
 const black = { ethnicity: shown('Black or African descent') };
 const get = async (kind, params) => f.call(kind === 'artists' ? artists : artworks, null, null, `/api/${kind}?discovery=1&${params}`);
 const ids = (response, kind = 'artworks') => response.data[kind].map((row) => row.id);
-async function seed(id, { identity = black, practice = { stage: 'Emerging' }, pub = {}, country = 'United States', visible = 1, at = 1 } = {}) {
+async function seed(id, { identity = black, practice = { stage: 'Emerging' }, pub = {}, country = 'United States', city = '', showCity = 1, visible = 1, at = 1 } = {}) {
   await f.seed(id, 'artist');
-  await f.db.prepare(`UPDATE users SET name=?,identity=?,practice=?,pub_sections=?,country=?,public_profile=?,created_at=? WHERE id=?`)
-    .bind(id, typeof identity === 'string' ? identity : JSON.stringify(identity), JSON.stringify(practice), JSON.stringify(pub), country, visible, at, id).run();
+  await f.db.prepare(`UPDATE users SET name=?,identity=?,practice=?,pub_sections=?,country=?,city=?,show_city=?,public_profile=?,created_at=? WHERE id=?`)
+    .bind(id, typeof identity === 'string' ? identity : JSON.stringify(identity), JSON.stringify(practice), JSON.stringify(pub), country, city, showCity, visible, at, id).run();
   await f.db.prepare(`INSERT INTO artworks (id,artist_id,title,description,medium,styles,tags,price_cents,status,published_at)
     VALUES (?,?,?,'blue wheatfield','Oil','["Landscape"]','["sky"]',25000,'live',?)`).bind(id, id, `${id} painting`, at).run();
 }
@@ -107,6 +107,59 @@ try {
     assert.equal(detail.data.artwork.id, 'public');
     const legacy = await f.call(artworks, null, null, '/api/artworks');
     assert.equal(legacy.data.artworks.length, 60); assert.equal('hasMore' in legacy.data, false);
+  });
+  const nyc = [
+    ['nyc-default', 'New York, NY', 'United States'],
+    ['nyc-bare', 'New York', 'US'],
+    ['nyc-short', 'NYC', 'USA'],
+    ['nyc-long', 'New York City', 'United States'],
+    ['nyc-manhattan', 'Manhattan', 'United States of America'],
+    ['nyc-brooklyn', 'Brooklyn, New York', 'USA'],
+    ['nyc-queens', ' queens,ny ', ' us '],
+    ['nyc-bronx', 'The Bronx, NY', 'United States'],
+    ['nyc-staten', 'Staten Island, NY', 'United States'],
+  ];
+  for (const [id, city, country] of nyc) await seed(id, { city, country, identity: {} });
+  const nycIds = nyc.map(([id]) => id).sort();
+  await test('New York community includes public NYC and borough locations, including legacy country/city forms', async () => {
+    for (const kind of ['artists', 'artworks']) {
+      const response = await get(kind, 'community=new-york');
+      assert.equal(response.status, 200);
+      assert.deepEqual(ids(response, kind).sort(), nycIds);
+    }
+  });
+  for (const [id, options] of [
+    ['ny-hidden', { city: 'New York, NY', showCity: 0 }],
+    ['ny-private', { city: 'Brooklyn, NY', visible: 0 }],
+    ['ny-country-only', {}],
+    ['ny-other-country', { city: 'New York', country: 'Canada' }],
+    ['ny-unknown-country', { city: 'NYC', country: '' }],
+    ['ny-upstate', { city: 'Albany, NY' }],
+    ['ny-substring', { city: 'New York Mills, NY' }],
+    ['ny-other-state', { city: 'New York, NJ' }],
+    ['ny-bio-only', { city: 'Boston, MA' }],
+  ]) await seed(id, { identity: {}, ...options });
+  await f.db.prepare("UPDATE users SET bio='New York artist based in Brooklyn' WHERE id='ny-bio-only'").run();
+  await test('New York filtering cannot reveal hidden cities or infer residence from bios, state or partial names', async () => {
+    for (const kind of ['artists', 'artworks']) assert.deepEqual(ids(await get(kind, 'community=new-york'), kind).sort(), nycIds);
+  });
+  await test('New York community intersects with country, career and artwork filters', async () => {
+    await f.db.prepare('UPDATE users SET practice=? WHERE id=?').bind(JSON.stringify({ stage: 'Student' }), 'nyc-bronx').run();
+    for (const kind of ['artists', 'artworks']) {
+      assert.deepEqual(ids(await get(kind, 'community=new-york&country=CA'), kind), []);
+      assert.deepEqual(ids(await get(kind, 'community=new-york&country=US&stage=Student'), kind), ['nyc-bronx']);
+    }
+    assert.deepEqual(ids(await get('artworks', 'community=new-york&price=100-500&tag=sky')).sort(), nycIds);
+    assert.deepEqual(ids(await get('artworks', 'community=new-york&price=0-100')), []);
+  });
+  for (let i = 0; i < 26; i++) await seed(`ny-page-${i}`, { city: 'Brooklyn, NY', identity: {}, at: 4000 });
+  await test('New York location filtering runs before pagination on both discovery endpoints', async () => {
+    for (const kind of ['artists', 'artworks']) {
+      const first = await get(kind, 'community=new-york'), second = await get(kind, 'community=new-york&page=1');
+      assert.equal(ids(first, kind).length, 24); assert.equal(first.data.hasMore, true);
+      assert.equal(ids(second, kind).length, 11); assert.equal(second.data.hasMore, false);
+      assert.equal(new Set([...ids(first, kind), ...ids(second, kind)]).size, 35);
+    }
   });
 } finally { await f.dispose(); }
 console.log(`${passed} discovery checks passed`);
