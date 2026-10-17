@@ -340,7 +340,7 @@
 
 <div class="hero-head">
   <h1>Every room already <br>knows its art.</h1>
-  <p><span class="blue">Ajiwai</span> reads your room’s palette, mood, and proportions, then matches it with original work from independent artists.
+  <p><span class="blue">ajiwai</span> reads your room’s palette, mood, and proportions, then matches it with original work from independent artists.
     <span class="free-line">Free to find. Free to be found.</span></p>
 </div>
 
@@ -573,20 +573,23 @@ function measure() { halfW = track.scrollWidth / 2 + 13; }
 addEventListener('resize', measure);
 if (INVITED_HOME) {
   const note = document.querySelector('.hero-note');
-  note.textContent = 'Art-filled interiors, shown for inspiration.';
+  note.textContent = '';
+  note.hidden = true;
   const pause = document.createElement('button');
   pause.id = 'invitation-rooms-pause';
   pause.type = 'button';
   pause.setAttribute('aria-controls', 'car-track');
+  pause.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg>';
   const updateMotion = () => {
-    pause.hidden = roomMotion.matches;
-    pause.textContent = roomsPaused ? 'play rooms' : 'pause rooms';
-    pause.setAttribute('aria-label', roomsPaused ? 'Play room carousel' : 'Pause room carousel');
+    pause.hidden = pause.disabled;
+    const label = roomsPaused ? 'Play room carousel' : 'Pause room carousel';
+    pause.title = label;
+    pause.setAttribute('aria-label', label);
+    pause.querySelector('path').setAttribute('d', roomsPaused ? 'M8 5l11 7-11 7Z' : 'M8 5v14M16 5v14');
   };
   pause.addEventListener('click', () => { roomsPaused = !roomsPaused; updateMotion(); });
-  roomMotion.addEventListener('change', updateMotion);
   updateMotion();
-  note.appendChild(pause);
+  viewport.appendChild(pause);
   // Font/header wrapping and the welcome's natural height can resize the strip
   // without a window resize. Measure the same belt; never rebuild its images.
   new ResizeObserver(measure).observe(track);
@@ -710,6 +713,10 @@ async function centerTile(id) {
   if (INVITED_HOME) {
     if (![...track.querySelectorAll('img')].some(i => i.naturalWidth)) {
       document.querySelector('.hero-note').textContent = 'The rooms could not load. You can still take a look or create your gallery.';
+      document.querySelector('.hero-note').hidden = false;
+      const pause = document.getElementById('invitation-rooms-pause');
+      pause.disabled = true;
+      pause.hidden = true;
       setPhase('unavailable');
       return;
     }
@@ -1188,6 +1195,7 @@ function shuffled(arr, seed) {
   // The decorative demonstration is optional. Navigation, the invitation and
   // sign-in are initialized independently and remain available on a slow link.
   document.querySelector('.hero-note').textContent = 'The room preview could not load. You can still explore ajiwai or continue with your invitation.';
+  document.querySelector('.hero-note').hidden = false;
 });
 </script>
 <script>

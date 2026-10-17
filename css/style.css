@@ -4287,8 +4287,21 @@ html.route-artist #match-view { display: none; }
    shows the jump this class exists to hide. */
 .av-entrance { transition: opacity 0.9s ease; }
 .av-entrance.av-wait { opacity: 0; }
+/* The demo is the same live, customizable room, with a slower arrival. Each
+   decoded artwork and its frame fade as one object; no scaling or sliding.
+   Animation (not a transition) also works on a fully warm browser cache. */
+#artist-view .av-soft-reveal { transition: none; }
+#artist-view .av-soft-reveal[data-reveal="waiting"] { opacity: 0; }
+#artist-view .av-soft-reveal[data-reveal="ready"] { animation: av-soft-arrival 1.1s ease both; }
+#artist-view :is(.av-entrance, .gallery-item).av-soft-reveal > img {
+  opacity: 1; transform: none; transition: none; object-fit: contain;
+}
+@keyframes av-soft-arrival { from { opacity: 0; } to { opacity: 1; } }
+/* Focusing a control must never leave its focus ring behind an arrival fade. */
+#artist-view .av-soft-reveal:focus-within { opacity: 1; animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .av-entrance { transition: none; }
+  #artist-view .av-soft-reveal[data-reveal="ready"] { animation: none; }
 }
 
 /* the stars-and-sales line in the head; a button, because it opens the ledger */

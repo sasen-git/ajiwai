@@ -44,22 +44,22 @@ async function recentlySent(db, userId, kind, subjectId, windowMs) {
 }
 
 /** A row for the bell. Never gated, never windowed, never fatal. */
-async function push(db, { userId, kind, subjectId = '', title, body = '', href = '', actorId = '' }) {
+async function push(db, { id = uid(), userId, kind, subjectId = '', title, body = '', href = '', actorId = '' }) {
   const now = Date.now();
   const text = String(body).slice(0, 300);
   try {
     await db.prepare(
       `INSERT INTO notifications (id, user_id, kind, subject_id, title, body, href, created_at, actor_id)
-       VALUES (?,?,?,?,?,?,?,?,?)`)
-      .bind(uid(), userId, kind, subjectId, title, text, href, now, actorId)
+       VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`)
+      .bind(id, userId, kind, subjectId, title, text, href, now, actorId)
       .run();
     return;
   } catch { /* pre-v17: no actor_id column. Fall through and write without it. */ }
   try {
     await db.prepare(
       `INSERT INTO notifications (id, user_id, kind, subject_id, title, body, href, created_at)
-       VALUES (?,?,?,?,?,?,?,?)`)
-      .bind(uid(), userId, kind, subjectId, title, text, href, now)
+       VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`)
+      .bind(id, userId, kind, subjectId, title, text, href, now)
       .run();
   } catch (e) {
     // Expected before v16 is applied, when there is no table to write to. Any
@@ -292,14 +292,56 @@ export async function notifyPhotoReview(db, { artistId, workId, title, approved,
   });
 }
 
+async function adminRecipients(env, db) {
+  const emails = [...new Set(String(env?.ADMIN_EMAILS || '').split(',')
+    .map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  if (!emails.length) return [];
+  const marks = emails.map(() => '?').join(',');
+  const { results } = await db.prepare(
+    `SELECT id FROM users WHERE lower(email) IN (${marks})`).bind(...emails).all();
+  return results || [];
+}
+
+// One durable bell item per event and administrator. A deterministic primary
+// key makes concurrent/retried delivery harmless without resetting read state.
+// These are bell-only: no email and no notification_log entry.
+async function notifyAdminsOnce(env, db, event) {
+  try {
+    for (const row of await adminRecipients(env, db)) {
+      await push(db, { ...event, userId: row.id,
+        id: JSON.stringify([event.kind, event.subjectId, row.id]) });
+    }
+  } catch (e) { console.log('admin activity notification failed', e?.message); }
+}
+
+// Called only after a genuinely new account has redeemed its invitation.
+export async function notifyAdminsOfSignup(env, db, user) {
+  if (!user?.id) return;
+  await notifyAdminsOnce(env, db, {
+    kind: 'admin_signup', subjectId: user.id, actorId: user.id,
+    title: 'A new user joined ajiwai',
+    body: [user.name?.trim(), user.email].filter(Boolean).join(' · '),
+    href: '/app?tab=admin',
+  });
+}
+
+// A new piece becomes actionable when submitted for review or published via
+// the invited first-piece flow. Private draft saves and extra photos/crops on
+// an existing piece do not create a second "new artwork" event.
+export async function notifyAdminsOfArtwork(env, db, { artist, artwork }) {
+  if (!artist?.id || !artwork?.id || !['submitted', 'live'].includes(artwork.status)) return;
+  await notifyAdminsOnce(env, db, {
+    kind: 'admin_artwork', subjectId: artwork.id, actorId: artist.id,
+    title: `${displayName(artist)} uploaded new artwork`,
+    body: `${artwork.title?.trim() || 'Untitled'} · ${artwork.status === 'submitted' ? 'Ready for review' : 'Published'}`,
+    href: artwork.status === 'submitted' ? '/app?tab=admin&admin=moderation'
+      : `/app?tab=artist&artist=${encodeURIComponent(artist.id)}&art=${encodeURIComponent(artwork.id)}`,
+  });
+}
+
 export async function notifyAdminsOfReport(env, db, report) {
   try {
-    const emails = String(env?.ADMIN_EMAILS || '').split(',')
-      .map((e) => e.trim().toLowerCase()).filter(Boolean);
-    if (!emails.length) return;
-    const marks = emails.map(() => '?').join(',');
-    const { results } = await db.prepare(
-      `SELECT id FROM users WHERE lower(email) IN (${marks})`).bind(...emails).all();
+    const results = await adminRecipients(env, db);
     const kind = report.kind === 'idea' ? 'an idea'
       : report.kind === 'feedback' ? 'feedback' : 'a bug report';
     for (const row of results || []) {

@@ -117,43 +117,126 @@ inputs, and scrolls inside the available viewport. This is a compact variant
 of the profile controller, not a second profile editor. See `UX-CONTRACT.md`.
 
 Before account creation, an invitation opens on the actual homepage with a
-small white companion bubble. It then accompanies three feature stops: the real
-Explore filters, an illustrated room example, and the full demo storefront.
+small white companion bubble. It then accompanies four feature stops: the real
+Explore filters, an illustrated room example, a quick Tastemaker preview, and
+the full demo storefront.
 The invited homepage uses the existing finished-room carousel only, with no
 expanding analysis. The photographs fill the strip between the tagline and the
-welcome, gliding slowly with a quiet pause control. Use the existing lightweight
-WebP tiles, preserving their aspect ratios and credits. Reduced motion keeps
-the rooms still. On short screens the welcome follows in document flow rather
-than covering the imagery or text; the ordinary homepage retains its demo.
+welcome, gliding slowly without visible pause chrome. A skip-link-style motion
+control appears only on keyboard focus and remains available to screen readers.
+Keep the room caption and the welcome's extra invitation eyebrow absent.
+Use the existing lightweight WebP tiles, preserving their aspect ratios and
+credits. Reduced motion keeps the rooms still. Restore the original floating
+welcome width and bottom placement when space permits; on short screens or
+with enlarged text it follows in document flow rather than covering the imagery
+or text. The ordinary homepage retains its demo.
 Use the existing Romla/Georgia hierarchy,
-neutral paper, thin grey navigation arrows, and cobalt only for the welcome
-wordmark treatment and focus. Keep the bubble low on phones, leave the page
-visible, and make movement deliberate: Next, Back, skip, or browse freely. The
-sample room's two-second analysis is the only automatic intermediate step.
+neutral paper, thin grey navigation arrows, and cobalt for the welcome
+wordmark, Quick tour action and focus. Keep the bubble low on phones, leave the page
+visible, and make movement deliberate: Next, Back, skip, or browse freely. Hide
+the redundant account/sign-in row only while this public guide is active;
+signup remains available in the guide and the normal row returns on dismissal. The
+sample room's two-second analysis advances automatically; the first Tastemaker
+choice advances only after the visitor selects a piece.
 The shared `css/invite-introduction.css` owns this one public companion variant;
 it does not restyle the signed-in tour, Studio or storefront. Its layer sits
-below sign-in, and gentle arrival motion disappears with reduced motion.
+below sign-in. One opacity-only fade in `js/invite-introduction.js` owns bubble
+entrances: normally 500ms ease-out, with a 220ms collapse. The + handle stays anchored;
+its panel fades out before hiding, with no slide, scale or width animation.
+Reversing a collapse continues from its current opacity. Closing panels become
+inert immediately and return focus to the handle. Reduced motion finishes any
+in-flight fade immediately and makes subsequent open/close transitions instant.
 
 The invitation's room showcase reuses the homepage's credited yellow-sofa room
 and its aligned artwork overlay. Measurement leads to a two-second illustrative
-analysis, then automatically reveals the painting with a gentle wipe. The result
-caption has an asterisk; the illustrated-example clarification and original
-photo credit sit below the white companion, outside its signup actions. Do not
+analysis, then automatically reveals the painting with a gentle wipe. The room
+keeps the same image footprint. Starting analysis never scrolls the page:
+the room, companion copy and button keep their geometry, and loading status
+replaces the button label in place without another card fade. The result
+uses a quiet handoff: the existing guidance fades out for 220ms before its
+copy and height change, then the whole companion (including criteria) fades in
+over 700ms alongside the artwork reveal. Footer credits stay independent. No translation,
+scaling or automatic scroll. Back and signup remain usable during the handoff;
+reduced motion makes both phases instant. Other bubbles keep the shared 500ms
+entrance. The redundant result caption is omitted; the illustrated-example clarification and original
+photo credit sit farther down the document, below the first screen and reachable
+by scrolling, not attached to the floating companion. Do not
 add an empty-wall toggle or a detour into the working room. Never present this
 as a live recommendation or a listing for sale; reduced motion keeps it still.
-On phones, the companion follows the example in natural document flow.
-“Take a quick look” and “analyze this room” reuse the shared nudge sparkles.
-The Van Gogh stop uses the full canonical visitor renderer, with its first
-painting in a gold display frame. Its guide starts as a fixed white circular
+On phones, the companion follows the example in natural document flow. Scale
+the whole room illustration for shorter viewports and keep “analyze this room”
+on one line, visible without manual scrolling on standard phone sizes. Example
+criteria follow “space.” inline inside the bubble, in the shared readable grey,
+with a normal space and no forced line break; the clarification remains below. Enlarged text and
+exceptionally short screens must retain normal accessible scrolling.
+“Quick tour” is a solid cobalt pill with white text and a slow, subtle glow.
+Only the glow pulses, never the label or tap target; hover, keyboard focus,
+busy state and reduced motion stop it. No welcome sparkles remain. The larger
+Romla welcome heading sits near the top, clear of the close control. The centred
+“try the community filters” action reuses this same blue pill and pulse. Its
+privacy note follows the country sentence in lighter, accessible grey. While
+using the filters, “show the guide” stays quiet and does not pulse.
+After a nonempty community selection, Next enters the shared cobalt treatment
+with a 500ms opacity fade and pulsing glow. Reserve its footprint before the
+choice so it does not move; keep focus on the native filter. This remembers only
+participation for the current tour, never the selected community. Next is always
+usable, even without choosing or when results are empty/unavailable. Back retains
+the emphasis; dismissal removes its listener. Reduced motion is immediate and still.
+“Analyze this room” reuses the same cobalt pill and gentle glow, with a white arrow.
+The result's “meet Tastemaker” action uses that same treatment.
+The room's Measure / Analyse / Find art row gives only the current step a
+small lime highlight with dark ink and an underline. All three labels reserve
+the same padding, so the highlight advances without shifting the row.
+Tastemaker has two interactive preview steps: “Learn my taste” compares Sasen's
+supplied cat-and-ceramics still life with the blue still life of a pitcher,
+orange and books. “Tune a room” compares the original homepage bedroom with
+Sasen's floral-art variation of that exact photograph. Keep both rooms' full,
+identical framing; do not overlay the Part 1 paintings or crop the room variants.
+The pairs are labelled “Tastemaker: Part 1” and
+“Tastemaker: Part 2”. White
+choice surfaces pulse alternately to the neutral `--line` grey over 4.8 seconds,
+without moving their hit targets. The selection instructions use cobalt; later
+confirmation and error copy return to dark ink. A selection keeps its white surface, glows softly
+lime around its edge and says “your choice”; the
+other recedes, then the selected piece leaves in Part 1 only. No checkmarks. The tour-scoped
+runtime token `--ii-highlight: #d5f78b` on `.invitation-intro` owns this colour;
+the room's current step uses it directly and `--ii-choice-selected` aliases it
+for Tastemaker's selected halo. With `--ink` text it communicates current step
+or selection, never a saved rating or a solid green fill on a painting. The first
+choice advances to the room. The second keeps the selected room visible: the
+other fades out over 300ms, then a right-hand selection slides left over 450ms;
+a left-hand selection stays still. The shared cobalt “see an example storefront
+gallery” action fades into the right slot with wrapping text. Move the existing
+tour action there, never duplicate its handler or button. Keep the scene and
+guide geometry still, and omit the old typographic completion. Reduced motion
+repositions without sliding. Native buttons,
+explicit prompts and aria-pressed keep the choice understandable without motion
+or colour. Reduced motion removes pulses and exits. Use the compressed 800px-wide
+WebP copies in `assets/invitation/taste`, keep original source files untouched,
+defer both bedroom images until needed and retain credits and the early-preview/no-save
+disclaimer. Never submit choices, imply a personalized result, or load the full
+catalogue for this preview. Ordinary Tastemaker resumes after dismissal.
+The Van Gogh room uses the full canonical visitor renderer and a different
+curated display frame for each of its 14 works: ornate golds, pale woods and
+dark woods, with the first painting in gold. These artwork-id-based defaults
+live in `js/storefront-room.js` and are shared by the tour, ordinary demo and
+room editor. Preserve explicitly chosen frames and explicit “none”; do not
+apply demo defaults to real artists. Its guide starts as a fixed white circular
 plus in the upper-right banner area, expanding into the full non-modal companion
 below the handle. Keep the handle anchored when expanding or collapsing.
+The collapsed handle has a slow outward halo, never a moving tap target. Stop
+the pulse when expanded; reduced motion uses a still outline instead.
 It can collapse again without losing the tour or moving the gallery. The final
-signup step opens expanded. Keep all controls in the phone's safe viewport.
+signup step opens expanded. “Make it your own” advances with “ready to get
+started?”; the next bubble is titled “create my gallery”. Its signup action
+is an arrow-only circular variant of the same cobalt, gently pulsing button,
+with “create my gallery” retained as its accessible name. Keep all controls
+in the phone's safe viewport.
 `js/invitation-showcase.js` coordinates this tour-only variant without changing
 the working Match My Room tool, saved rooms, or demo canon.
 Feature stops reuse the loaded application instead of flashing through document
-reloads. Keep the initial gentle arrival separate from brief subsequent fades;
-never stack them, wait for a decorative animation, or warm unseen full-size
+reloads. Use the same gentle fade for initial and subsequent bubble entrances;
+never stack animations, block Back or signup on a decorative animation, or warm unseen full-size
 images at the expense of the visible room and signup controls.
 
 Explore community discovery uses a quiet white panel, Georgia labels and three
@@ -163,7 +246,7 @@ have removable outlined chips; loading, retry and empty states are plain text.
 The public introduction points to these real controls without preselecting an
 identity or inventing demo results. Platform-owned option menus are intentional.
 
-The public welcome offers two clear paths: “take a quick look” and “create my
+The public welcome offers two clear paths: “Quick tour” and “skip to making my
 gallery”. Compact account creation never repeats the tour after the agreement.
 After the first publication, “Your current storefront” says “Your gallery has
 begun” and previews the saved
@@ -190,6 +273,13 @@ Use the existing thin inline SVG language. Keep strokes optically aligned at 14�
 ### Motion
 
 Routine feedback runs around 120–200ms. Arrival motion may express the room, but controls only animate state. Respect `prefers-reduced-motion` and never delay access to content.
+
+The Van Gogh visitor room uses a 1.1-second opacity-only arrival for its banner,
+identity and framed paintings, not the older wall wipe. Artwork and its decoded
+frame appear together, including warm-cache visits. Lower paintings reserve their
+natural proportions and load near the viewport; the gallery remains live and
+customizable rather than flattened. Reduced motion and focused header controls
+skip the fade. The owner's plain Studio and real-artist rooms remain unchanged.
 
 ### Content and data visualization
 

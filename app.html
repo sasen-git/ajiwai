@@ -108,17 +108,17 @@
     .an-card { border: 1px solid var(--line); border-radius: 10px; padding: .8rem .9rem; }
     .an-card b { font-size: 1.5rem; font-weight: 600; display: block; line-height: 1.1; }
     .an-card span { font-size: .74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-    .an-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.6rem; }
+    .an-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; gap: 1rem; margin-bottom: 1.6rem; }
     .an-panel { border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; }
     .an-panel h3 { font-size: .82rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted);
       margin: 0 0 .6rem; font-weight: 600;
       display: flex; align-items: center; gap: .5rem; cursor: pointer; user-select: none; }
-    /* folded by default on a phone: these four panels are a wall of scrolling
-       between the header and the visitor timelines underneath them */
+    /* All breakdowns start folded, leaving the totals and visitor timelines
+       visible. A closed panel hides its explanatory copy as well as its rows. */
     .an-panel h3::after { content: '\25be'; margin-left: auto; font-size: .7rem; opacity: .55; }
     .an-panel.folded h3 { margin-bottom: 0; }
     .an-panel.folded h3::after { content: '\25b8'; }
-    .an-panel.folded .an-rows { display: none; }
+    .an-panel.folded > :not(h3) { display: none; }
     .an-rows { display: flex; flex-direction: column; gap: .3rem; }
     .an-row { display: flex; justify-content: space-between; gap: .8rem; font-size: .86rem; align-items: baseline; }
     .an-row .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -889,11 +889,11 @@
         </div>
         <div id="an-summary" class="an-cards"></div>
         <div class="an-grid">
-          <div class="an-panel"><h3>Top cities</h3><div id="an-cities" class="an-rows"></div></div>
-          <div class="an-panel"><h3>Pages viewed</h3><div id="an-pages" class="an-rows"></div></div>
-          <div class="an-panel"><h3>Clicks</h3><div id="an-clicks" class="an-rows"></div></div>
-          <div class="an-panel"><h3>Invitation journey</h3><p class="muted">Distinct browsers at each milestone in this period, not a conversion rate. Skipping the tour is expected. Only new activity is recorded.</p><div id="an-onboarding" class="an-rows"></div></div>
-          <div class="an-panel"><h3>Navigation (from → to)</h3><div id="an-trans" class="an-rows"></div></div>
+          <div class="an-panel folded"><h3>Top cities</h3><div id="an-cities" class="an-rows"></div></div>
+          <div class="an-panel folded"><h3>Pages viewed</h3><div id="an-pages" class="an-rows"></div></div>
+          <div class="an-panel folded"><h3>Clicks</h3><div id="an-clicks" class="an-rows"></div></div>
+          <div class="an-panel folded"><h3>Invitation journey</h3><p class="muted">Distinct browsers at each milestone in this period, not a conversion rate. Skipping the tour is expected. Only new activity is recorded.</p><div id="an-onboarding" class="an-rows"></div></div>
+          <div class="an-panel folded"><h3>Navigation (from → to)</h3><div id="an-trans" class="an-rows"></div></div>
         </div>
         <h3 class="an-vh">Every visitor <span id="an-vcount" class="opt"></span></h3>
         <div id="an-visitors"></div>

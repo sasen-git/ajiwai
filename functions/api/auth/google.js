@@ -1,6 +1,7 @@
 import { makeSession, sessionCookie, publicUser, json } from '../../lib/session.js';
 import { checkInvite, redeemInvite, tooMany, clientIp } from '../../lib/invites.js';
 import { NEW_ONBOARDING } from '../../../js/onboarding.js';
+import { background, notifyAdminsOfSignup } from '../../lib/notify.js';
 
 // "Continue with Google": the browser sends the Google ID token; we confirm
 // it with Google (signature, expiry), check it was minted for OUR client id,
@@ -50,6 +51,7 @@ export async function onRequestPost(context) {
   let user = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?')
     .bind(claims.sub).first();
   let invite = null;
+  let created = false;
   if (!user) {
     // same email from a future sign-in method links to one account
     user = await env.DB.prepare('SELECT * FROM users WHERE email = ?')
@@ -80,10 +82,12 @@ export async function onRequestPost(context) {
           message: 'that invitation was just used; ask for a new one' }, 409);
       }
       user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
+      created = true;
     }
   }
 
   const token = await makeSession(user.id, env.SESSION_SECRET);
+  if (created) background(context, notifyAdminsOfSignup(env, env.DB, user));
   const out = publicUser(user, env);
   return json({ user: out }, 200,
     { 'set-cookie': sessionCookie(token, 30 * 86400) });

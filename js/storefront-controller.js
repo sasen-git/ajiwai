@@ -6,7 +6,7 @@ import {
 import { loadImage as loadImageFile, variant, putMedia } from './upload-studio.js?v=2';
 import { checkComment } from './contact-filter.js?v=1';
 import {
-  DEMO_VANGOGH_BANNER, ROOM_NARROW, ROOM_WALLS, ROOM_CHROMES, ROOM_LOGOS,
+  DEMO_VANGOGH_BANNER, demoFrameDefaults, ROOM_NARROW, ROOM_WALLS, ROOM_CHROMES, ROOM_LOGOS,
   ROOM_HANGS, ROOM_HANG_ART, WALL_INK,
   activeCrop, bannerSource, normaliseCrop, clampCrop, applyCrop, tintChrome, applyLogoColor,
   unusableLogoColors, logoColorUsable,
@@ -118,6 +118,7 @@ export function createStorefrontController(runtime) {
     revealArtImgs, setAccount, showFlash, state, switchTab,
     wireStorefrontVisibility,
   } = runtime;
+  let demoImagesObserver = null;
 
   function roomShareUrl(artistId) {
     return artistShareUrl(location.origin, artistId);
@@ -143,24 +144,34 @@ export function createStorefrontController(runtime) {
   const frameName = (id) => ORNATE_BY_ID[id]?.name
     || WOOD_POOL.find((w) => w.id === id)?.name || 'no frame';
 
-  function ornateBorder(img, frameId, { minPx = 16, maxPx = 44, onReady = null } = {}) {
-    // onReady fires once, when the border-image is actually painted (or when
-    // there is nothing to paint) — the storefront holds each piece invisible
-    // until then, so image and frame arrive as one thing instead of the image
-    // landing bare and jumping when the frame shows up a beat later.
+  function ornateBorder(img, frameId, { minPx = 16, maxPx = 44, onReady = null,
+    decodeFrame = false, isCurrent = () => true } = {}) {
+    // Existing callers wait for the border assignment. A coordinated demo
+    // reveal also decodes the atlas, so its data URL cannot pop in mid-fade.
     let told = false;
     const ready = () => { if (!told) { told = true; onReady?.(); } };
+    const painted = (atlas) => {
+      if (!decodeFrame) { ready(); return; }
+      atlas.decoded ??= new Promise((resolve) => {
+        const image = new Image();
+        image.onload = () => (image.decode ? image.decode().catch(() => {}) : Promise.resolve()).then(resolve);
+        image.onerror = resolve;
+        image.src = atlas.url;
+      });
+      atlas.decoded.then(() => { if (isCurrent()) ready(); });
+    };
     // wood mouldings render synchronously; the golds build an atlas per aspect
     if (frameId && frameId.startsWith('wood-')) {
       const atlas = woodAtlas(frameId);
       if (!atlas) { img.style.border = ''; img.style.borderImage = ''; ready(); return; }
       const paint = () => {
+        if (!isCurrent()) return;
         const w = img.getBoundingClientRect().width || img.naturalWidth || 600;
         const px = Math.round(Math.min(maxPx, Math.max(minPx, w * 0.045)));
         img.style.border = `${px}px solid transparent`;
         img.style.borderImage = `url(${atlas.url}) ${atlas.band} stretch`;
         img.style.borderRadius = '0';
-        ready();
+        painted(atlas);
       };
       if (img.complete && img.naturalWidth) paint();
       else img.addEventListener('load', paint, { once: true });
@@ -169,14 +180,14 @@ export function createStorefrontController(runtime) {
     const cfg = ORNATE_BY_ID[frameId];
     if (!cfg) { img.style.border = ''; img.style.borderImage = ''; ready(); return; }
     const apply = (atlas) => {
-      if (!atlas) return;
+      if (!atlas || !isCurrent()) return;
       atlas.url ??= atlas.canvas.toDataURL('image/png');
       const w = img.getBoundingClientRect().width || img.naturalWidth || 600;
       const px = Math.round(Math.min(maxPx, Math.max(minPx, w * 0.055)));
       img.style.border = `${px}px solid transparent`;
       img.style.borderImage = `url(${atlas.url}) ${atlas.band} stretch`;
       img.style.borderRadius = '0';
-      ready();
+      painted(atlas);
     };
     const go = () => {
       const aspect = (img.naturalWidth || 3) / (img.naturalHeight || 4);
@@ -184,6 +195,49 @@ export function createStorefrontController(runtime) {
     };
     if (img.complete && img.naturalWidth) go();
     else img.addEventListener('load', go, { once: true });
+  }
+
+  function warmDemoFrame(img, frame) {
+    const cfg = ORNATE_BY_ID[frame];
+    if (!cfg) return;
+    const [w, h] = img.style.aspectRatio.split('/').map(Number);
+    const width = Number(img.getAttribute('width')) || w;
+    const height = Number(img.getAttribute('height')) || h;
+    // Demo pixel dimensions are known. Start the cached atlas alongside the
+    // photo request, not after its download + decode. Deep lazy tiles only call
+    // this when they enter the existing near-viewport loading boundary.
+    if (width > 0 && height > 0) getAtlas(frame, cfg.defaultTone, width / height);
+  }
+
+  // One opacity reveal for each complete object, rather than separate image,
+  // frame and caption transitions. Lazy images do not start work until their
+  // load event; a slow image never times out into a bare, unframed painting.
+  function revealDemoObject(element, img = null, frame = '') {
+    element.classList.add('av-soft-reveal');
+    element.dataset.reveal = 'waiting';
+    if (img?.getAttribute('src') && frame) warmDemoFrame(img, frame);
+    const current = () => element.isConnected && element.dataset.reveal === 'waiting';
+    const show = () => { if (current()) element.dataset.reveal = 'ready'; };
+    const loaded = async () => {
+      if (img?.naturalWidth && img.decode) await img.decode().catch(() => {});
+      if (!current()) return;
+      if (!img?.naturalWidth || !frame) { show(); return; }
+      // Start this bound AFTER artwork decode, not at mount (which would expire
+      // before a lazy image even loads). Failed frames cannot hide the artwork;
+      // late atlas callbacks are invalidated so they cannot jump onto it later.
+      const timer = setTimeout(() => {
+        if (!current()) return;
+        img.style.borderImage = '';
+        show();
+      }, 5000);
+      ornateBorder(img, frame, { decodeFrame: true, isCurrent: current,
+        onReady: () => { clearTimeout(timer); show(); } });
+    };
+    if (!img || (img.getAttribute('src') && img.complete)) void loaded();
+    else {
+      img.addEventListener('load', loaded, { once: true });
+      img.addEventListener('error', show, { once: true });
+    }
   }
 
   // The compact onboarding preview uses the saved room palette and the same
@@ -316,6 +370,7 @@ export function createStorefrontController(runtime) {
       vgById = Object.fromEntries(vg.works.map((w) => [w.id, w]));
       works = vg.works.map((w) => ({
         id: w.id, title: w.title, priceCents: w.priceCents, medium: w.medium,
+        pxW: w.pxW, pxH: w.pxH,
         media: [w.image], likeCount: 0, commentCount: 0,
         status: w.sold ? 'sold' : 'live', soldAt: w.soldAt ?? null,
       }));
@@ -408,11 +463,10 @@ export function createStorefrontController(runtime) {
       .map((f) => ({ frame: f.frame || '', w: works.find((w) => w.id === f.id) }))
       .filter((f) => f.w && !featSeen.has(f.w.id) && featSeen.add(f.w.id))
       .slice(0, 3);
-    // A display-only tour default. Never save over the demo canon or a visitor's
-    // customizations; use the same gold frame as a new artist's first storefront.
-    if (invitation && isDemo) {
-      if (!featuredList.length && works.length) featuredList.push({ w: works[0], frame: 'u_15' });
-      if (featuredList[0] && (!featuredList[0].frame || featuredList[0].frame === 'none')) featuredList[0].frame = 'u_15';
+    // The demo's shared frame defaults also dress the tour. If no entrance was
+    // chosen, feature the first work without overriding an explicit bare frame.
+    if (invitation && isDemo && !featuredList.length && works.length) {
+      featuredList.push({ w: works[0], frame: studio.frames?.[works[0].id] || 'u_15' });
     }
     const entrance = featuredList[0]?.w ?? null;   // the demo branch still reads this
     const featuredIds = new Set(featuredList.map((f) => f.w.id));
@@ -461,6 +515,21 @@ export function createStorefrontController(runtime) {
         w.commentCount ? `${w.commentCount} note${w.commentCount === 1 ? '' : 's'}` : '',
       ].filter(Boolean).join(' \u00b7 '));
     const av = $('artist-view');
+    const gentleDemo = isDemo && dressed && studio.reveal !== false;
+    const deferDemoImages = isDemo && typeof IntersectionObserver === 'function';
+    demoImagesObserver?.disconnect();
+    demoImagesObserver = deferDemoImages ? new IntersectionObserver((entries, observer) => {
+      for (const { target: img, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        observer.unobserve(img);
+        if (!av.contains(img)) continue;
+        const src = img.dataset.tourSrc;
+        if (src) {
+          img.src = src; delete img.dataset.tourSrc;
+          if (gentleDemo) warmDemoFrame(img, img.closest('.gallery-item')?.dataset.frame);
+        }
+      }
+    }, { rootMargin: '600px 0px' }) : null;
     av.classList.toggle('owner-view', studioLayout);
     av.dataset.layout = studioLayout ? 'studio' : 'visitor';
     av.dataset.wall = wall;
@@ -498,7 +567,7 @@ export function createStorefrontController(runtime) {
     const frameFor = (id) => (studio.frames ?? {})[id] || '';
     const figHtml = ({ w, i }) => `
             <figure class="gallery-item" data-i="${i}"${frameFor(w.id) ? ` data-frame="${esc(frameFor(w.id))}"` : ''}>
-              ${artImgTag(w.media[0] ?? '', w.title, w, i)}
+              ${artImgTag(w.media[0] ?? '', w.title, w, isDemo ? null : i, deferDemoImages)}
               ${w.status === 'sold'
       ? `<span class="sold-veil"><b>sold</b>${w.soldAt ? `<i>${soldDate(w.soldAt)}</i>` : ''}</span>`
       : '<span class="orig-badge">original</span>'}
@@ -576,7 +645,7 @@ export function createStorefrontController(runtime) {
       </div>
       ${featuredList.map((f, k) => `
       <figure class="av-entrance" id="av-feat-${k}" data-k="${k}">
-        <img src="${esc(f.w.media[0] ?? '')}" alt="${esc(f.w.title)}"${f.frame ? ` data-frame="${esc(f.frame)}"` : ''}>
+        <img src="${esc(f.w.media[0] ?? '')}" alt="${esc(f.w.title)}" decoding="async"${f.w.pxW && f.w.pxH ? ` width="${f.w.pxW}" height="${f.w.pxH}" style="height:auto"` : ''}${f.frame ? ` data-frame="${esc(f.frame)}"` : ''}>
         <figcaption><strong>${esc(f.w.title)}</strong>
           <span>${esc(workMeta(f.w))}</span>
           ${k === 0 && studio.note ? `<em class="av-walltext">${esc(studio.note)}</em>` : ''}
@@ -666,6 +735,8 @@ export function createStorefrontController(runtime) {
         fig.addEventListener('click', () => openStorefrontWork(works[at]));
         const frame = fig.dataset.frame;
         const img = fig.querySelector('img');
+        if (img?.dataset.tourSrc) demoImagesObserver?.observe(img);
+        if (gentleDemo && img) { revealDemoObject(fig, img, frame); return; }
         if (!frame || !img) return;
         fig.classList.add('av-wait');
         let framed = false;
@@ -693,6 +764,7 @@ export function createStorefrontController(runtime) {
       const go = (n) => {
         const page = Math.min(pages - 1, Math.max(0, n));
         grid.dataset.page = String(page);
+        grid.querySelectorAll('img[data-tour-src]').forEach(img => demoImagesObserver?.unobserve(img));
         grid.innerHTML = items.slice(page * perPage, (page + 1) * perPage).map(figHtml).join('');
         wireGrid(grid, items);
         pager.querySelector('.av-pageno').textContent = `${page + 1} of ${pages}`;
@@ -710,6 +782,7 @@ export function createStorefrontController(runtime) {
       fig?.addEventListener('click', () => openStorefrontWork(f.w));
       const img = fig?.querySelector('img');
       if (!fig || !img) return;
+      if (gentleDemo) { revealDemoObject(fig, img, f.frame); return; }
       // The piece and its frame arrive as one thing: the figure stays invisible
       // until the image has pixels AND the frame (if any) is painted, then fades
       // in. Without this the bare image landed first and jumped outward when the
@@ -752,6 +825,12 @@ export function createStorefrontController(runtime) {
     // The wall bleeds in top to bottom as you arrive — the artist's default, and
     // theirs to turn off. Gesso needs no drama and reduced-motion asks for none.
     const bannerImg = av.querySelector('.av-banner');
+    if (gentleDemo) {
+      revealDemoObject(av.querySelector('#profile-head'));
+      const avatar = av.querySelector('#pf-avatar');
+      if (avatar) revealDemoObject(avatar, avatar);
+      if (bannerImg) revealDemoObject(bannerImg.parentElement, bannerImg);
+    }
     if (bannerImg) {
       // The crop is applied before the ink is resolved, and re-applied when the
       // viewport crosses into the narrow shape, because the ink has to come from
@@ -776,7 +855,7 @@ export function createStorefrontController(runtime) {
       else mq.addListener(onFlip);
     }
 
-    if (arrive && studio.reveal !== false && wall !== 'gesso'
+    if (!gentleDemo && arrive && studio.reveal !== false && wall !== 'gesso'
       && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       void av.offsetWidth;   // restart the animation on every arrival
       av.classList.add('room-arrive');
@@ -964,7 +1043,7 @@ export function createStorefrontController(runtime) {
         _demoStudioVersion: DEMO_STUDIO_SESSION_VERSION,
       };
     }
-    return { ...demoCanon, ...(session ?? {}) };
+    return demoFrameDefaults({ ...demoCanon, ...(session ?? {}) });
   }
 
   // The way back from a preview. Fixed, above the room, and it is the only thing
@@ -1365,7 +1444,7 @@ export function createStorefrontController(runtime) {
       }
     };
     const frameSwatchesHtml = (current) => `<div class="rw-swatches">
-        <button type="button" class="rw-sw rw-sw-none${current ? '' : ' on'}"
+        <button type="button" class="rw-sw rw-sw-none${current === '' || current === 'none' ? ' on' : ''}"
           data-frame="" title="no frame">none</button>
         ${ORNATE_FRAMES.map((fr) => `<button type="button" class="rw-sw${current === fr.id ? ' on' : ''}"
           data-frame="${esc(fr.id)}" title="${esc(fr.name)}"><img alt=""></button>`).join('')}
@@ -1399,10 +1478,14 @@ export function createStorefrontController(runtime) {
       if (!strip) return;
       const gw = galleryWorks();
       const frames = gw.map((w) => sel.frames[w.id] || '');
-      const common = frames.every((f) => f === frames[0]) ? (frames[0] || '') : '';
+      // A mixed wall has no selected bulk swatch; it is not a frameless wall.
+      const common = frames.every((f) => f === frames[0]) ? (frames[0] || '') : null;
       strip.innerHTML = frameSwatchesHtml(common);
       wireFrameStrip(strip, (id) => {
-        for (const w of gw) { if (id) sel.frames[w.id] = id; else delete sel.frames[w.id]; }
+        for (const w of gw) {
+          if (id || isDemo) sel.frames[w.id] = id || 'none';
+          else delete sel.frames[w.id];
+        }
         if (!$('rw-perrows').hidden) paintPerPiece();
       });
     };
@@ -1424,7 +1507,7 @@ export function createStorefrontController(runtime) {
         const wear = () => ornateBorder(prev, sel.frames[id] || '', { minPx: 7, maxPx: 12 });
         wear();
         wireFrameStrip(row, (fid) => {
-          if (fid) sel.frames[id] = fid; else delete sel.frames[id];
+          if (fid || isDemo) sel.frames[id] = fid || 'none'; else delete sel.frames[id];
           row.querySelector('.rw-fr-name').textContent = frameName(fid);
           wear();
         });
@@ -1469,7 +1552,7 @@ export function createStorefrontController(runtime) {
         const wear = () => ornateBorder(prev, sel.featuredList[k].frame, { minPx: 7, maxPx: 12 });
         wear();
         wireFrameStrip(row, (id) => {
-          sel.featuredList[k].frame = id;
+          sel.featuredList[k].frame = id || (isDemo ? 'none' : '');
           row.querySelector('.rw-fr-name').textContent = frameName(id);
           wear();
         });
@@ -1488,7 +1571,9 @@ export function createStorefrontController(runtime) {
       // tap to feature (order = the order you tap), tap again to unhang
       const at = sel.featuredList.findIndex((f) => f.id === b.dataset.id);
       if (at >= 0) sel.featuredList.splice(at, 1);
-      else if (sel.featuredList.length < 3) sel.featuredList.push({ id: b.dataset.id, frame: '' });
+      else if (sel.featuredList.length < 3) sel.featuredList.push({
+        id: b.dataset.id, frame: isDemo ? (sel.frames[b.dataset.id] || 'none') : '',
+      });
       paintFeatured();
     }));
     // Frame atlases are a sizeable canvas job. Do not build every option just

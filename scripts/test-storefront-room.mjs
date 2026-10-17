@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  DEMO_VANGOGH_BANNER, ROOM_NARROW, ROOM_WALLS, ROOM_CHROMES, ROOM_LOGOS,
+  DEMO_VANGOGH_BANNER, DEMO_VANGOGH_FRAMES, demoFrameDefaults, ROOM_NARROW, ROOM_WALLS, ROOM_CHROMES, ROOM_LOGOS,
   ROOM_HANGS, ROOM_HANG_ART, WALL_INK, LOGO_INK, LOGO_CONTRAST_MIN,
   activeCrop, bannerSource, normaliseCrop, clampCrop, applyCrop, tintChrome, applyLogoColor,
   contrastRatio, unusableLogoColors, logoColorUsable,
@@ -12,6 +12,7 @@ import {
   storefrontDressing,
   storefrontPresentation,
 } from '../js/storefront-controller.js';
+import { ORNATE_BY_ID, WOOD_POOL } from '../js/ornate-frames.js';
 
 const test = (name, fn) => {
   try {
@@ -25,6 +26,37 @@ const test = (name, fn) => {
 
 test('the storefront controller and all of its browser imports load as one module', () => {
   assert.equal(typeof createStorefrontController, 'function');
+});
+
+test('every Van Gogh work has a distinct valid display frame, including sold works', () => {
+  const { works } = JSON.parse(readFileSync(new URL('../data/vangogh.json', import.meta.url)));
+  assert.deepEqual(Object.keys(DEMO_VANGOGH_FRAMES).sort(), works.map(w => w.id).sort());
+  assert.equal(new Set(Object.values(DEMO_VANGOGH_FRAMES)).size, works.length);
+  for (const frame of Object.values(DEMO_VANGOGH_FRAMES)) {
+    assert.ok(ORNATE_BY_ID[frame] || WOOD_POOL.some(f => f.id === frame), frame);
+  }
+  assert.equal(DEMO_VANGOGH_FRAMES['vg-starry-night'], 'u_15');
+});
+
+test('demo frame defaults seed legacy rooms without mutating saved choices', () => {
+  const saved = { wall: 'prussian', featured: 'vg-starry-night', frames: { 'vg-sunflowers': 'wood-ebony' } };
+  const before = structuredClone(saved);
+  const dressed = demoFrameDefaults(saved);
+  assert.equal(dressed.frames['vg-sunflowers'], 'wood-ebony');
+  assert.equal(dressed.frames['vg-roses'], DEMO_VANGOGH_FRAMES['vg-roses']);
+  assert.deepEqual(dressed.featuredList, [{ id: 'vg-starry-night', frame: 'u_15' }]);
+  assert.deepEqual(saved, before);
+  assert.deepEqual(demoFrameDefaults(dressed), dressed, 'defaults are idempotent');
+});
+
+test('explicit demo frame removals and chosen featured frames survive reopening', () => {
+  const dressed = demoFrameDefaults({ featuredList: [
+    { id: 'vg-starry-night', frame: 'none' }, { id: 'vg-sunflowers', frame: 'wood-walnut' },
+  ], frames: { 'vg-roses': 'none' } });
+  assert.equal(dressed.featuredList[0].frame, 'none');
+  assert.equal(dressed.featuredList[1].frame, 'wood-walnut');
+  assert.equal(dressed.frames['vg-roses'], 'none');
+  assert.deepEqual(demoFrameDefaults(JSON.parse(JSON.stringify(dressed))), dressed);
 });
 
 test('a shared artwork address opens the piece inside its artist storefront', () => {

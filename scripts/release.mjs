@@ -28,6 +28,7 @@ const TESTS = [
   'test:release',
   'test:storefront-room',
   'test:analytics',
+  'test:admin-notifications',
   'test:app-shell',
   'test:auth',
   'test:invite-export',

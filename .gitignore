@@ -29,6 +29,8 @@ venv/
 Scrape_Images/
 Scrape_Images.zip
 Demo_Pic/
+# Full-resolution supplied artwork sources; the optimized tour WebPs are tracked.
+/image-from-rawpixel-id-*-original.jpg
 Screencaps/
 dataset/
 photos/

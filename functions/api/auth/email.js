@@ -1,6 +1,7 @@
 import { makeSession, sessionCookie, publicUser, json } from '../../lib/session.js';
 import { checkInvite, redeemInvite, tooMany, clientIp, safeEqual } from '../../lib/invites.js';
 import { NEW_ONBOARDING } from '../../../js/onboarding.js';
+import { background, notifyAdminsOfSignup } from '../../lib/notify.js';
 
 // Email sign-in for artists who don't use Google.
 //
@@ -185,6 +186,7 @@ export async function onRequestPost(context) {
   if (!burned.meta?.changes) return json({ error: 'that code was already used' }, 400);
 
   let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+  let created = false;
   if (!user) {
     // Use the invite bound at send time; fall back to the body only for a
     // client that predates the binding.
@@ -203,9 +205,11 @@ export async function onRequestPost(context) {
         message: 'that invitation was just used; ask for a new one' }, 409);
     }
     user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
+    created = true;
   }
 
   const token = await makeSession(user.id, env.SESSION_SECRET);
+  if (created) background(context, notifyAdminsOfSignup(env, env.DB, user));
   return json({ user: publicUser(user, env) }, 200,
     { 'set-cookie': sessionCookie(token, 30 * 86400) });
 }

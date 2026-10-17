@@ -144,14 +144,43 @@ try {
     await p.screenshot({ path: join(output, 'desktop-artists.png') });
     await close(s);
   }
-  for (const [width, height] of [[320, 844], [390, 844], [320, 400]]) {
+  for (const [width, height] of [[320, 844], [390, 844], [320, 400], [1280, 900]]) {
     const s = await scene({ width, height }); const p = s.page;
     await p.evaluate(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
     await p.goto(`${base}/app?tab=gallery&invitation=explore`);
     await p.locator('#ii-filters').waitFor();
     check(`${width}px tour describes available filters`, !(await p.locator('#ii-copy').innerText()).includes('Coming next'));
     check(`${width}px tour names New York artists first`, (await p.locator('#ii-copy').innerText()).startsWith('Buyers can discover New York–based artists, Black artists, LGBTQ+ artists'));
+    check(`${width}px privacy note follows country without the redundant instruction`,
+      (await p.locator('#ii-copy').innerText()).endsWith('country.')
+      && await p.locator('#ii-detail').innerText() === 'Artists choose which details to share publicly.'
+      && !(await p.locator('.ii-card').innerText()).includes('Try the filters above'));
+    check(`${width}px privacy note is a separate lighter, readable grey line`, await p.locator('#ii-detail').evaluate(note => {
+      const copy = document.getElementById('ii-copy');
+      const channels = getComputedStyle(note).color.match(/\d+/g).map(Number).slice(0, 3);
+      const linear = channels.map(c => c / 255 <= .04045 ? c / 255 / 12.92 : ((c / 255 + .055) / 1.055) ** 2.4);
+      const contrastOnWhite = 1.05 / (.2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2] + .05);
+      return note.previousElementSibling === copy && note.getBoundingClientRect().top >= copy.getBoundingClientRect().bottom
+        && channels[0] > 26 && channels.every(c => c === channels[0]) && contrastOnWhite >= 4.5;
+    }));
+    check(`${width}px filters action is centred and shares the blue primary treatment`, await p.locator('#ii-filters').evaluate(button => {
+      const b = button.getBoundingClientRect(), card = button.closest('.ii-card').getBoundingClientRect();
+      return button.classList.contains('ii-primary-action') && Math.abs(b.x + b.width / 2 - card.x - card.width / 2) < 1
+        && b.height >= 44 && getComputedStyle(button).backgroundColor === 'rgb(0, 0, 246)'
+        && getComputedStyle(button).color === 'rgb(255, 255, 255)' && getComputedStyle(button).justifyContent === 'center';
+    }));
+    check(`${width}px reduced motion keeps the filters button still`, await p.locator('#ii-filters').evaluate(button =>
+      getComputedStyle(button, '::before').animationName === 'none'));
+    await p.screenshot({ path: join(output, `tour-guide-${width}-${height}.png`), fullPage: false });
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    check(`${width}px filters action uses the same slow glow as Quick tour`, await p.locator('#ii-filters').evaluate(button =>
+      getComputedStyle(button, '::before').animationName === 'ii-tour-pulse'
+      && getComputedStyle(button, '::before').animationDuration === '3.2s'));
+    await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.locator('#ii-filters').click();
+    check(`${width}px using filters stops the glow and leaves a quiet return action`, await p.locator('#ii-filters').evaluate(button =>
+      !button.classList.contains('ii-primary-action') && button.textContent === 'show the guide'
+      && getComputedStyle(button, '::before').animationName === 'none'));
     check(`${width}px tour leads to the real community control`, await p.locator('#discovery-community').evaluate((el) => el === document.activeElement));
     const bounds = await p.locator('#discovery-community').boundingBox(), bubble = await p.locator('.ii-card').boundingBox();
     check(`${width}px focused filter is not covered by the tour`, bounds.y >= 0 && bounds.y + bounds.height <= bubble.y);
@@ -165,8 +194,11 @@ try {
     await ready(p);
     check(`${width}px no horizontal page overflow`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.screenshot({ path: join(output, `tour-${width}-${height}.png`), fullPage: false });
-    await p.locator('#ii-filters').click();
+    await p.locator('#ii-filters').press('Enter');
     check(`${width}px full guide can be restored`, await p.locator('#ii-copy').isVisible());
+    check(`${width}px restoring the guide restores the blue action`, await p.locator('#ii-filters').evaluate(button =>
+      button.classList.contains('ii-primary-action') && button.textContent === 'try the community filters ↑'
+      && getComputedStyle(button).color === 'rgb(255, 255, 255)'));
     await p.locator('#ii-close').click();
     check(`${width}px dismissing the tour keeps selected filters usable`, await p.locator('#discovery-filters').isVisible() && await p.locator('#discovery-community').inputValue() !== '');
     await close(s);

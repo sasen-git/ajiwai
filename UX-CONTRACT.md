@@ -13,7 +13,7 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 | Domain | Source | UI consequence |
 |---|---|---|
 | Signup scope | Sasen's October 16, 2026 implementation/deployment request supersedes the earlier mini-tour request | Optional public introduction, essential questions, agreement, then one photo plus price with no second signed-in tour |
-| Public introduction | Sasen's revised QR journey and latest automatic-analysis/full-gallery request | Homepage first, real community filters, homepage room reveal, full Van Gogh gallery, then optional signup; only the two-second sample analysis advances automatically |
+| Public introduction | Sasen's revised QR journey, automatic-analysis/full-gallery and two-part Tastemaker requests | Homepage first, real community filters, homepage room reveal, two local taste choices, full Van Gogh gallery, then optional signup |
 | Invite permissions | `functions/lib/invites.js`, `functions/api/profile.js` | Existing one-use and buyer-only grants remain enforced |
 | Agreement | `js/terms-text.js`, `functions/api/profile.js` | Exact clauses, initially unticked; required acceptance and evidence before upload |
 | Publication and billing | Sasen's explicit “Public immediately; checkout after selling details are ready” decision; `functions/lib/first-artwork.js`, `js/listing-readiness.js` | First-piece publication is an explicit act; autosave stays private. Checkout separately requires size, shipping origin and active payouts |
@@ -37,7 +37,7 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 | Tour | `js/welcome-tour-controller.js` | Artist/buyer; existing one-time flag | Tour suite; onboarding browser test |
 | Public invitation | `js/invite-arrival.js`, `js/invite-introduction.js` | Shared non-modal companion; gallery variant is a fixed collapsible disclosure, using native hidden/aria-expanded and normal document focus order | Introduction unit/browser suites; phone onboarding exercise |
 | Invited homepage rooms | Existing carousel in `index.html`, scoped presentation in `css/invite-introduction.css` | Finished-room belt fills the space above the welcome; no analysis preload, auto-expansion or hover expansion; pause/reduced motion, natural-flow welcome on short screens | Introduction browser checks, ordinary-home regression |
-| Invitation showcase | `js/invitation-showcase.js` | Credited homepage room illustration; canonical full Van Gogh visitor renderer with a display-only first-frame default | Introduction browser checks, timer cancellation, stale-gallery checks |
+| Invitation showcase | `js/invitation-showcase.js` | Credited room and interactive, unsaved Tastemaker preview choices; canonical full Van Gogh visitor renderer with shared per-artwork frame defaults | Introduction browser checks, timer cancellation, stale-response checks |
 | Community discovery | `js/discovery-controller.js`, `js/discovery-filters.js`, `functions/lib/discovery.js` | Public native selects, same predicates for artists and artwork; existing public serializers | Real-handler privacy/pagination tests; phone and desktop state-matrix checks |
 
 ## Flow and recovery
@@ -47,16 +47,25 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   address bar and retained in this tab's session storage. It is not validated
   or consumed by touring; the existing authentication endpoint owns that gate.
 - A white, non-modal welcome companion leaves the homepage visible. Next visits
-  actual Explore, a Match My Room illustration, and the full Van Gogh visitor
+  actual Explore, a Match My Room illustration, two Tastemaker choices, and the full Van Gogh visitor
   storefront. This does not create a demo account. Back, skip and dismiss remain.
+  The redundant header account row is hidden while this public guide is active,
+  then restored on dismissal. Guide signup actions remain available throughout.
 - Sasen's invited-home carousel refinement uses the existing finished-room WebP
   images between the tagline and welcome. The belt moves at a gentle pace,
-  pauses by button or when sign-in opens, and respects changes to reduced motion.
+  pauses when sign-in opens, has a keyboard-focus-only pause/resume control, and respects
+  changes to reduced motion. No pause icon is visible during pointer/touch use.
+  No room caption or extra “An invitation for you”
+  eyebrow appears. “Quick tour” uses a solid cobalt button with a gently pulsing
+  glow, not sparkles. Its hit target and text remain still and fully opaque;
+  focus, hover, busy state and reduced motion stop the glow. The larger welcome
+  heading starts near the card's top without overlapping its close control.
   It never opens or downloads the ordinary homepage's analysis on arrival or
   hover. Auth and touring do not wait for images; failed imagery explains the
-  problem without losing the invitation. On short screens the document scrolls
-  instead of overlapping the welcome and heading. The ordinary homepage keeps
-  its demonstration, and later room-tour steps are unchanged.
+  problem without losing the invitation. The original floating welcome width
+  and bottom placement return when they fit; on short screens or with enlarged
+  text the document scrolls instead of overlapping the welcome and heading.
+  The ordinary homepage keeps its demonstration.
 - The room reuses `img5` from `hero/hero-data.json`, including its original credit,
   empty room, aligned art overlay and palette. It never loads the detector,
   uploads a photo, modifies a working room or writes a saved project. It is
@@ -68,30 +77,117 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   Refresh during analysis restarts the brief example. Reduced motion removes
   palette/loading/wipe animation without changing access or navigation.
 - The full gallery uses `js/storefront-controller.js`, including its normal
-  pagination, visitor dressing and artwork interactions. Its first featured
-  painting gets a gold display frame only when it has no frame; this presentation
-  default never rewrites saved demo choices. The demo does not need the unrelated
+  pagination, visitor dressing and artwork interactions. All 14 demo works,
+  including sold works, receive distinct curated frames from `storefront-room.js`.
+  The first is gold. Missing legacy choices receive defaults; explicit styles
+  and explicit `none` remain untouched. Demo-editor removals persist as `none`
+  so reopening never silently reapplies a default. Defaults are presentation-only
+  and never write canonical data or affect real artists. The demo does not need the unrelated
   liked-art catalogue. A late gallery response cannot supersede Back or signup.
   Historical gallery captures are no longer used in the tour.
-- On phones, room guidance follows the picture in natural flow. The illustrated
-  example clarification and photo credit sit directly below, outside the white
-  card on all viewports. The result caption carries a matching asterisk. There
+- Van Gogh's dressed visitor room (tour and ordinary visit) fades its banner,
+  identity and each complete framed artwork in over 1.1 seconds, without moving
+  or scaling them. Image decode and frame-atlas decode precede the artwork fade;
+  warm cache still fades. Build the cached frame atlas alongside its picture
+  request using recorded pixel proportions, rather than waiting for image decode.
+  Reserve the demo's recorded pixel proportions and defer
+  lower grid photos until within 600px of the viewport (native lazy fallback).
+  A frame has a five-second failure bound after artwork decode; a late frame
+  cannot jump onto an already revealed image. Image errors leave the caption and
+  navigation available. No gallery-wide loading gate delays Back, signup or the
+  plus guide. Reduced motion removes the fade, even when changed during arrival;
+  focusing a profile control reveals its surface immediately. Replaced gallery
+  nodes cannot be mutated by late readiness callbacks. Existing frame choices,
+  explicit no-frame/no-arrival choices, pagination and the plain Studio survive.
+- “Learn my taste” and “Tune a room” are two short, explicitly unfinished
+  Tastemaker preview steps. Sasen's supplied cat still life and blue still life
+  appear alone first. Part 2 uses two complete bedroom photographs: the original
+  `Demo_Pic/img13.jpg` and supplied `bedroom_flower.png`, with identical framing
+  and no cropped or overlaid replacements. Reproducible 800px-wide WebP copies
+  live in `assets/invitation/taste`, with a 400KB combined budget; originals
+  remain untouched. Part 1 never requests either bedroom or the hero manifest.
+  Selection is local and never saved, never calls
+  taste-voting handlers and never loads the full catalogue. The room asset is
+  deferred until the second step. Both choices must decode before enabling them,
+  with a five-second failure bound and a visible continue-without-choosing path.
+  The pairs are labelled “Tastemaker: Part 1” and “Tastemaker: Part 2”. Native buttons pulse alternately
+  from white to the neutral line grey with stationary hit targets, and selection
+  instructions are cobalt. Confirmation and failure messages return to dark ink.
+  A single synchronous selection latch
+  disables both, adds a soft lime halo around the white chosen surface and
+  labels it “your choice”. No solid green fill and no
+  checkmarks. In Part 1, the other exits first, then the chosen surface exits; after 850ms
+  the first step advances automatically. On the second, only the unselected
+  room fades away (300ms). A selected left room stays still; a selected right
+  room then slides into the left slot (450ms). The existing Next button moves
+  into the right slot as “see an example storefront gallery”, with wrapping
+  text and the shared cobalt action treatment. No typographic completion replaces
+  the room. Preserve scene height, scroll and guide geometry. Restore that same
+  button to its guide before navigation/dismissal, keeping one handler and one
+  focus target. Back restores both choices; image failure still permits Next
+  from the guide. Reduced motion uses a still selection and a short 180ms
+  confirmation, with no slide; changing the preference finishes the selection.
+  Back, skip, dismissal and stale preparation invalidate selection callbacks
+  and cancel pending exits. Choices never block signup. Dismissal restores
+  ordinary Tastemaker. The preview does not claim to have learned a preference.
+- On phones, room guidance follows the picture in natural flow. The whole
+  illustration scales for short viewports, and “analyze this room” stays on one
+  line and in view on standard phone sizes without scrolling the page or bubble.
+  The example criteria follow “space.” inline within the white card's body copy,
+  in readable grey, without a forced line break. The illustrated-example
+  clarification and photo credit live farther down the document, below the
+  first screen on all viewports and reachable by scrolling. They are not
+  attached to the floating guide. Omit the redundant result caption and its asterisk. There
   is no empty-wall comparison button or working-room link competing with signup.
-  Welcome and analyze actions use the shared nudge sparkles, static with reduced
-  motion. The progress row never says “At your own pace”. Analysis brings
-  the room onscreen so the reveal can be seen. Exiting the room example restores
+  The analyze and “meet Tastemaker” actions use the shared cobalt pill and gentle glow, with no pulse
+  under reduced motion. The progress row never says “At your own pace”. The row
+  marks exactly one of Measure / Analyse / Find art with a lime background,
+  dark text, an underline and `aria-current="step"`; inactive steps stay neutral.
+  Equal label padding keeps the row still as the highlight advances or goes Back. Analysis
+  preserves the visitor's scroll position and the room, card and action geometry;
+  loading status replaces the label in the disabled action without a card fade.
+  On completion, the old room companion fades out for 220ms before changing
+  its copy/height, then the result companion fades in for 700ms, including
+  criteria, while the below-fold credits remain independent. The room image and scroll position remain unchanged.
+  Back/skip/dismiss cancel a pending handoff; changing to reduced motion
+  completes it immediately. This result-reveal variant does not delay signup.
+  There is no automatic scroll to the picture. Exiting the room example restores
   the untouched workspace; dismissing gallery guidance leaves the live page.
 - The storefront guide starts collapsed as a fixed white circular plus in the
   upper-right banner area. Its panel opens below without moving the handle.
+  A slow outward halo marks the collapsed handle as an action, without moving
+  its tap target. Opening stops the pulse; reduced motion shows a still halo.
   It follows document scrolling without blocking the gallery. The same
   handle, header close and Escape collapse an open panel; collapsing restores
   focus to the handle, while opening focuses the title without scrolling.
+  Apart from the room-result handoff above, public bubbles enter with one 500ms opacity-only fade, including reopened
+  storefront guidance and restored filter guidance. Collapse fades out for
+  220ms before hiding, without shrinking the panel or moving the handle; its
+  controls become inert immediately. Rapid reversals retain current opacity;
+  navigation and dismissal cancel obsolete callbacks. Reduced motion finishes
+  pending transitions immediately. Analysis remains an in-place status update,
+  not a new bubble entrance.
   Escape from the collapsed handle dismisses the introduction. The final ready
-  step opens expanded so signup remains explicit. It is non-modal: no backdrop,
+  step opens expanded so signup remains explicit. The storefront action says
+  “ready to get started?” and opens “create my gallery”, whose arrow-only
+  cobalt action opens sign-in. The action retains that accessible name, the
+  shared gentle glow and reduced-motion behavior. Back restores the text action.
+  It is non-modal: no backdrop,
   focus trap or inert background. Keep it below auth and artwork dialogs, bounded
   to the viewport, with internal panel scrolling when the screen is short.
 - Community, career-stage and country filters are available publicly in Explore.
   The introduction explains them and its “try” action focuses the actual controls.
+  The privacy note follows the country sentence on its own lighter-grey line;
+  the redundant “Try the filters above” sentence is absent. The centred filter
+  action shares Quick tour's cobalt pill and glow. Opening the real filters
+  stops the pulse and leaves a quiet “show the guide” action; restoring the guide
+  restores the primary treatment without resetting filter choices.
+  Choosing a nonempty community promotes Next to the same cobalt pulsing action,
+  with a 500ms opacity fade and no geometry or focus change. A transient boolean
+  records participation only; never persist the selected community for this cue.
+  Back retains the cue, dismissal removes the change listener, and reduced motion
+  removes both fade and pulse. Next remains available before selection and when
+  filtered results are empty or fail. This cue never auto-advances the tour.
   Identity matches require exact self-selected values with `vis = show`; private,
   matching-only, missing and malformed values never count. No identities are
   inferred from names, photos, biographies, free-form tags, or country. Career
@@ -135,7 +231,8 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   document, reusing loaded modules and images. Back and refresh still resolve the
   explicit step URL; the homepage remains its own document. Newly entered views
   start at the top. Back, skip and sign-in never wait for an animation. Only the
-  sample analysis replaces Next with its brief automatic transition.
+  sample analysis replaces Next with its brief automatic transition; Tastemaker
+  uses the explicit choice to advance, with Back and signup always available.
 - Cold room/gallery introduction views defer the ordinary catalogue and hidden Explore
   artwork until the visitor leaves the preview for a working view. Explore
   retains its full catalogue and real filters, but invitation images beyond the
@@ -160,8 +257,8 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   promised to survive reload. Private dates are not copied to browser storage.
 - The existing agreement remains visible and explicit. Finishing setup records
   `completedAt` and the artist's deferred-profile reminder together.
-- The welcome offers “take a quick look” and a clearly visible “create my
-  gallery” alternative. No second tour runs after compact signup, regardless of
+- The welcome offers “Quick tour” and a clearly visible “skip to making my
+  gallery” alternative. The final tour action remains “create my gallery”. No second tour runs after compact signup, regardless of
   whether the public introduction was finished, skipped or never opened.
   Completion atomically retires the legacy tour on the account. The client also
   excludes older compact-onboarded accounts lacking that timestamp. Artists go
@@ -499,3 +596,207 @@ its earlier “coming next” qualifier has been removed.
 - These tests use mocked API/Google responses; no invitation was consumed or
   email sent. Physical iPhone Safari remains a device acceptance check.
   Deployment is verified separately by the release command and production hash.
+
+### Invitation refinements and Tastemaker verification, October 16, 2026
+
+- The welcome returns to its compact floating layout, with a flow fallback for
+  short screens or enlarged text. Redundant labels and the tour's account row
+  are removed. The carousel retains an icon-only pause control; reduced motion
+  stops the belt and hides that control through CSS.
+- The room action fits without manual scrolling at 320×568, 375×667 and 390×700.
+  The storefront guide has a slow halo around a stationary hit target, stops
+  pulsing when opened, and stays static under reduced motion.
+- One quick “Tastemaker (the AI)” stop illustrates art preferences and art in
+  spaces together. It reuses two small artwork images (32,958 bytes combined)
+  and the preceding room image. It saves no choices, does not load the working
+  catalogue or recommendation flow, and clearly identifies the early preview.
+- Final complete Chromium runs passed 282 public-introduction browser checks
+  and 143 phone-onboarding checks. Coverage includes all three account roles,
+  required agreements, no second tour after signup, image failures and stale
+  responses, small/short screens, enlarged text and reduced motion. The 12
+  introduction unit cases, auth suite and 22 combined app-shell cases passed.
+- Syntax, whitespace and staging checks passed (83 asset references hashed).
+  Design lint remains zero errors/18 existing warnings. The strict static audit
+  retains the same 195 legacy finding identities, with no new identities:
+  `/tmp/ajiwai-invitation-refinement-audit.json`. This is not a clean project audit.
+- Checks use fictional accounts, mocked authentication and disposable local
+  data. No email was sent or real invite consumed. Physical iPhone Safari is
+  still a device acceptance check. This pass is local, uncommitted and not
+  deployed; concurrent Backstage analytics edits were preserved separately.
+
+### Welcome action polish, October 16, 2026
+
+- Welcome now offers a cobalt “Quick tour” button with a slow glow and the
+  explicit “skip to making my gallery” alternative. The enlarged heading sits
+  higher without colliding with the close control. Room-analysis sparkles and
+  the final “create my gallery” action are unchanged.
+- All 289 public-introduction browser checks and 12 introduction unit cases
+  passed. The browser checks cover stationary pulse geometry, runtime reduced
+  motion, 320/390/1280px layouts, short screens, enlarged text and both signup
+  paths. Phone and desktop screenshots, keyboard focus and hover were reviewed.
+- Syntax, staging (83 hashed references) and whitespace checks passed. Design
+  lint has zero errors/18 existing warnings. The strict audit retains the same
+  195 legacy finding identities, with no additions; evidence is
+  `/tmp/ajiwai-quick-tour-audit.json`. Local only, not committed or deployed.
+
+### Explore guide polish, October 16, 2026
+
+- The privacy note now follows the country sentence in accessible lighter grey.
+  The centred filter button and Quick tour share one cobalt-pulse style; using
+  filters stops the pulse and preserves the quiet return-to-guide control.
+- All 117 discovery browser checks and 12 introduction unit cases passed,
+  including 320/390/1280px and short-phone layouts, contrast, reduced motion,
+  keyboard use, filter selection and guide restoration. A separate browser
+  check confirmed shared welcome/filter styling and ordinary Next restoration.
+  Phone and desktop screenshots were reviewed; syntax, staging and whitespace
+  checks passed. Lint retains zero errors/18 existing warnings, and the strict
+  audit retains the same 195 legacy identities with no additions:
+  `/tmp/ajiwai-filter-button-audit.json`. Still local and not deployed.
+
+### Room action polish, October 16, 2026
+
+- “analyze this room” now shares the cobalt pill and subtle glow used by Quick
+  tour and the community-filter action. The white label, arrow and tap target
+  stay still; hover, keyboard focus and reduced motion stop the glow.
+- Superseded by Sasen's inline-copy refinement: the exact example criteria now
+  follow “space.” in grey within the white card, with no forced line break. Clarification and
+  photo credit stay below it. Criteria are removed when leaving the room and
+  restored once on Back. The complete room image scales on short phones so the
+  action remains visible at 320×568, 375×667 and 390×700 without scrolling; its
+  measurement label remains inside the image.
+- Regression testing also caught the Explore-only filter action being shown
+  and keyboard-focusable on the standalone welcome page. Its hidden state is
+  now explicit in the shared stylesheet, consistent with the app stylesheet.
+- All 303 public-introduction browser checks, 117 discovery browser checks and
+  12 introduction unit cases passed. Phone and desktop screenshots were reviewed;
+  these are Chromium checks, not physical iPhone Safari acceptance. Syntax,
+  whitespace and staging checks passed (83 hashed references). Design lint has
+  zero errors/18 existing warnings; the strict audit retains the same 195 legacy
+  finding identities with no additions: `/tmp/ajiwai-room-button-audit.json`.
+  The existing localhost preview serves the changes. Not committed or deployed.
+
+### Stationary room analysis, October 16, 2026
+
+- Removed the analysis step's explicit `scrollIntoView` and phase-dependent
+  phone-image sizing. Loading now keeps the existing room, criteria, heading,
+  copy, card and action geometry. A disabled action shows “analyzing…” in place;
+  the illustration supplies progress. No card fade or automatic scroll runs.
+- Added regression checks for identical viewport coordinates before and during
+  loading, including short phones and an already-scrolled normal-motion page.
+  Back restores the enabled action without moving the room. The full public
+  invitation browser suite passed 315 checks; the introduction unit suite passed
+  12 cases. This remains local work, not committed or deployed.
+
+### Two-part Tastemaker preview, October 16, 2026
+
+- Replaced the simultaneous read-only examples with “Learn my taste” and
+  “Tune a room”. Native choices pulse alternately, acknowledge selection with
+  a soft green halo around white and the words “your choice”, then exit in
+  sequence. No checkmarks or solid green fill. The second step reveals the
+  shared blue “see a storefront” action. No account ratings are written.
+- Reused two contrasting homepage art samples (23,960 bytes together) and
+  deferred the different leather-chair room until the second step. Preserved
+  credits and the unfinished-preview disclaimer. Back, signup and dismissal
+  invalidate all pending preparation and exit callbacks.
+- The complete invitation browser suite passed 350 checks. Following the final
+  enlarged-text button-wrap adjustment, all 33 focused Tastemaker checks passed,
+  including failure, slow decoding, double taps, keyboard focus, reduced motion,
+  and Back/skip/dismiss during selection. Introduction unit cases passed 12/12;
+  app-shell regressions also passed. Native-touch Chromium at 375×667 and
+  screenshots at 320/390/1280px were checked. This does not certify physical
+  iPhone Safari.
+- Syntax, whitespace and staging passed (83 hashed references). Design lint
+  remains zero errors/18 existing warnings; strict audit retains the same 195
+  legacy finding identities with no additions, not a clean project-wide audit.
+  Evidence: `/tmp/ajiwai-taste-choices-audit.json`. Local only; no commit or deploy.
+
+### Curated Van Gogh frames, October 16, 2026
+
+- All 14 demo works, including the sold paintings, now have distinct frame
+  defaults from the existing library. Starry Night keeps its gold frame; other
+  works mix ornate golds, pale woods and darker woods. The same artwork-id map
+  serves the ordinary visitor room, invitation tour and demo customizer.
+- Explicit saved choices are preserved. Demo frame removal records `none`,
+  so a reload does not restore a default the visitor deliberately removed.
+  The bulk selector leaves every swatch unselected for a mixed-frame wall.
+  Real artists' rooms are unchanged; loading the demo writes no account data.
+- Storefront unit checks passed 22/22 and introduction unit checks passed
+  12/12. Focused Chromium checks verified all 14 painted frame atlases across
+  pagination in both tour and regular visitor mode at 390px and 1280px, without
+  horizontal overflow or uncaught errors. The demo editor's mixed state,
+  per-piece and entrance removals, save and reload also passed. Screenshots
+  were visually reviewed. Physical iPhone Safari was not tested.
+- Strict audit retains the same 195 legacy finding identities with no additions
+  (`/tmp/ajiwai-vangogh-frames-audit.json`); design lint has zero errors and 18
+  existing warnings. Syntax, whitespace and staging checks passed. Local only;
+  nothing committed or deployed.
+
+### Gallery signup handoff, October 16, 2026
+
+- The storefront's “ready to get started?” action leads to “create my gallery”.
+  Signup uses a 48px arrow-only circle with the existing cobalt glow and a full
+  accessible name. Back restores the text label; authentication is unchanged.
+- `npm run test:introduction` passed 12 cases. The 25 focused browser checks
+  added to `scripts/test-introduction-browser.mjs` passed at 320/390/1280px,
+  covering layout, keyboard signup, invitation retention, Back, focus and motion.
+  The phone screenshot was reviewed. Syntax, whitespace and staging passed;
+  design lint remains zero errors/18 existing warnings and the strict audit
+  has no new finding identities (`/tmp/ajiwai-signup-arrow-audit.json`).
+  Local only; no commit or deployment.
+
+### Gentle public bubble fades, October 16, 2026
+
+- The existing invitation controller owns one opacity-only entrance for every
+  companion bubble, including restored filter guidance and the storefront
+  disclosure. The handle remains anchored; collapse fades before hiding and
+  disables its controls immediately. Rapid reversals continue from the current
+  opacity, and dismissal or navigation cancels obsolete callbacks.
+- All 26 focused Chromium checks passed at 390px and 1280px, covering initial
+  entrances, repeated open/close, focus, width and scroll stability, navigation
+  during a fade, signup cleanup and live reduced-motion preference changes.
+  The complete invitation browser suite also passed all 409 checks, including
+  narrow/short screens, enlarged text, image failures and signup recovery.
+  Phone and desktop screenshots were visually reviewed. Physical iPhone Safari
+  was not tested. Introduction unit cases, app-shell and storefront-room checks
+  also passed; syntax, whitespace and local staging passed (83 hashed references).
+- Design lint remains zero errors/18 existing warnings. The strict audit keeps
+  the same 195 legacy finding identities with no additions, not a clean
+  project-wide audit (`/tmp/ajiwai-bubble-fade-audit.json`). Local only; no commit
+  or deployment.
+
+### Room-result handoff, October 16, 2026
+
+- Replaced the abrupt loading-to-result copy/height swap with the documented
+  220ms exit and 700ms result entrance in the canonical invitation controller.
+  Criteria and credits fade with the card; the artwork reveals alongside it.
+  Other bubbles retain their existing entrance and disclosure behavior.
+- All 18 focused browser checks passed at 390px and 1280px, including a scrolled
+  page, paused intermediate frames, Back during exit, signup during entrance,
+  and a live reduced-motion preference change. Screenshots were reviewed.
+  All 74 selected existing tour regressions also passed: the complete 320px
+  room-to-gallery journey and the shared phone/desktop bubble-motion checks.
+  Introduction unit cases passed 12/12; syntax, whitespace and staging passed.
+- Strict audit has no new finding identities (195 existing findings); design
+  lint remains zero errors and 18 existing warnings. Evidence is in
+  `/tmp/ajiwai-result-handoff-audit.json`. No physical iPhone Safari test,
+  commit or deployment.
+
+### Van Gogh gallery arrival, October 16, 2026
+
+- The shared visitor renderer now coordinates the 1.6-second demo reveal with
+  artwork and frame decoding. It preserves live framing/customization, uses
+  recorded photo proportions and defers lower grid images near the viewport.
+  Local cold-load art/frame transfers fell from 7,626,423 to 3,308,199 bytes;
+  this is a resource-size comparison, not an elapsed-time or whole-site claim.
+- All 55 new focused Chromium checks passed, covering 320/390/1280px, slow
+  artwork and frames, failed imagery, bounded frame fallback, no late-frame
+  pop-in, scroll geometry, focus, live reduced-motion changes and cached returns.
+  Phone/desktop screenshots were reviewed. The existing 390px tour-to-gallery
+  journey and stale-data check passed; all four saved-frame checks passed on
+  retry with a longer frame-picker timeout. The complete browser suite was not
+  rerun this round. No physical iPhone Safari test was performed.
+- Storefront-room and introduction unit suites, syntax, whitespace and local
+  staging passed (83 hashed references). Design lint remains zero errors and
+  18 existing warnings; strict audit retains the same 195 legacy identities,
+  with no additions (`/tmp/ajiwai-demo-fade-audit.json`). Local only, not committed
+  or deployed.

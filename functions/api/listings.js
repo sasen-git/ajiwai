@@ -3,6 +3,7 @@ import { checkComment } from '../../js/contact-filter.js';
 import { parseTags } from '../../js/tags.js';
 import { ARTIST_LISTING_TRANSITIONS } from '../../js/listing-rules.js';
 import { publishFirstArtwork } from '../lib/first-artwork.js';
+import { background, notifyAdminsOfArtwork } from '../lib/notify.js';
 
 // The listing lifecycle, enforced server-side. Client state never decides
 // what is purchasable.
@@ -483,6 +484,7 @@ export async function onRequestPost(context) {
     const fresh = await db.prepare(`SELECT a.*, ${MEDIA_SELECT} FROM artworks a WHERE a.id = ?`)
       .bind(result.id).first();
     const owner = await db.prepare('SELECT studio FROM users WHERE id = ?').bind(user.id).first();
+    background(context, notifyAdminsOfArtwork(context.env, db, { artist: user, artwork: fresh }));
     return json({ listing: shapeOwn(fresh), studio: JSON.parse(owner.studio || '{}') });
   }
 
@@ -510,6 +512,11 @@ export async function onRequestPost(context) {
   }
   await db.prepare('UPDATE artworks SET status = ?, updated_at = ? WHERE id = ?')
     .bind(t.to, Date.now(), listing.id).run();
+  if (body.action === 'submit') {
+    background(context, notifyAdminsOfArtwork(context.env, db, {
+      artist: user, artwork: { ...listing, status: t.to },
+    }));
+  }
   // Archiving withdraws the piece, and with it any photograph of it that was
   // still waiting to be looked at. Backstage filters the queue by status
   // anyway, so this is about not leaving an open case with nothing behind it.

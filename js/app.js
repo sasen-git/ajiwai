@@ -5227,34 +5227,19 @@ let anRenderSeq = 0;
 let adminSub = 'analytics';
 let adminNavWired = false;
 
-// Top cities, pages, clicks and navigation are a wall of scrolling on a phone,
-// and the visitor timelines everyone actually reads live underneath them. Each
-// panel folds; on a narrow screen they start folded, and whatever gets opened
-// after that is remembered.
-const AN_FOLD_KEY = 'aj_anfold';
-
+// Start every analytics breakdown collapsed on desktop and phone. Keep explicit
+// expansions for this page session only; old saved fold preferences do not apply.
 function wireAnalyticsFolds() {
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(AN_FOLD_KEY) || 'null'); } catch { /* ignore */ }
   const panels = [...document.querySelectorAll('#admin-analytics .an-panel')];
-  const keyOf = (p) => p.querySelector('.an-rows')?.id || '';
-  const persist = () => {
-    const state = {};
-    for (const p of panels) state[keyOf(p)] = p.classList.contains('folded');
-    try { localStorage.setItem(AN_FOLD_KEY, JSON.stringify(state)); } catch { /* private tab */ }
-  };
   for (const panel of panels) {
-    const key = keyOf(panel);
-    const folded = saved && key in saved ? !!saved[key] : window.innerWidth < 820;
-    panel.classList.toggle('folded', folded);
+    panel.classList.add('folded');
     const head = panel.querySelector('h3');
     if (!head) continue;
     head.setAttribute('role', 'button');
     head.setAttribute('tabindex', '0');
-    head.setAttribute('aria-expanded', String(!folded));
+    head.setAttribute('aria-expanded', 'false');
     const toggle = () => {
       head.setAttribute('aria-expanded', String(!panel.classList.toggle('folded')));
-      persist();
     };
     head.addEventListener('click', toggle);
     head.addEventListener('keydown', (e) => {
@@ -6385,6 +6370,12 @@ function openNotification(n) {
   // queue themselves.
   const sub = u.searchParams.get('admin');
   if (sub) adminSub = sub;
+  if (tab === 'artist' && u.searchParams.get('artist')) {
+    openArtistView(u.searchParams.get('artist'), {
+      asVisitor: true, artworkId: u.searchParams.get('art') || '',
+    });
+    return;
+  }
   if (tab) switchTab(tab);
   if (sub && tab === 'admin') showAdminSub(sub);
   if (profile) startWizard(profile);
@@ -10237,7 +10228,8 @@ function switchTab(name) {
   document.documentElement.classList.remove('route-artist');
   // Tour rooms and the public demo need neither the catalogue nor hidden Explore images.
   // A deliberate move to any working view restores the ordinary data path.
-  if (!invitationShowcase.eligible() || !['match', 'artist'].includes(name)) ensureCatalogueData();
+  const invitationPreview = invitationShowcase.eligible();
+  if (!invitationPreview || !['match', 'taste', 'artist'].includes(name)) ensureCatalogueData();
   const prev = analytics.tab();
   const seq = ++viewSeq;
   for (const v of VIEWS) {
@@ -10285,7 +10277,7 @@ function switchTab(name) {
   if (name === 'profile') building = renderProfile();
   if (name === 'gallery') building = renderGallery();
   if (name === 'saved') building = renderSaved();
-  if (name === 'taste') building = renderTaste();
+  if (name === 'taste' && !invitationPreview) building = renderTaste();
   if (name === 'studio') building = renderStudio();
   if (name === 'admin') building = renderAdmin();
   if (name === 'rooms') building = renderRoomsPage();
@@ -10465,7 +10457,12 @@ function init() {
   // Account readiness distinguishes invited visitors from returning artists.
   // Do not fetch unseen artwork behind the tour's small prepared illustrations.
   if (!invitationShowcase.eligible()) ensureCatalogueData();
-  else accountReady.then(() => { if (!invitationShowcase.eligible()) ensureCatalogueData(); });
+  else accountReady.then(() => {
+    if (!invitationShowcase.eligible()) {
+      ensureCatalogueData();
+      if (!$('taste-view').hidden) renderTaste().catch(() => {});
+    }
+  });
 
   // ?work=<id> opens that piece. Notification emails link straight to the work
   // someone commented on, and landing on Explore and asking them to find it
@@ -10711,9 +10708,9 @@ init();
 inviteIntroduction = createInviteIntroduction({
   getAccount, accountReady, openAuthPop,
   inAppNavigation: true,
-  prepare: (step) => {
-    const view = step === 'explore' ? 'gallery' : step.startsWith('match') ? 'match' : 'artist';
-    const preparing = invitationShowcase.prepare(step);
+  prepare: (step, interaction) => {
+    const view = step === 'explore' ? 'gallery' : step.startsWith('match') ? 'match' : step.startsWith('taste') ? 'taste' : 'artist';
+    const preparing = invitationShowcase.prepare(step, interaction);
     if ($(`${view}-view`).hidden) {
       switchTab(view);
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -10721,7 +10718,11 @@ inviteIntroduction = createInviteIntroduction({
     if (view === 'match' && invitationShowcase.eligible()) document.body.classList.remove('room-full');
     return preparing;
   },
-  onDismiss: () => { invitationShowcase.dismiss(); ensureCatalogueData(); },
+  onDismiss: () => {
+    const wasTastePreview = document.body.classList.contains('invitation-taste');
+    invitationShowcase.dismiss(); ensureCatalogueData();
+    if (wasTastePreview && !$('taste-view').hidden) renderTaste().catch(() => {});
+  },
 });
 void inviteIntroduction.init();
 

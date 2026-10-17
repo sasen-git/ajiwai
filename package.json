@@ -13,6 +13,7 @@
     "release": "node scripts/release.mjs",
     "test:release": "node scripts/test-release.mjs",
     "test:analytics": "node scripts/test-analytics-controller.mjs",
+    "test:admin-notifications": "node scripts/test-admin-notifications.mjs",
     "test:app-shell": "node scripts/test-app-shell.mjs",
     "test:auth": "node scripts/test-auth-controller.mjs",
     "test:auth-layout-browser": "node scripts/test-auth-layout-browser.mjs",

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { INVITATION_STEPS, invitationStep, invitationPath, createInviteIntroduction } from '../js/invite-introduction.js';
-import { invitationShowcaseKind, ROOM_ILLUSTRATION_NOTE } from '../js/invitation-showcase.js';
+import { invitationShowcaseKind, ROOM_ILLUSTRATION_NOTE, TASTE_EXAMPLE } from '../js/invitation-showcase.js';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log(`PASS ${name}`); };
@@ -77,13 +78,60 @@ test('tour routes are fixed local pages and reject arbitrary keys', () => {
   assert.equal(invitationStep('?invitation=https://elsewhere.test'), -1);
   assert.equal(invitationPath(-1), null);
 });
-test('three concise feature stops explain community filters and the gallery', () => {
-  assert.deepEqual(INVITATION_STEPS.map((s) => s.key), ['welcome', 'explore', 'match', 'match-analysis', 'match-results', 'storefront', 'ready']);
+test('four concise feature stops explain communities, matching, Tastemaker and the gallery', () => {
+  assert.deepEqual(INVITATION_STEPS.map((s) => s.key), ['welcome', 'explore', 'match', 'match-analysis', 'match-results', 'taste', 'taste-room', 'storefront', 'ready']);
   for (const word of ['Black', 'LGBTQ+', 'emerging', 'students', 'country']) {
     assert.ok(INVITATION_STEPS[1].copy.includes(word));
   }
   assert.ok(INVITATION_STEPS[1].copy.startsWith('Buyers can discover New York–based artists, Black artists, LGBTQ+ artists'));
+  assert.equal(INVITATION_STEPS[1].detail, 'Artists choose which details to share publicly.');
   assert.ok(INVITATION_STEPS.every((s) => (s.copy + s.detail).split(/\s+/).length < 55));
+  assert.equal(INVITATION_STEPS[0].label, '', 'the welcome starts with its title, without an extra invitation label');
+  assert.equal(INVITATION_STEPS[0].next, 'Quick tour');
+  assert.equal(INVITATION_STEPS.find(s => s.key === 'storefront').next, 'ready to get started?');
+  assert.equal(INVITATION_STEPS.at(-1).title, 'create my gallery');
+  assert.equal(INVITATION_STEPS.at(-1).nextIconOnly, true, 'signup keeps its accessible name with only an arrow visible');
+  assert.equal(INVITATION_STEPS.at(-1).next, 'create my gallery', 'finishing the tour is not described as skipping it');
+});
+test('Tastemaker has two concise choices with the supplied paintings and matching bedroom photos', () => {
+  const step = INVITATION_STEPS.find(s => s.key === 'taste');
+  const roomStep = INVITATION_STEPS.find(s => s.key === 'taste-room');
+  assert.equal(step.title, 'Learn my taste');
+  assert.ok(step.copy.includes('two parts') && step.copy.includes('What kind of art'));
+  assert.equal(step.detail, 'Select your preferred piece to continue.');
+  assert.equal(roomStep.title, 'Tune a room');
+  assert.ok(roomStep.copy.includes('A piece you love on its own might not be the one you’d choose for a room.'));
+  assert.equal(roomStep.next, 'see an example storefront gallery');
+  assert.equal(step.path, roomStep.path);
+  assert.equal(invitationShowcaseKind('?tab=taste&invitation=taste'), 'taste');
+  assert.equal(invitationShowcaseKind('?tab=taste&invitation=taste-room'), 'taste');
+  assert.equal(invitationShowcaseKind('?tab=taste'), null);
+  assert.equal(invitationShowcaseKind('?tab=gallery&invitation=taste'), null);
+  assert.deepEqual(TASTE_EXAMPLE.art.map(item => item.src.split('/').at(-1).split('?')[0]),
+    ['cat-still-life.webp', 'blue-still-life.webp']);
+  assert.deepEqual(TASTE_EXAMPLE.rooms.map(item => item.src.split('/').at(-1).split('?')[0]),
+    ['bedroom-original.webp', 'bedroom-floral.webp']);
+  assert.deepEqual(TASTE_EXAMPLE.rooms.map(({ width, height }) => [width, height]), [[800, 966], [800, 966]],
+    'Complete bedroom photos retain identical framing, not overlays of the Part 1 paintings');
+  assert.match(TASTE_EXAMPLE.roomCredit, /Camila Mae Navas/);
+  assert.match(TASTE_EXAMPLE.roomCredit, /variation.*illustration/i);
+});
+test('Tastemaker web copies are compact, versioned and preserve the full painting proportions', () => {
+  let total = 0;
+  for (const item of [...TASTE_EXAMPLE.art, ...TASTE_EXAMPLE.rooms]) {
+    const [path, query] = item.src.split('?');
+    assert.ok(path.startsWith('/assets/invitation/taste/'));
+    const bytes = readFileSync(new URL('..' + path, import.meta.url));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.equal(new URLSearchParams(query).get('v'), createHash('sha256').update(bytes).digest('hex').slice(0, 8));
+    assert.ok(bytes.length < 125000, `One image stays under 125KB: ${path}`);
+    assert.equal(item.width, 800);
+    total += bytes.length;
+  }
+  assert.ok(total < 400000, `Four images, not megabyte originals: ${total}`);
+  for (const [i, ratio] of [2580 / 2384, 4574 / 3676].entries()) {
+    assert.ok(Math.abs(TASTE_EXAMPLE.art[i].width / TASTE_EXAMPLE.art[i].height - ratio) < 0.001);
+  }
 });
 test('room beats share a page and gallery routing is restricted to the demo invitation', () => {
   assert.equal(INVITATION_STEPS[2].path, INVITATION_STEPS[3].path);

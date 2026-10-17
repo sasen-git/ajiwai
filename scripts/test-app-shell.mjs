@@ -2,6 +2,7 @@
 // initial route, the URL a view switch leaves behind, and room-full mode.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const test = (name, fn) => {
   try {
@@ -197,6 +198,81 @@ test('only a visible visitor-facing artist view enters room-full mode', () => {
   for (const view of VIEWS.filter((v) => v !== 'artist')) {
     assert.equal(isRoomFull(view, false), false, `${view} must not enter room-full mode`);
   }
+});
+
+// Exercise the real Backstage disclosure wiring without booting the full app.
+const appSource = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+const foldSource = appSource.slice(appSource.indexOf('function wireAnalyticsFolds()'), appSource.indexOf('\nfunction renderAdmin()'));
+assert.ok(foldSource.includes('querySelectorAll'), 'analytics disclosure function must be found');
+const panelIds = ['an-cities', 'an-pages', 'an-clicks', 'an-onboarding', 'an-trans'];
+function analyticsPanels(width) {
+  const panels = panelIds.map((id) => {
+    const classes = new Set();
+    const head = {
+      attrs: {}, events: {},
+      setAttribute(name, value) { this.attrs[name] = value; },
+      addEventListener(name, fn) { this.events[name] = fn; },
+    };
+    return {
+      head,
+      querySelector: (selector) => selector === 'h3' ? head : { id },
+      classList: {
+        add: (name) => classes.add(name),
+        contains: (name) => classes.has(name),
+        toggle(name, force = !classes.has(name)) {
+          if (force) classes.add(name); else classes.delete(name);
+          return force;
+        },
+      },
+    };
+  });
+  runInNewContext(`${foldSource}\nwireAnalyticsFolds();`, {
+    document: { querySelectorAll: () => panels },
+    window: { innerWidth: width },
+    // A returning admin's old expanded preferences must not override the default.
+    localStorage: {
+      getItem: () => JSON.stringify(Object.fromEntries(panelIds.map((id) => [id, false]))),
+      setItem() { throw new Error('fold preferences must not persist across page loads'); },
+    },
+    AN_FOLD_KEY: 'aj_anfold',
+  });
+  return panels;
+}
+
+test('all five analytics breakdowns are collapsed in the initial HTML', () => {
+  const html = readFileSync(new URL('../app.html', import.meta.url), 'utf8');
+  const panels = [...html.matchAll(/<div class="an-panel([^"]*)">/g)];
+  assert.equal(panels.length, 5);
+  assert.ok(panels.every((p) => p[1].trim() === 'folded'));
+});
+
+test('desktop and phone analytics start collapsed even with saved expanded preferences', () => {
+  for (const width of [320, 390, 1280]) {
+    for (const panel of analyticsPanels(width)) {
+      assert.equal(panel.classList.contains('folded'), true);
+      assert.equal(panel.head.attrs['aria-expanded'], 'false');
+      assert.equal(panel.head.attrs.role, 'button');
+      assert.equal(panel.head.attrs.tabindex, '0');
+    }
+  }
+});
+
+test('analytics panels still expand independently by click, Enter and Space', () => {
+  const [panel, other] = analyticsPanels(1280);
+  panel.head.events.click();
+  assert.equal(panel.classList.contains('folded'), false);
+  assert.equal(panel.head.attrs['aria-expanded'], 'true');
+  let prevented = 0;
+  panel.head.events.keydown({ key: 'Enter', preventDefault() { prevented += 1; } });
+  assert.equal(panel.classList.contains('folded'), true);
+  assert.equal(panel.head.attrs['aria-expanded'], 'false');
+  panel.head.events.keydown({ key: ' ', preventDefault() { prevented += 1; } });
+  assert.equal(prevented, 2);
+  assert.equal(panel.classList.contains('folded'), false);
+  assert.equal(panel.head.attrs['aria-expanded'], 'true');
+  assert.equal(other.classList.contains('folded'), true);
+  panel.head.events.click();
+  assert.equal(panel.head.attrs['aria-expanded'], 'false');
 });
 
 console.log('app-shell rules OK');

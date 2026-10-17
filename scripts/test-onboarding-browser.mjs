@@ -102,7 +102,7 @@ async function scenario(width, role) {
   check(`${width}: artist invitation is explicit`, await page.locator('#ii-copy').textContent() === 'You have been invited as an artist.');
   check(`${width}: invitation is scrubbed before touring`, !page.url().includes('invite='));
   await page.screenshot({ path: join(output, `${width}-${role}-intro-home.png`) });
-  check(`${width}: welcome offers a clear direct signup action`, await page.locator('#ii-skip').innerText() === 'create my gallery');
+  check(`${width}: welcome offers a clear direct signup action`, await page.locator('#ii-skip').innerText() === 'skip to making my gallery');
   if (role === 'artist') {
     await page.locator('#ii-next').click();
     await page.locator('#invite-introduction[data-step="explore"]').waitFor();
@@ -124,6 +124,19 @@ async function scenario(width, role) {
     await page.locator('#invite-introduction[data-step="match-analysis"]').waitFor();
     await page.locator('#invite-introduction[data-step="match-results"]').waitFor();
     await page.locator('#ii-next').click();
+    await page.locator('#invite-introduction[data-step="taste"]').waitFor();
+    await page.locator('#ii-taste-showcase[data-state="ready"]').waitFor();
+    check(`${width}: Tastemaker starts with two artwork choices before signup`,
+      await page.locator('.ii-taste-choice').count() === 2 && uid === null
+      && (await page.locator('#ii-copy').innerText()).includes('Tastemaker has two parts'));
+    await page.locator('.ii-taste-choice').first().click();
+    await page.locator('#invite-introduction[data-step="taste-room"]').waitFor();
+    await page.locator('#ii-taste-showcase[data-state="ready"]').waitFor();
+    check(`${width}: the second choice teaches taste in a space without creating an account`,
+      await page.locator('.ii-taste-space').count() === 2 && uid === null);
+    await page.locator('.ii-taste-choice').last().click();
+    await page.locator('#ii-taste-showcase[data-state="complete"]').waitFor();
+    await page.locator('.ii-taste-action #ii-next').click();
     await page.locator('#invite-introduction[data-step="storefront"]').waitFor();
     await page.locator('#av-feat-0 img[data-frame]').waitFor();
     check(`${width}: gallery visit never impersonates the demo artist`, await page.evaluate(() => sessionStorage.getItem('ajw_demo')) === null);

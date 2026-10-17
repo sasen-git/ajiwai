@@ -30,6 +30,34 @@ export const ROOM_NARROW = '(max-width: 720px)';
 export const DEMO_VANGOGH_BANNER = 'd_vangogh-landscape-wheat';
 const DEMO_VANGOGH_BANNER_SRC = '/assets/Vangogh_Landscape_Wheat.webp';
 
+// One curation for the public demo, invitation tour and room editor. Keep these
+// tied to artwork ids, not grid order, so a rehang never changes a piece's frame.
+export const DEMO_VANGOGH_FRAMES = Object.freeze({
+  'vg-starry-night': 'u_15',
+  'vg-sunflowers': 'u_16',
+  'vg-cafe-terrace': 'sw_001',
+  'vg-irises': 'wood-ash',
+  'vg-wheatfield-cypresses': 'wood-honey',
+  'vg-almond-blossom': 'wood-birch',
+  'vg-starry-rhone': 'u_17',
+  'vg-wheatfield-crows': 'wood-ebony',
+  'vg-potato-eaters': 'wood-walnut',
+  'vg-la-berceuse': 'sw_036',
+  'vg-shoes': 'wood-oak',
+  'vg-roses': 'sw_037',
+  'vg-self-portrait-straw-hat': 'rp_2',
+  'vg-red-vineyard': 'wood-mahogany',
+});
+
+export function demoFrameDefaults(studio = {}) {
+  const frames = { ...DEMO_VANGOGH_FRAMES, ...studio.frames };
+  const featured = studio.featuredList?.length ? studio.featuredList
+    : studio.featured ? [{ id: studio.featured }] : [];
+  return { ...studio, frames, featuredList: featured.map(item => ({
+    ...item, frame: item.frame || frames[item.id] || '',
+  })) };
+}
+
 // Real storefront banners are R2 media ids. The demo cannot write to a real
 // account, so its editor may keep a resized image in sessionStorage as a data
 // URL instead. Only the image formats accepted by the upload control bypass
