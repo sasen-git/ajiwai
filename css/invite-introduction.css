@@ -22,7 +22,8 @@
 #invite-introduction button:active { background: var(--line); }
 #invite-introduction button:focus-visible { outline: 2px solid var(--logo-cobalt, #0000f6); outline-offset: 2px; }
 #invite-introduction button:disabled { opacity: .5; cursor: default; }
-#invite-introduction #ii-back[hidden], #invite-introduction #ii-skip[hidden] { display: none; }
+#invite-introduction #ii-back[hidden], #invite-introduction #ii-skip[hidden], #invite-introduction #ii-next[hidden] { display: none; }
+#ii-loading { font-size: 14px; color: var(--accent-ink); padding: 12px 0; }
 #invite-introduction #ii-close { min-width: 44px; margin: -12px -12px -8px 0; font: 25px/1 Georgia, serif; color: var(--accent-ink, #646464); }
 #ii-progress { color: var(--accent-ink, #646464); font-size: 11px; flex: 1; white-space: nowrap; }
 #invite-introduction #ii-back { font-size: 23px; padding-left: 0; min-width: 44px; }
@@ -73,18 +74,17 @@
 #match-view.ii-room-preview > :not(#ii-showcase) { display: none; }
 #match-view.ii-room-preview { padding-bottom: 0; }
 body.invitation-showcase main > [hidden] { display: none; }
-#artist-view:has(.ii-showcase-storefront) { background: none; padding: 0; margin: 0; }
 #ii-showcase { max-width: 760px; margin: 20px auto; color: var(--ink); }
 .invitation-intro #ii-showcase { margin-left: 0; margin-right: 410px; }
 .ii-scene-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 16px; margin: 0 0 12px; }
 .ii-scene-heading span:last-child { color: var(--accent-ink); font-size: 13px; font-style: italic; }
-.ii-room-photo { position: relative; aspect-ratio: 1453 / 1082; border-radius: 14px; overflow: hidden; background: var(--line); }
+.ii-room-photo { position: relative; aspect-ratio: 3 / 2; border-radius: 14px; overflow: hidden; background: var(--line); }
 .ii-room-image, .ii-room-base { display: block; width: 100%; height: 100%; }
 .ii-measure { position: absolute; top: 53%; left: 5%; width: 90%; height: 14px;
   border: solid white; border-width: 0 1px; color: white; filter: drop-shadow(0 1px 2px #333); }
 .ii-measure::before { content: ''; position: absolute; top: 6px; width: 100%; border-top: 1px solid white; }
 .ii-measure span { position: absolute; left: 50%; transform: translate(-50%, -26px); font: 14px Georgia, serif; }
-.ii-wall-space { position: absolute; left: 35%; top: 10%; width: 30%; height: 32.2%;
+.ii-wall-space { position: absolute; left: 67.66%; top: 18.27%; width: 18.12%; height: 30.91%;
   border: 1px dashed white; box-shadow: 0 0 0 1px #0002; }
 .ii-space-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); white-space: nowrap;
   background: #fffE; color: var(--ink); padding: 5px 8px; border-radius: 4px; font-size: 12px; }
@@ -100,10 +100,10 @@ body.invitation-showcase main > [hidden] { display: none; }
 [data-phase="1"] .ii-palette i:nth-child(3) { animation-delay: .4s; }
 [data-phase="1"] .ii-palette i:nth-child(4) { animation-delay: .6s; }
 [data-phase="1"] .ii-palette i:nth-child(5) { animation-delay: .8s; }
-.ii-hung-art { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  padding: 4px; background: #66503a; box-shadow: 2px 3px 6px #0005; }
+.ii-hung-art { position: absolute; opacity: 0; pointer-events: none; clip-path: inset(0 100% 0 0);
+  transition: opacity .4s ease, clip-path 1s ease; }
 .ii-hung-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
-[data-phase="2"] .ii-hung-art { display: block; }
+[data-phase="2"]:not(.ii-show-empty) .ii-hung-art { opacity: 1; clip-path: inset(0); }
 [data-phase="2"] :is(.ii-measure, .ii-space-label) { display: none; }
 [data-phase="2"] .ii-wall-space { border-color: transparent; box-shadow: none; }
 .ii-room-steps { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; margin: 0; list-style: none;
@@ -121,6 +121,16 @@ body.invitation-showcase main > [hidden] { display: none; }
 .ii-work:focus-visible, .ii-live-link:focus-visible { outline: 2px solid var(--logo-cobalt); outline-offset: 3px; }
 .ii-selection, .ii-example-note, .ii-image-error { font-size: 13px; line-height: 1.45; margin: 12px 0; }
 .ii-example-note { color: var(--accent-ink); }
+.ii-credit { font-size: 11px; line-height: 1.5; color: var(--accent-ink); }
+.ii-compare { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink); font: 14px Georgia, serif; cursor: pointer; }
+.ii-compare:hover { background: var(--bg); border-color: var(--accent-ink); }
+.ii-compare:active { background: var(--line); }
+.ii-compare:focus-visible { outline: 2px solid var(--logo-cobalt); outline-offset: 3px; }
+.ii-loading-line { width: 120px; height: 2px; background: var(--line); overflow: hidden; }
+.ii-loading-line::after { content: ''; display: block; height: 100%; background: var(--accent-ink); transform-origin: left;
+  animation: ii-analyse 2s ease-out both; }
+@keyframes ii-analyse { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .ii-live-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: 14px; text-underline-offset: 4px; }
 .ii-live-link:hover { color: var(--accent-ink); }
 .ii-gallery-picture { display: block; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
@@ -131,6 +141,10 @@ body.invitation-showcase main > [hidden] { display: none; }
   .invitation-intro #ii-showcase { margin: 12px auto 0; }
   .invitation-showcase #invite-introduction { position: relative; inset: auto; width: 100%; margin: 16px auto 24px; }
   .invitation-showcase .ii-card { max-height: none; box-shadow: 0 5px 24px #0001; }
+  /* Full visitor gallery, with guidance between its first painting and grid.
+     No floating bubble covers the artwork on a phone. */
+  .invitation-gallery #invite-introduction { position: relative; inset: auto; width: min(390px, 100%); margin: 24px auto; }
+  .invitation-gallery .ii-card { max-height: none; }
   .ii-scene-heading { font-size: 15px; margin-bottom: 8px; }
   .ii-room-steps { font-size: 13px; }
   .ii-work { padding: 5px; font-size: 12px; }
@@ -140,5 +154,6 @@ body.invitation-showcase main > [hidden] { display: none; }
   .ii-gallery-picture img { height: 430px; object-fit: contain; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-phase="1"] .ii-analysis, [data-phase="1"] .ii-palette i { animation: none; }
+  [data-phase="1"] .ii-analysis, [data-phase="1"] .ii-palette i, .ii-loading-line::after { animation: none; }
+  .ii-hung-art { transition: none; }
 }

@@ -13,7 +13,7 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 | Domain | Source | UI consequence |
 |---|---|---|
 | Signup scope | Sasen's October 16, 2026 implementation/deployment request supersedes the earlier mini-tour request | Optional public introduction, essential questions, agreement, then one photo plus price with no second signed-in tour |
-| Public introduction | Sasen's revised QR journey, community-discovery emphasis and October 16 lightweight-preview request | Homepage first, three feature stops including a staged room example and captured gallery, then optional account creation; no timed page changes |
+| Public introduction | Sasen's revised QR journey and latest automatic-analysis/full-gallery request | Homepage first, real community filters, homepage room reveal, full Van Gogh gallery, then optional signup; only the two-second sample analysis advances automatically |
 | Invite permissions | `functions/lib/invites.js`, `functions/api/profile.js` | Existing one-use and buyer-only grants remain enforced |
 | Agreement | `js/terms-text.js`, `functions/api/profile.js` | Exact clauses, initially unticked; required acceptance and evidence before upload |
 | Publication and billing | Sasen's explicit “Public immediately; checkout after selling details are ready” decision; `functions/lib/first-artwork.js`, `js/listing-readiness.js` | First-piece publication is an explicit act; autosave stays private. Checkout separately requires size, shipping origin and active payouts |
@@ -36,7 +36,7 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 | Room customization | `js/storefront-controller.js` | Same worktable for real artists and demo; native disclosures, shared wall/frame study, existing full visitor preview | Mobile editing, preview return, failed save, discard protection and saved visitor state |
 | Tour | `js/welcome-tour-controller.js` | Artist/buyer; existing one-time flag | Tour suite; onboarding browser test |
 | Public invitation | `js/invite-arrival.js`, `js/invite-introduction.js` | Shared non-modal companion on home, Explore, Match My Room and public demo storefront | Introduction unit/browser suites; phone onboarding exercise |
-| Invitation showcase | `js/invitation-showcase.js` | Tour-only room illustration and responsive capture of the canonical Van Gogh visitor view; explicit links to real tools | Introduction browser checks; reproducible local capture script |
+| Invitation showcase | `js/invitation-showcase.js` | Credited homepage room illustration; canonical full Van Gogh visitor renderer with a display-only first-frame default | Introduction browser checks, timer cancellation, stale-gallery checks |
 | Community discovery | `js/discovery-controller.js`, `js/discovery-filters.js`, `functions/lib/discovery.js` | Public native selects, same predicates for artists and artwork; existing public serializers | Real-handler privacy/pagination tests; phone and desktop state-matrix checks |
 
 ## Flow and recovery
@@ -46,31 +46,28 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   address bar and retained in this tab's session storage. It is not validated
   or consumed by touring; the existing authentication endpoint owns that gate.
 - A white, non-modal welcome companion leaves the homepage visible. Next visits
-  actual Explore, a Match My Room illustration, and a captured Van Gogh
-  storefront preview. This does not create a demo account. Back, skip to signup and a
-  dismiss control remain available; pages never advance on a timer.
-- The room illustration has three user-controlled beats on the same route:
-  measurement, example analysis, and example matches. Refresh and browser Back
-  preserve the beat. It never loads the detector, uploads a photo, modifies a
-  working room or writes a saved project. Its three museum examples are compiled
-  with the existing colour/size scorer and labelled not for sale; their prices
-  are illustrative. Choosing one changes only the illustration. Palette motion
-  is finite and disabled with reduced motion; no fake percentage or hidden wait.
-- The Van Gogh tour preview uses responsive screenshots generated from the real
-  local visitor renderer with its built-in demo defaults, not parallel storefront
-  markup or a visitor's per-tab customizations. It avoids fetching the
-  full Van Gogh artwork set. The interactive gallery and real room tool remain
-  one explicit link away, retaining the tab's invitation. Real accounts and visits
-  without an invitation keep the ordinary live views. Failed preview images show
-  a readable recovery message and never block signup or the next tour step.
-- On phones, showcase guidance follows the image in natural document flow rather
-  than floating across it. Desktop retains the shared floating companion. Exiting
-  the room example restores the untouched workspace; a dismissed gallery preview
-  remains clearly labelled with its interactive-gallery link.
-- Rebuild captures with `node scripts/build-invitation-previews.mjs` (source
-  server at localhost:8642) after changing the demo's canonical presentation.
-  The script uses the real local renderer and public-domain catalogue, stubs
-  account/API data, and writes only generated assets and example metadata.
+  actual Explore, a Match My Room illustration, and the full Van Gogh visitor
+  storefront. This does not create a demo account. Back, skip and dismiss remain.
+- The room reuses `img5` from `hero/hero-data.json`, including its original credit,
+  empty room, aligned art overlay and palette. It never loads the detector,
+  uploads a photo, modifies a working room or writes a saved project. It is
+  explicitly an illustration, not a real-time match, price or purchasable listing.
+  After the prepared images decode (with a five-second failure bound), analysis
+  lasts two seconds and automatically reveals art. No Next click is needed.
+  Back/skip/dismiss cancel that transition, including pending preparation.
+  Results replace the intermediate history entry; Back returns to measurement.
+  Refresh during analysis restarts the brief example. Reduced motion removes
+  palette/loading/wipe animation without changing access or navigation.
+- The full gallery uses `js/storefront-controller.js`, including its normal
+  pagination, visitor dressing and artwork interactions. Its first featured
+  painting gets a gold display frame only when it has no frame; this presentation
+  default never rewrites saved demo choices. The demo does not need the unrelated
+  liked-art catalogue. A late gallery response cannot supersede Back or signup.
+  Historical gallery captures are no longer used in the tour.
+- On phones, room guidance follows the picture and gallery guidance follows the
+  first framed painting in natural flow, never covering either. Analysis brings
+  the room onscreen so the reveal can be seen. Exiting the room example restores
+  the untouched workspace; dismissing gallery guidance leaves the live page.
 - Community, career-stage and country filters are available publicly in Explore.
   The introduction explains them and its “try” action focuses the actual controls.
   Identity matches require exact self-selected values with `vis = show`; private,
@@ -108,8 +105,9 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 - Feature-to-feature introduction navigation stays inside the existing app
   document, reusing loaded modules and images. Back and refresh still resolve the
   explicit step URL; the homepage remains its own document. Newly entered views
-  start at the top. No delay or animation blocks Next, Back, skip or sign-in.
-- Cold room/gallery previews defer the ordinary catalogue and hidden Explore
+  start at the top. Back, skip and sign-in never wait for an animation. Only the
+  sample analysis replaces Next with its brief automatic transition.
+- Cold room/gallery introduction views defer the ordinary catalogue and hidden Explore
   artwork until the visitor leaves the preview for a working view. Explore
   retains its full catalogue and real filters, but invitation images beyond the
   first six load only as they approach the viewport. The homepage warms the
@@ -126,6 +124,9 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
   not enrolled. Reload resumes the earliest unfinished required step.
 - Role and each essential answer save before moving forward. Pending requests
   disable duplicate actions; errors preserve input and expose a retry.
+- Fresh compact artist signup suggests United States and New York, NY. Both
+  native dropdowns remain editable. Existing saved locations, in-progress answers
+  and deliberately cleared fields are never replaced by those suggestions.
 - Back preserves answers within the current wizard. Only confirmed steps are
   promised to survive reload. Private dates are not copied to browser storage.
 - The existing agreement remains visible and explicit. Finishing setup records
@@ -403,3 +404,22 @@ its earlier “coming next” qualifier has been removed.
   not a physical iPhone keyboard test; Safari device acceptance remains needed.
   These are pre-release checks; deployment is tracked separately by the release
   commit and production verification.
+
+### Invitation refinements, October 16, 2026
+
+- The homepage's credited yellow-sofa empty/art pair now illustrates matching.
+  Analysis advances automatically after two seconds, with Back/skip/dismiss
+  cancellation, bounded image loading, reduced motion and a before/after button.
+  The full canonical Van Gogh visitor page replaces the capture, with a gold
+  first display frame and phone guidance below the painting. No demo settings
+  are saved and no real invitation is consumed by the introduction.
+- Fresh compact signup suggests editable United States and New York, NY.
+  Saved answers and a city deliberately cleared while using Back are retained.
+- 143 public-introduction, 142 phone-onboarding, 68 sign-in-layout and 51 community-discovery Chromium
+  browser checks passed. Phone and desktop screenshots were reviewed. The
+  introduction checks include automatic timing, failed imagery, cancellation,
+  stale gallery responses, same-document navigation and a real framed gallery.
+- Design lint has zero errors and the same 18 token-reference warnings. The
+  strict static audit retains the same 195 legacy finding identities, with no
+  new findings; evidence is `/tmp/ajiwai-tour-refinement-audit.json`. It is not
+  a clean project-wide audit. Physical iPhone Safari remains a device check.

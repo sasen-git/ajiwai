@@ -10235,7 +10235,7 @@ function switchTab(name) {
   // The pre-paint hint has done its job the moment anything switches views;
   // leaving it on would keep Match My Room hidden when someone navigates to it.
   document.documentElement.classList.remove('route-artist');
-  // Captured tour scenes need neither the catalogue nor hidden Explore images.
+  // Tour rooms and the public demo need neither the catalogue nor hidden Explore images.
   // A deliberate move to any working view restores the ordinary data path.
   if (!invitationShowcase.eligible() || !['match', 'artist'].includes(name)) ensureCatalogueData();
   const prev = analytics.tab();
@@ -10325,8 +10325,8 @@ function init() {
     // loading rather than as landing somewhere unintended.
     switchTab('artist');
     accountReady.then(() => {
-      // The invitation has a small captured gallery, not all the full-size
-      // museum images. Normal visits and existing accounts use the live room.
+      // The invitation coordinator opens the same live room with its guide.
+      // Avoid a second concurrent render on cold entry.
       if (!invitationShowcase.eligible()) openArtistView(route.artist, { asVisitor: true, artworkId: route.artwork });
     });
   } // a shared room or artwork link walks straight into visitor view
@@ -10701,7 +10701,11 @@ accountReady.then(() => {
   }
 });
 
-const invitationShowcase = createInvitationShowcase({ getAccount });
+const invitationShowcase = createInvitationShowcase({ getAccount,
+  openStorefront: (isCurrent) => openArtistView('demo-vangogh', {
+    asVisitor: true, arrive: false, invitation: true, isCurrent,
+  }),
+});
 init();
 
 inviteIntroduction = createInviteIntroduction({
@@ -10709,14 +10713,13 @@ inviteIntroduction = createInviteIntroduction({
   inAppNavigation: true,
   prepare: (step) => {
     const view = step === 'explore' ? 'gallery' : step.startsWith('match') ? 'match' : 'artist';
-    invitationShowcase.prepare(step);
+    const preparing = invitationShowcase.prepare(step);
     if ($(`${view}-view`).hidden) {
       switchTab(view);
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-    // switchTab uses the real artist-view layout; the captured preview remains
-    // on the standard shell, even when reached without a document reload.
-    if (invitationShowcase.eligible()) document.body.classList.remove('room-full');
+    if (view === 'match' && invitationShowcase.eligible()) document.body.classList.remove('room-full');
+    return preparing;
   },
   onDismiss: () => { invitationShowcase.dismiss(); ensureCatalogueData(); },
 });

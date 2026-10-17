@@ -734,6 +734,11 @@ export function createProfileController({
     const a = getAccount();
     const artist = a.roles.includes('artist');
     const draft = wiz.quickDraft;
+    // Defaults are suggestions for a fresh invitation, never replacements for
+    // saved answers or an intentionally cleared field while going Back.
+    const freshLocation = !draft.artist && !a.city && !a.country;
+    const city = draft.artist?.city ?? (freshLocation ? 'New York, NY' : a.city);
+    const country = draft.artist?.country ?? (freshLocation ? 'United States' : a.country);
     const steps = [{
       key: 'name', title: 'What should we call you?',
       sub: artist ? 'The name visitors will see beside your work. You can change it later.' : 'The name you would like to use here.',
@@ -746,7 +751,7 @@ export function createProfileController({
       key: 'artist', title: 'A few essentials',
       sub: 'Where you make your work, and your date of birth for age verification.',
       html: `<div class="fld"><label for="join-country">Where you make your work</label>
-        ${locationHtml({ id: 'join', compact: true, value: [draft.artist?.city ?? a.city, draft.artist?.country ?? a.country].filter(Boolean).join(', ') })}</div>
+        ${locationHtml({ id: 'join', compact: true, value: [city, country].filter(Boolean).join(', ') })}</div>
         <div class="fld"><label for="join-dob">Date of birth</label><input id="join-dob" type="date" autocomplete="bday" value="${esc(draft.artist?.dob ?? a.dob)}" required aria-describedby="join-age-note">
         <p class="wz-hint" id="join-age-note">Kept private. You must be at least 13 to use ajiwai.</p></div>`,
       mount: () => wireLocation('join'),

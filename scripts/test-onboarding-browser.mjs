@@ -122,11 +122,10 @@ async function scenario(width, role) {
     await page.screenshot({ path: join(output, `${width}-intro-match.png`) });
     await page.locator('#ii-next').click();
     await page.locator('#invite-introduction[data-step="match-analysis"]').waitFor();
-    await page.locator('#ii-next').click();
     await page.locator('#invite-introduction[data-step="match-results"]').waitFor();
     await page.locator('#ii-next').click();
     await page.locator('#invite-introduction[data-step="storefront"]').waitFor();
-    await page.locator('#artist-view .ii-gallery-picture').waitFor();
+    await page.locator('#av-feat-0 img[data-frame]').waitFor();
     check(`${width}: gallery visit never impersonates the demo artist`, await page.evaluate(() => sessionStorage.getItem('ajw_demo')) === null);
     await page.screenshot({ path: join(output, `${width}-intro-storefront.png`) });
     await page.locator('#ii-next').click();
@@ -158,11 +157,17 @@ async function scenario(width, role) {
   check(`${width}: failed save preserves entered name`, await page.locator('#join-name').inputValue() === 'Mika Test');
   await page.locator('#wz-next').click();
   if (role !== 'buyer') {
+    check(`${width}: fresh signup suggests editable USA and New York`,
+      await page.locator('#join-country').inputValue() === 'United States'
+      && await page.locator('#join-city').inputValue() === 'New York, NY');
     await page.locator('#join-country').selectOption('Canada');
     await page.locator('#join-city').selectOption('Other');
     await page.locator('#join-citytext').fill('A small town');
     await page.locator('#join-country').selectOption('United States');
     check(`${width}: changing country clears stale city`, await page.locator('#join-city').inputValue() === '');
+    await page.locator('#join-back').click();
+    await page.locator('#wz-next').click();
+    check(`${width}: Back does not reapply New York to a deliberately cleared city`, await page.locator('#join-city').inputValue() === '');
     await page.locator('#join-city').selectOption('New York, NY');
     check(`${width}: country and city are native accessible dropdowns`, await page.getByRole('combobox', { name: 'Country', exact: true }).count() === 1
       && await page.getByRole('combobox', { name: 'City', exact: true }).count() === 1);

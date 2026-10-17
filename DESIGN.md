@@ -118,25 +118,26 @@ of the profile controller, not a second profile editor. See `UX-CONTRACT.md`.
 
 Before account creation, an invitation opens on the actual homepage with a
 small white companion bubble. It then accompanies three feature stops: the real
-Explore filters, an illustrated room example, and a captured demo storefront.
+Explore filters, an illustrated room example, and the full demo storefront.
 Use the existing Romla/Georgia hierarchy,
 neutral paper, thin grey navigation arrows, and cobalt only for the welcome
 wordmark treatment and focus. Keep the bubble low on phones, leave the page
-visible, and make movement deliberate: Next, Back, skip, or browse freely.
+visible, and make movement deliberate: Next, Back, skip, or browse freely. The
+sample room's two-second analysis is the only automatic intermediate step.
 The shared `css/invite-introduction.css` owns this one public companion variant;
 it does not restyle the signed-in tour, Studio or storefront. Its layer sits
 below sign-in, and gentle arrival motion disappears with reduced motion.
 
-The invitation's lightweight showcase is an intentional exception to live-page
-rendering, requested for mobile speed. Its room example has three deliberate
-beats: measure, analyse, and find art. One prepared room and a fine ruler carry
-the sequence; palette colours fade in once, never as an endless fake job.
-On phones, this companion sits below the image in natural document flow so it
-cannot cover the examples. The gallery uses responsive captures of the actual
-Van Gogh visitor view, with an explicit link to the interactive version. Label
-both previews honestly and keep museum works and example prices distinct from
-live listings. `js/invitation-showcase.js` owns this tour-only variant; it must
-not replace the working Match My Room tool or the canonical storefront renderer.
+The invitation's room showcase reuses the homepage's credited yellow-sofa room
+and its aligned artwork overlay. Measurement leads to a two-second illustrative
+analysis, then automatically reveals the painting with a gentle wipe. Offer an
+explicit empty-wall/art comparison. Never present this as a live recommendation
+or a listing for sale; reduced motion keeps the transition still.
+On phones, the companion follows the example in natural document flow. The
+Van Gogh stop uses the full canonical visitor renderer, with its first painting
+in a gold display frame and guidance after that painting, never covering it.
+`js/invitation-showcase.js` coordinates this tour-only variant without changing
+the working Match My Room tool, saved rooms, or demo canon.
 Feature stops reuse the loaded application instead of flashing through document
 reloads. Keep the initial gentle arrival separate from brief subsequent fades;
 never stack them, wait for a decorative animation, or warm unseen full-size

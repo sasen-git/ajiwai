@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { INVITATION_STEPS, invitationStep, invitationPath, createInviteIntroduction } from '../js/invite-introduction.js';
 import { invitationShowcaseKind } from '../js/invitation-showcase.js';
-import { ROOM_EXAMPLE } from '../js/invitation-example-data.js';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log(`PASS ${name}`); };
@@ -85,7 +84,7 @@ test('three concise feature stops explain community filters and the gallery', ()
   }
   assert.ok(INVITATION_STEPS.every((s) => (s.copy + s.detail).split(/\s+/).length < 55));
 });
-test('room beats share a page and screenshot routing is restricted to the demo invitation', () => {
+test('room beats share a page and gallery routing is restricted to the demo invitation', () => {
   assert.equal(INVITATION_STEPS[2].path, INVITATION_STEPS[3].path);
   assert.equal(INVITATION_STEPS[3].path, INVITATION_STEPS[4].path);
   assert.equal(invitationShowcaseKind('?tab=match&invitation=match-analysis'), 'room');
@@ -94,21 +93,18 @@ test('room beats share a page and screenshot routing is restricted to the demo i
     assert.equal(invitationShowcaseKind(search), null);
   }
 });
-test('example assets retain honest museum attribution, budget and calibrated size constraints', () => {
-  assert.equal(ROOM_EXAMPLE.matches.length, 3);
-  assert.ok(ROOM_EXAMPLE.palette.every((color) => /^rgb\(/.test(color)));
-  const catalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.meta.url))).works;
-  for (const work of ROOM_EXAMPLE.matches) {
-    const original = catalog.find((w) => w.id === work.id);
-    assert.equal(original.forSale, false);
-    assert.equal(original.license, 'public-domain');
-    assert.equal(original.source, work.source);
-    assert.ok(work.price <= ROOM_EXAMPLE.criteria.budget);
-    assert.ok(Math.abs(work.fit.effW - 100) <= 25 && Math.abs(work.fit.effH - 80) <= 20);
-    assert.ok(readFileSync(new URL('..' + work.image, import.meta.url)).length < 35000);
+test('homepage reveal reuses a credited lightweight room and aligned artwork pair', () => {
+  const room = JSON.parse(readFileSync(new URL('../hero/hero-data.json', import.meta.url))).rooms.find((r) => r.id === 'img5');
+  assert.ok(room.credit.full.includes('The Modern House'));
+  assert.equal(room.aspect, 1.5);
+  assert.equal(room.palette.length, 5);
+  let size = 0;
+  for (const asset of [room.empty, room.overlays[0].img]) {
+    size += readFileSync(new URL('../hero/assets/' + asset.split('?')[0], import.meta.url)).length;
   }
-  assert.ok(readFileSync(new URL('../assets/invitation/room.webp', import.meta.url)).length < 60000);
-  assert.ok(readFileSync(new URL('../assets/invitation/storefront-phone.jpg', import.meta.url)).length < 120000);
+  assert.ok(size < 200000, `Visible pair must stay lightweight: ${size} bytes`);
+  assert.ok(room.overlays[0].rect.every((n) => n > 0 && n < 1));
+  assert.ok(INVITATION_STEPS[4].detail.includes('not a live recommendation'));
 });
 test('constructing the introduction has no side effects', () => {
   assert.deepEqual(Object.keys(createInviteIntroduction()), ['init', 'dismiss']);

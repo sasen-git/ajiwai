@@ -279,7 +279,8 @@ export function createStorefrontController(runtime) {
   }
 
   async function openArtistView(artistId, { asVisitor = null, arrive = true,
-    dressed: forceDressed = false, studioOverride = null, artworkId = '' } = {}) {
+    dressed: forceDressed = false, studioOverride = null, artworkId = '',
+    invitation = false, isCurrent = () => true } = {}) {
     // Vincent's room is the demo: same renderer, different sources. Works come
     // from the static dataset, the dressing from demoStudio(), and pieces open
     // through openDemoWork so no buy button ever appears on a museum classic.
@@ -361,7 +362,10 @@ export function createStorefrontController(runtime) {
         reviews = await (await fetch(`/api/reviews?of=${encodeURIComponent(artistId)}`)).json();
       } catch { /* the stars line simply stays absent */ }
     }
-    await catalogReady;   // the liked-pieces grid below still reads state.catalog
+    // Demo has no liked-pieces section. Do not fetch the unrelated catalogue
+    // merely to show its real visitor page during the invitation.
+    if (!isDemo) await catalogReady;
+    if (!isCurrent()) return;
     const p = card.practice ?? {};
     // Generation belongs in the fact rail; the introduction stays to place and
     // pronouns, matching the artist-details handoff without repeating a fact.
@@ -404,6 +408,12 @@ export function createStorefrontController(runtime) {
       .map((f) => ({ frame: f.frame || '', w: works.find((w) => w.id === f.id) }))
       .filter((f) => f.w && !featSeen.has(f.w.id) && featSeen.add(f.w.id))
       .slice(0, 3);
+    // A display-only tour default. Never save over the demo canon or a visitor's
+    // customizations; use the same gold frame as a new artist's first storefront.
+    if (invitation && isDemo) {
+      if (!featuredList.length && works.length) featuredList.push({ w: works[0], frame: 'u_15' });
+      if (featuredList[0] && (!featuredList[0].frame || featuredList[0].frame === 'none')) featuredList[0].frame = 'u_15';
+    }
     const entrance = featuredList[0]?.w ?? null;   // the demo branch still reads this
     const featuredIds = new Set(featuredList.map((f) => f.w.id));
     const gridWorks = works.map((w, i) => ({ w, i })).filter(({ w }) => !featuredIds.has(w.id));

@@ -12,13 +12,13 @@ export const INVITATION_STEPS = [
     detail: 'Here is a prepared example. No measuring needed for the tour.', next: 'analyse this room' },
   { key: 'match-analysis', path: '/app?tab=match', label: 'Match My Room · 2 of 3', title: 'Analysing your space',
     copy: 'ajiwai looks at colour, composition and scale to help find work that feels at home.',
-    detail: 'An illustrated analysis of this sample room, not your own photo.', next: 'see example matches' },
-  { key: 'match-results', path: '/app?tab=match', label: 'Match My Room · 2 of 3', title: 'A few possibilities',
-    copy: 'Buyers find pieces that fit their space, budget and aesthetic. Tap a piece to see how your art could be discovered this way.',
-    detail: 'These museum works and example prices demonstrate matching. They are not for sale.', next: 'see a storefront' },
+    detail: 'A two-second illustration using a room from our homepage. The reveal follows automatically.' },
+  { key: 'match-results', path: '/app?tab=match', label: 'Match My Room · 2 of 3', title: 'See the difference art makes',
+    copy: 'From an empty wall to a piece that belongs. Buyers can find work by size, budget and aesthetic, then picture it in their space.',
+    detail: 'This before-and-after is an illustrated example, not a live recommendation or an artwork for sale.', next: 'see a storefront' },
   { key: 'storefront', path: '/app?tab=artist&artist=demo-vangogh', label: 'Your storefront · 3 of 3', title: 'Make it your own',
     copy: 'Choose your colours, frames and atmosphere. Your storefront becomes a little gallery.',
-    detail: 'A quick preview of Van Gogh’s demo. Open the interactive gallery to explore more.' },
+    detail: 'Explore Van Gogh’s full demo gallery below. These museum works are not for sale.' },
   { key: 'ready', path: '/app?tab=artist&artist=demo-vangogh', label: 'Your invitation is ready', title: 'Ready to get started?',
     copy: 'Create your account, meet the essentials, then start with one photo and a price.',
     detail: 'Your piece can be public right away. Add selling details when you are ready to accept purchases.', next: 'create my gallery' },
@@ -44,6 +44,7 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
   navigate = (path) => location.assign(path) } = {}) {
   let root = null, card = null, active = false, index = -1, moving = false, cancelled = false;
   let resizeObserver = null, originalTitle = '', transition = null, painted = false;
+  let advanceTimer = null, paintRevision = 0;
   const byId = (id) => document.getElementById(id);
   const canPersist = () => {
     try { return !!sessionStorage.getItem('ajw_invite'); } catch { return false; }
@@ -59,6 +60,7 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
   function dismiss({ cleanUrl = true, restoreFocus = false } = {}) {
     cancelled = true;
     active = false;
+    clearTimeout(advanceTimer); paintRevision++;
     transition?.cancel();
     root?.remove(); root = null;
     onDismiss();
@@ -85,7 +87,7 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     openAuthPop({ land: true });
   }
 
-  function go(next) {
+  function go(next, { replace = false } = {}) {
     if (!active || moving) return;
     if (next >= INVITATION_STEPS.length || !canPersist()) { signup(); return; }
     if (next < 0) return;
@@ -94,7 +96,7 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     // images and filters in memory instead of reloading between tour stops.
     if (sameDocument(next)) {
       index = next;
-      history.pushState(null, '', invitationPath(index));
+      history[replace ? 'replaceState' : 'pushState'](null, '', invitationPath(index));
       paint();
       return;
     }
@@ -111,6 +113,8 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
   }
 
   function paint() {
+    clearTimeout(advanceTimer);
+    const revision = ++paintRevision;
     const step = INVITATION_STEPS[index];
     root.dataset.step = step.key;
     byId('ii-label').textContent = step.label;
@@ -122,6 +126,8 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     byId('ii-filters').setAttribute('aria-expanded', 'true');
     byId('ii-filters').hidden = step.key !== 'explore';
     byId('ii-back').hidden = index === 0;
+    byId('ii-next').hidden = step.key === 'match-analysis';
+    byId('ii-loading').hidden = step.key !== 'match-analysis';
     byId('ii-next-text').textContent = canPersist() ? (step.next || 'next') : 'create my account';
     byId('ii-skip').hidden = index === INVITATION_STEPS.length - 1;
     byId('ii-skip').textContent = index === 0 ? 'create my gallery' : 'skip to creating my account';
@@ -140,7 +146,12 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     // A late preparation must not resurrect a dismissed or superseded step.
     Promise.resolve().then(() => {
       if (active && INVITATION_STEPS[index].key === step.key) return prepare(step.key);
-    }).catch(() => {}); // An optional illustration must never block signup.
+    }).catch(() => {}).then(() => {
+      if (!active || revision !== paintRevision || step.key !== 'match-analysis') return;
+      advanceTimer = setTimeout(() => {
+        if (active && revision === paintRevision) go(index + 1, { replace: true });
+      }, 2000);
+    }); // Optional imagery never blocks signup; Back/skip cancel the timer.
   }
 
   async function init() {
@@ -168,7 +179,7 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
       <p id="ii-copy"></p><p id="ii-detail"></p>
       <button type="button" id="ii-filters" class="ghost-btn" hidden>try the community filters ↑</button>
       <div class="ii-actions"><button type="button" id="ii-back" aria-label="Previous page"><span aria-hidden="true">⟵</span></button>
-        <span id="ii-progress"></span><button type="button" id="ii-next"><span id="ii-next-text"></span><span aria-hidden="true">⟶</span></button></div>
+        <span id="ii-progress"></span><span id="ii-loading" role="status" hidden>Finding the fit…</span><button type="button" id="ii-next"><span id="ii-next-text"></span><span aria-hidden="true">⟶</span></button></div>
       <button type="button" id="ii-skip">skip to creating my account</button>
     </section>`;
     document.body.appendChild(root);
@@ -176,7 +187,7 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     document.body.classList.add('invitation-intro');
     document.body.classList.toggle('invitation-home', location.pathname === '/' || location.pathname === '/index.html');
     byId('ii-next').addEventListener('click', () => go(index + 1));
-    byId('ii-back').addEventListener('click', () => go(index - 1));
+    byId('ii-back').addEventListener('click', () => go(index - (INVITATION_STEPS[index].key === 'match-results' ? 2 : 1)));
     byId('ii-skip').addEventListener('click', signup);
     byId('ii-close').addEventListener('click', () => dismiss({ restoreFocus: true }));
     byId('discovery-filters')?.addEventListener('focusin', revealFilter);
