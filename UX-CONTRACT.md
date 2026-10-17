@@ -36,6 +36,7 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 | Room customization | `js/storefront-controller.js` | Same worktable for real artists and demo; native disclosures, shared wall/frame study, existing full visitor preview | Mobile editing, preview return, failed save, discard protection and saved visitor state |
 | Tour | `js/welcome-tour-controller.js` | Artist/buyer; existing one-time flag | Tour suite; onboarding browser test |
 | Public invitation | `js/invite-arrival.js`, `js/invite-introduction.js` | Shared non-modal companion; gallery variant is a fixed collapsible disclosure, using native hidden/aria-expanded and normal document focus order | Introduction unit/browser suites; phone onboarding exercise |
+| Invited homepage rooms | Existing carousel in `index.html`, scoped presentation in `css/invite-introduction.css` | Finished-room belt fills the space above the welcome; no analysis preload, auto-expansion or hover expansion; pause/reduced motion, natural-flow welcome on short screens | Introduction browser checks, ordinary-home regression |
 | Invitation showcase | `js/invitation-showcase.js` | Credited homepage room illustration; canonical full Van Gogh visitor renderer with a display-only first-frame default | Introduction browser checks, timer cancellation, stale-gallery checks |
 | Community discovery | `js/discovery-controller.js`, `js/discovery-filters.js`, `functions/lib/discovery.js` | Public native selects, same predicates for artists and artwork; existing public serializers | Real-handler privacy/pagination tests; phone and desktop state-matrix checks |
 
@@ -48,6 +49,14 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 - A white, non-modal welcome companion leaves the homepage visible. Next visits
   actual Explore, a Match My Room illustration, and the full Van Gogh visitor
   storefront. This does not create a demo account. Back, skip and dismiss remain.
+- Sasen's invited-home carousel refinement uses the existing finished-room WebP
+  images between the tagline and welcome. The belt moves at a gentle pace,
+  pauses by button or when sign-in opens, and respects changes to reduced motion.
+  It never opens or downloads the ordinary homepage's analysis on arrival or
+  hover. Auth and touring do not wait for images; failed imagery explains the
+  problem without losing the invitation. On short screens the document scrolls
+  instead of overlapping the welcome and heading. The ordinary homepage keeps
+  its demonstration, and later room-tour steps are unchanged.
 - The room reuses `img5` from `hero/hero-data.json`, including its original credit,
   empty room, aligned art overlay and palette. It never loads the detector,
   uploads a photo, modifies a working room or writes a saved project. It is
@@ -470,3 +479,23 @@ its earlier “coming next” qualifier has been removed.
   short-screen screenshots were reviewed. Staging and syntax checks passed.
   Design lint and the static finding identities are unchanged; current audit
   evidence is `/tmp/ajiwai-tour-position-audit.json`. Still not deployed.
+
+### Invited-home carousel verification, October 16, 2026
+
+- The existing finished-room belt now fills the space between the homepage
+  tagline and welcome. It uses the existing WebP images, no analysis assets,
+  and a slower continuous glide with a keyboard-operable pause control.
+  Reduced-motion changes take effect without reloading; sign-in pauses the belt.
+- All 233 public-introduction and 68 shared sign-in-layout Chromium checks
+  passed in the final complete runs. Coverage includes 320/390/1280px widths,
+  short screens, enlarged text, motion preference changes, delayed/partial/
+  failed imagery, printed QR routing, signup, and the unchanged feature tour.
+  Phone and desktop screenshots were reviewed. Navigation wraps on the invited
+  homepage when text is enlarged rather than widening the document.
+- Homepage script syntax and whitespace checks passed; staging hashed 83
+  asset references. Design lint has zero errors and 18 existing warnings.
+  The strict static audit retains the same 195 legacy finding identities,
+  with no new findings: `/tmp/ajiwai-invited-carousel-audit.json`.
+- These tests use mocked API/Google responses; no invitation was consumed or
+  email sent. Physical iPhone Safari remains a device acceptance check.
+  Deployment is verified separately by the release command and production hash.

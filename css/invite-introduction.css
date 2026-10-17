@@ -41,16 +41,43 @@
 }
 .invitation-intro #signin-hint { display: none; }
 .invitation-intro main { padding-bottom: var(--invitation-height, 320px); }
+/* The invitation's home is a simple moving gallery. Use the existing belt,
+   filling the space between the tagline and the welcome. Natural flow on a
+   short screen keeps both text and signup accessible rather than overlapping. */
+body.invitation-rooms { height: 100dvh; min-height: 100dvh; }
+body.invitation-rooms > :is(.site-header, .hero-head, .hero-note) { flex-shrink: 0; }
+body.invitation-rooms #car-viewport { flex: 1 0 160px; min-height: 160px;
+  margin: 14px 0 0; padding: 0; }
+body.invitation-rooms #car-track { height: 100%; }
+body.invitation-rooms .tile { height: 100%; cursor: default; }
+body.invitation-rooms .tile img { width: 100%; height: 100%; object-fit: contain; }
+body.invitation-rooms .hero-note { display: flex; align-items: center; justify-content: center;
+  gap: 6px 16px; flex-wrap: wrap; padding: 6px 16px 0; margin: 0;
+  color: var(--accent-ink, #646464); font-size: 11px; line-height: 1.4; }
+#invitation-rooms-pause { font: inherit; font-style: italic; color: var(--ink);
+  border: 0; border-radius: 999px; background: transparent; min-height: 44px;
+  min-width: 88px; padding: 8px 10px; cursor: pointer; }
+#invitation-rooms-pause:hover { background: var(--line); }
+#invitation-rooms-pause:active { background: var(--muted); color: var(--bg); }
+#invitation-rooms-pause:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+body.invitation-home { padding-bottom: 0; }
+body.invitation-home #invite-introduction { position: relative; left: auto; right: auto; bottom: auto;
+  flex: 0 0 auto; align-self: flex-end; max-height: none;
+  margin: 12px max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)); }
 /* Let people actually use the filters while retaining Next/Back. */
 #invite-introduction.ii-trying :is(#ii-title, #ii-copy, #ii-detail, #ii-skip) { display: none; }
 #invite-introduction.ii-trying #ii-filters { min-height: 32px; font-size: 12px; padding: 2px 0; color: var(--accent-ink); }
 #invite-introduction.ii-trying .ii-actions { margin-top: 4px; }
 @keyframes invitation-enter { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
 @media (max-width: 700px) {
-  body.invitation-home { padding-bottom: var(--invitation-height, 300px); }
+  body.invitation-rooms .site-header { flex-wrap: nowrap; }
+  body.invitation-rooms .site-header h1 { font-size: min(2.6rem, 18vw); }
+  body.invitation-rooms .header-right { min-width: 0; max-width: 100%; }
+  body.invitation-rooms .tabs { flex-wrap: wrap; }
   body.invitation-home .hero-head h1 { margin-bottom: .75rem; }
   body.invitation-home .hero-head .free-line { margin-top: .7rem; }
-  body.invitation-home:has(#stage.on) #car-viewport { visibility: hidden; }
+  body.invitation-home #invite-introduction { width: calc(100% - 24px);
+    margin: 8px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)); }
   #invite-introduction { width: auto; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
     bottom: max(12px, env(safe-area-inset-bottom)); max-height: calc(100dvh - 24px); }
   .ii-card { padding: 16px 20px 6px; border-radius: 18px; }

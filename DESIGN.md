@@ -119,6 +119,12 @@ of the profile controller, not a second profile editor. See `UX-CONTRACT.md`.
 Before account creation, an invitation opens on the actual homepage with a
 small white companion bubble. It then accompanies three feature stops: the real
 Explore filters, an illustrated room example, and the full demo storefront.
+The invited homepage uses the existing finished-room carousel only, with no
+expanding analysis. The photographs fill the strip between the tagline and the
+welcome, gliding slowly with a quiet pause control. Use the existing lightweight
+WebP tiles, preserving their aspect ratios and credits. Reduced motion keeps
+the rooms still. On short screens the welcome follows in document flow rather
+than covering the imagery or text; the ordinary homepage retains its demo.
 Use the existing Romla/Georgia hierarchy,
 neutral paper, thin grey navigation arrows, and cobalt only for the welcome
 wordmark treatment and focus. Keep the bubble low on phones, leave the page

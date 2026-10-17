@@ -149,18 +149,116 @@ try {
     await s.page.screenshot({ path: join(output, '320x400-intro-home.png') });
     await clean(s);
   }
+  for (const width of [320, 390, 1280]) {
+    const s = await scene({ viewport: { width, height: 844 }, motion: 'no-preference' });
+    const requests = [];
+    s.page.on('request', (r) => requests.push(r.url()));
+    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
+    await s.page.locator('#ii-title').waitFor();
+    await s.page.waitForFunction(() => window.__phase === 'carousel');
+    await s.page.evaluate(() => document.fonts.ready);
+    await s.page.waitForFunction(() => getComputedStyle(document.querySelector('.tile img')).opacity === '1');
+    check('welcome sparkles use the existing gentle twinkle animation', await s.page.locator('#ii-next .sparkle').first().evaluate((el) => getComputedStyle(el).animationName === 'nudge-twinkle'));
+    const belt = await s.page.locator('#car-viewport').boundingBox(), card = await s.page.locator('.ii-card').boundingBox();
+    const tagline = await s.page.locator('.free-line').boundingBox(), tile = await s.page.locator('.tile').first().boundingBox();
+    check(`${width}: finished rooms fill the strip between tagline and welcome`, belt.height >= 160
+      && belt.y >= tagline.y + tagline.height && belt.y + belt.height <= card.y && card.y - belt.y - belt.height < 90
+      && Math.abs(tile.height - belt.height) < 1);
+    check(`${width}: invitation carousel has no horizontal page overflow`, await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const offset = () => s.page.locator('#car-track').evaluate(el => getComputedStyle(el).transform);
+    const initial = await offset();
+    await s.page.waitForTimeout(300);
+    check(`${width}: rooms glide automatically`, await offset() !== initial);
+    await s.page.getByRole('button', { name: 'Pause room carousel' }).click();
+    const paused = await offset();
+    await s.page.waitForTimeout(300);
+    check(`${width}: pause actually stops the belt`, await offset() === paused);
+    await s.page.getByRole('button', { name: 'Play room carousel' }).press('Enter');
+    await s.page.waitForTimeout(250);
+    check(`${width}: keyboard can resume the belt`, await offset() !== paused);
+    await s.page.locator('.tile').first().dispatchEvent('pointerover');
+    check(`${width}: hovering never expands a room or loads the analysis`, !await s.page.locator('#stage').isVisible()
+      && !requests.some(url => /hero\/assets\/(room_|overlay_|art_|decoy_)/.test(url)));
+    check(`${width}: carousel uses only existing finished-room images with credits`, await s.page.locator('.tile img').evaluateAll(imgs =>
+      imgs.length > 2 && imgs.every(img => img.naturalWidth > 0 && img.src.includes('/tile_') && img.alt.length > 30)));
+    await s.page.screenshot({ path: join(output, `${width}-intro-home-carousel.png`), fullPage: true });
+    await s.page.emulateMedia({ reducedMotion: 'reduce' });
+    await s.page.locator('#invitation-rooms-pause').waitFor({ state: 'hidden' });
+    const still = await offset();
+    await s.page.waitForTimeout(250);
+    check(`${width}: changing reduced-motion preference stops movement without refresh`, await offset() === still
+      && !await s.page.locator('#invitation-rooms-pause').isVisible());
+    await s.page.emulateMedia({ reducedMotion: 'no-preference' });
+    await s.page.locator('#ii-skip').click();
+    await s.page.locator('#auth-pop.open').waitFor();
+    const authOffset = await offset();
+    await s.page.waitForTimeout(300);
+    check(`${width}: signup keeps the same quiet homepage rather than starting analysis`, await offset() === authOffset
+      && !await s.page.locator('#stage').isVisible() && await s.page.locator('#invite-introduction').count() === 0);
+    await clean(s);
+  }
+  {
+    const s = await scene();
+    await s.page.goto(`${base}/?invite=AJW-FIXTURE`);
+    await s.page.waitForFunction(() => window.__phase === 'carousel');
+    const still = await s.page.locator('#car-track').getAttribute('style');
+    await s.page.waitForTimeout(300);
+    check('reduced-motion arrival starts with static finished rooms', await s.page.locator('#car-track').getAttribute('style') === still
+      && !await s.page.locator('#stage').isVisible() && !await s.page.locator('#invitation-rooms-pause').isVisible());
+    await clean(s);
+  }
   {
     const s = await scene({ motion: 'no-preference' });
-    await s.page.goto(`${base}/app?invite=AJW-FIXTURE`);
-    await s.page.locator('#stage.on').waitFor();
+    let releaseImages;
+    const imagesReady = new Promise(resolve => { releaseImages = resolve; });
+    await s.page.route('**/hero/assets/tile_*', async route => { await imagesReady; await route.continue(); });
+    await s.page.goto(`${base}/?invite=AJW-FIXTURE`, { waitUntil: 'domcontentloaded' });
     await s.page.locator('#ii-title').waitFor();
-    await s.page.waitForFunction(() => ['expanded', 'empty', 'matched'].includes(window.__phase));
-    check('welcome sparkles use the existing gentle twinkle animation', await s.page.locator('#ii-next .sparkle').first().evaluate((el) => getComputedStyle(el).animationName === 'nudge-twinkle'));
-    const stage = await s.page.locator('#stage').boundingBox(), card = await s.page.locator('.ii-card').boundingBox();
-    check('normal-motion phone shows the real room above the welcome', stage.y < card.y && stage.height > 50);
-    const photo = await s.page.locator('#photo').boundingBox();
-    check('welcome leaves a useful room preview instead of a tiny thumbnail', photo.height >= 150 && photo.y + photo.height <= card.y);
-    await s.page.screenshot({ path: join(output, '390-intro-home-motion.png') });
+    await s.page.evaluate(() => document.fonts.ready);
+    const loading = await s.page.locator('#car-viewport').boundingBox();
+    check('slow room images reserve space while welcome actions are ready', loading.height >= 160
+      && await s.page.locator('#ii-skip').isVisible() && await s.page.locator('#ii-next').isVisible());
+    releaseImages();
+    await s.page.waitForFunction(() => window.__phase === 'carousel');
+    const loaded = await s.page.locator('#car-viewport').boundingBox();
+    check('image decoding does not shift the reserved room strip', Math.abs(loading.height - loaded.height) < 1 && Math.abs(loading.y - loaded.y) < 1);
+    await s.page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    const enlargedRooms = await s.page.locator('#car-viewport').boundingBox();
+    const enlargedCard = await s.page.locator('.ii-card').boundingBox();
+    check('enlarged text keeps the welcome below the rooms without clipping sideways', enlargedCard.y >= enlargedRooms.y + enlargedRooms.height
+      && await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await s.page.locator('#ii-skip').scrollIntoViewIfNeeded();
+    await s.page.locator('#ii-skip').click();
+    await s.page.locator('#auth-pop.open').waitFor();
+    check('enlarged text still allows signup', await s.page.locator('#gsi-button').isVisible());
+    await clean(s);
+  }
+  {
+    const s = await scene({ motion: 'no-preference' });
+    await s.page.route('**/hero/assets/tile_midcentury*', route => route.abort());
+    await s.page.goto(`${base}/?invite=AJW-FIXTURE`);
+    await s.page.waitForFunction(() => window.__phase === 'carousel');
+    check('one failed room leaves the other finished rooms usable', await s.page.locator('.tile img').evaluateAll(imgs =>
+      imgs.length > 2 && imgs.every(img => img.naturalWidth > 0 && !img.src.includes('tile_midcentury'))));
+    await clean(s);
+  }
+  {
+    const s = await scene({ motion: 'no-preference' });
+    await s.page.route('**/hero/assets/tile_*', route => route.abort());
+    await s.page.goto(`${base}/?invite=AJW-FIXTURE`);
+    await s.page.waitForFunction(() => window.__phase === 'unavailable');
+    check('failed room images explain the problem without blocking the welcome', (await s.page.locator('.hero-note').innerText()).includes('could not load')
+      && await s.page.locator('#ii-next').isVisible());
+    await s.page.locator('#ii-skip').click();
+    await s.page.locator('#auth-pop.open').waitFor();
+    check('failed room images still allow signup', await s.page.locator('#gsi-button').isVisible());
+    await clean(s);
+  }
+  {
+    const s = await scene({ motion: 'no-preference' });
+    await s.page.goto(base);
+    await s.page.locator('#stage.on').waitFor();
+    check('ordinary homepage keeps its existing room demonstration', !await s.page.locator('body').evaluate(el => el.classList.contains('invitation-rooms')));
     await clean(s);
   }
   for (const width of [320, 390, 1280]) {
