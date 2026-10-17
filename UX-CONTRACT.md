@@ -247,10 +247,24 @@ accepted, with English labels and ISO date-only storage. No custom calendar.
 - Signup stays on the current page until authentication succeeds. Google is
   first; email codes remain an alternative. Homepage auth initializes separately
   from the optional hero data/animation so a failed preview cannot block joining.
+  Ordinary sign-in keeps invitation entry and email in native keyboard-operable
+  disclosures, leaving the demo visible without scrolling on a standard phone.
+  Scanned invitations stay ready automatically. Invalid invitations reopen their
+  field; email responses reopen verification/error content even if collapsed
+  during the request. Toggling a disclosure never discards typed content.
   Verification messages and long addresses wrap above the code input with a
   real layout gap. Enlarged text and short screens scroll inside the sign-in
   card; browser zoom remains enabled. The homepage illustration follows the
   document and stays below its heading when scrolling or text reflow occurs.
+  Compact sign-in verification: 110 mocked Chromium layout/interaction checks
+  pass across homepage/app, 320px phones, short viewports, desktop and enlarged
+  text. Auth-controller and 14 introduction checks pass; staging succeeds.
+  DESIGN lint has 0 errors (18 existing warnings). Strict static audit reports
+  196 findings versus 195 previously: the added homepage change-invitation
+  button increases the literal-button heuristic count; its shared-controller
+  handler and the sign-in/demo paths are behaviorally tested. This is not a
+  clean project-wide audit. Real Google OAuth and physical Safari are not
+  exercised by these mocked browser checks.
 - New accounts receive `prefs.onboarding.version = 1`. Existing accounts are
   not enrolled. Reload resumes the earliest unfinished required step.
 - Role and each essential answer save before moving forward. Pending requests

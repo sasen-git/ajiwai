@@ -288,6 +288,13 @@ skip the fade. The owner's plain Studio and real-artist rooms remain unchanged.
 
 ### Content and data visualization
 
+Sign-in uses progressive disclosure: Google remains visible, while invitation
+entry and email-code forms expand on request. Keep the ordinary demo action
+visible on the initial phone card. Shared `auth-layout.css` owns this geometry
+on both homepage and app; use native summaries with quiet plus/minus indicators,
+44px targets, and visible keyboard focus. Errors and scanned-invite status must
+not disappear inside collapsed content. Preserve typed values when toggling.
+
 The voice is plain, warm, and curatorial. Use the artist's own words without rewriting them. Counts use tabular, unambiguous numerals where comparison matters. Empty content is omitted or described honestly, never represented as zero when zero would imply a measured result.
 
 ## Do's and Don'ts

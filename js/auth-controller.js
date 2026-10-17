@@ -196,10 +196,18 @@ export function createAuthController({
 
   let inviteCode = '';
 
+  function expandAuthOption(id) {
+    const option = $(id);
+    if (option) option.open = true;
+  }
+
   // Email sign-in: a 6-digit code, for artists who don't use Google. The invite
   // code still gates account creation, so this cannot be used to mail strangers.
   function wireEmailSignIn() {
-    const err = (m) => { $('email-error').textContent = m || ''; };
+    const err = (m) => {
+      $('email-error').textContent = m || '';
+      if (m) expandAuthOption('email-options');
+    };
     const post = async (payload) => {
       try {
         const r = await fetch('/api/auth/email', {
@@ -229,6 +237,7 @@ export function createAuthController({
       $('email-sent-note').textContent = data.devCode
         ? `dev mode: your code is ${data.devCode}`
         : `we sent a 6-digit code to ${email}`;
+      expandAuthOption('email-options');
       $('email-code').focus();
     });
 
@@ -251,11 +260,12 @@ export function createAuthController({
       $('email-step-send').hidden = false;
       $('email-code').value = '';
       err('');
+      $('email-input').focus();
     });
 
     for (const id of ['email-input', 'email-code']) {
       $(id).addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter') return;
+        if (e.key !== 'Enter' || e.isComposing) return;
         $(id === 'email-input' ? 'email-go' : 'email-verify').click();
       });
     }
@@ -352,6 +362,7 @@ export function createAuthController({
         inviteCode = '';
         applyInviteGate();
         err.textContent = d.message || 'that code didn’t work, check it and try again';
+        expandAuthOption('invite-options');
         $('invite-input')?.focus();
         return;
       }
@@ -606,14 +617,16 @@ export function createAuthController({
       try { sessionStorage.setItem('ajw_invite', inviteCode); } catch { /* memory-only signup */ }
       $('invite-error').textContent = '';
       applyInviteGate();
+      $('invite-change')?.focus();
     });
     $('invite-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') $('invite-go').click();
+      if (e.key === 'Enter' && !e.isComposing) $('invite-go').click();
     });
     $('invite-change')?.addEventListener('click', () => {
       inviteCode = '';
       try { sessionStorage.removeItem('ajw_invite'); } catch { /* ok */ }
       applyInviteGate();
+      expandAuthOption('invite-options');
       $('invite-input').focus();
     });
     wireEmailSignIn();
@@ -626,7 +639,7 @@ export function createAuthController({
         return;
       }
       if (event.key !== 'Tab') return;
-      const controls = [...$('auth-pop').querySelectorAll('button:not([disabled]), input:not([hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe')]
+      const controls = [...$('auth-pop').querySelectorAll('button:not([disabled]), summary, input:not([hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe')]
         .filter((el) => el.getClientRects().length);
       const first = controls[0], last = controls[controls.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }

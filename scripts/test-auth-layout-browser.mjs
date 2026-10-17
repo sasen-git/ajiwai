@@ -39,6 +39,7 @@ try {
       await page.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
       await page.goto(`${base}${surface === 'home' ? '/?signin=1' : '/app?tab=gallery'}`, { waitUntil: 'domcontentloaded' });
       if (surface === 'app') await page.locator('#signin-btn').click();
+      await page.locator('#email-options > summary').click();
       await page.locator('#email-input').waitFor();
       await page.evaluate((scale) => { document.documentElement.style.fontSize = `${16 * scale}px`; }, textScale);
       await page.locator('#email-input').fill(width === 390 && textScale === 1 ? 'artist@example.com' : longEmail);
@@ -69,6 +70,63 @@ try {
       await page.locator('#auth-pop').waitFor({ state: 'hidden' });
       check(`${label}: Escape releases dialog`, !await page.locator('#auth-pop').isVisible());
       check(`${label}: no browser errors`, !errors.length);
+      await ctx.close();
+    }
+  }
+  // Ordinary sign-in must offer the demo without making a newcomer scroll.
+  for (const surface of ['home', 'app']) {
+    for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
+      const label = `compact ${surface} ${width}×${height}`;
+      const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+      const page = await ctx.newPage();
+      await page.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({
+        contentType: 'text/javascript', body: `window.google={accounts:{id:{initialize(o){window.googleCallback=o.callback},
+          renderButton(el){const b=document.createElement('button');b.textContent='Continue with Google';b.onclick=()=>window.googleCallback({credential:'fixture'});el.append(b)},disableAutoSelect(){}}}};`,
+      }));
+      let finishSend;
+      const sendGate = new Promise((resolve) => { finishSend = resolve; });
+      await page.route('**/api/**', async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path === '/api/auth/email') await sendGate;
+        const rejected = path === '/api/auth/google';
+        const data = rejected ? { error: 'invite_required', message: 'Please check your invitation code.' }
+          : path === '/api/me' ? { user: null } : path === '/api/likes' ? { ids: [] } : {};
+        await route.fulfill({ status: rejected ? 400 : 200, contentType: 'application/json', body: JSON.stringify(data) });
+      });
+      await page.goto(`${base}${surface === 'home' ? '/?signin=1' : '/app?tab=gallery'}`, { waitUntil: 'domcontentloaded' });
+      if (surface === 'app') await page.locator('#signin-btn').click();
+      await page.locator('#demo-view-btn').waitFor();
+      check(`${label}: optional fields start collapsed`, !await page.locator('#invite-input').isVisible() && !await page.locator('#email-input').isVisible());
+      check(`${label}: demo fits without card scrolling`, await page.locator('#demo-view-btn').evaluate((el) => {
+        const r = el.getBoundingClientRect(), card = el.closest('.auth-card'), c = card.getBoundingClientRect();
+        return card.scrollTop === 0 && r.bottom <= c.bottom && r.bottom <= innerHeight && r.top >= c.top;
+      }));
+      await page.screenshot({ path: join(output, `compact-${surface}-${width}.png`) });
+      const invite = page.locator('#invite-options > summary');
+      await invite.focus();
+      await invite.press('Enter');
+      await page.locator('#invite-input').fill('AJW-FIXTURE');
+      await invite.click();
+      await invite.click();
+      check(`${label}: keyboard disclosure preserves invitation`, await page.locator('#invite-input').inputValue() === 'AJW-FIXTURE');
+      await page.locator('#invite-go').click();
+      check(`${label}: applied invitation stays ready and focus stays visible`, await page.locator('#invite-ok').isVisible() && await page.locator('#invite-change').evaluate((el) => el === document.activeElement));
+      await page.locator('#gsi-button button').click();
+      await page.locator('#invite-error').filter({ hasText: 'check your invitation' }).waitFor();
+      check(`${label}: rejected invitation reopens and focuses its field`, await page.locator('#invite-input').isVisible() && await page.locator('#invite-input').evaluate((el) => el === document.activeElement));
+      await invite.click();
+      const email = page.locator('#email-options > summary');
+      await email.click();
+      await page.locator('#email-input').fill('artist@example.com');
+      await page.locator('#email-go').click();
+      await email.click();
+      finishSend();
+      await page.locator('#email-code').waitFor();
+      check(`${label}: response reopens collapsed email path`, await page.locator('#email-code').evaluate((el) => el === document.activeElement));
+      await email.click();
+      await page.locator('#demo-view-btn').click();
+      await page.waitForURL(/artist=demo-vangogh/);
+      check(`${label}: demo still opens the visitor gallery`, page.url().includes('artist=demo-vangogh'));
       await ctx.close();
     }
   }

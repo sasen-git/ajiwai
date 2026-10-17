@@ -375,6 +375,7 @@ await asyncTest('email sign-in sends then verifies a six-digit code', () => with
   assert.deepEqual(send.body, { step: 'send', email: 'artist@example.com', inviteCode: '' });
   assert.equal($('email-step-send').hidden, true, 'moved on to the verify step');
   assert.equal($('email-step-verify').hidden, false);
+  assert.equal($('email-options').open, true, 'verification is revealed even if email was collapsed');
   assert.match($('email-sent-note').textContent, /6-digit code to artist@example\.com/);
 
   $('email-code').value = '123456';
@@ -563,6 +564,7 @@ await asyncTest('invite_required clears the code, re-opens the gate, and keeps t
   assert.equal($('gsi-button').style.display, 'flex', 'the Google button stays available');
   assert.equal($('email-alt').hidden, false, 'the email path stays available');
   assert.equal($('invite-input').focused, true, 'the cursor lands in the code field');
+  assert.equal($('invite-options').open, true, 'the rejected code field is expanded before focus');
   assert.equal(auth.getAccount(), null);
 }));
 
