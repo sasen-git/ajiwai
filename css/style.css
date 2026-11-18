@@ -5743,3 +5743,121 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 }
 .inv-email-card.is-sent > summary { opacity: 0.62; }
 .inv-email-state.sent { color: var(--success, #2a7f00); }
+
+/* ===================================================== coming-soon banner ==
+   Sits above the Explore grid while the first independent works are being
+   hung. Faint public-domain pieces develop in, then glide past behind the copy
+   as one slow, continuous carousel while the hairline fills on a loop.
+   js/coming-soon.js owns the tiles; without it the banner is still complete. */
+.soon {
+  position: relative; isolation: isolate; overflow: hidden;
+  max-width: 64rem; margin: 0 auto 1.5rem;
+  min-height: 13.5rem; display: grid; place-items: center;
+  padding: 2.4rem 1.2rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  text-align: center;
+}
+.soon-wall {
+  position: absolute; inset: 0; z-index: -1;
+  display: flex; align-items: center;
+  opacity: .3;
+  /* art reads at the edges and all but dissolves behind the words */
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, rgba(0,0,0,.3) 32%, rgba(0,0,0,.3) 68%, #000 100%);
+          mask-image: linear-gradient(90deg, #000 0%, rgba(0,0,0,.3) 32%, rgba(0,0,0,.3) 68%, #000 100%);
+}
+.soon-track {
+  display: flex; align-items: center; flex: none; width: max-content;
+  animation: soon-drift 120s linear infinite; will-change: transform;
+}
+/* the track holds the same hang twice, so half its width is one seamless lap */
+@keyframes soon-drift { to { transform: translateX(-50%); } }
+.soon-tile {
+  position: relative; flex: none; overflow: hidden;
+  width: 7.4rem; height: 9.6rem; margin-right: 1.1rem; border-radius: 3px;
+  background: #e9e9e9;
+}
+.soon-tile.t1 { width: 9.4rem; height: 7rem; }
+.soon-tile.t2 { height: 11.2rem; }
+.soon-tile.t3 { width: 6.2rem; height: 8rem; }
+.soon-tile img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  opacity: 0; filter: blur(10px) saturate(.6);
+  transition: opacity 1.5s ease, filter 2s ease;
+}
+.soon-tile img.on { opacity: 1; filter: blur(0) saturate(.85); }
+
+.soon-copy { max-width: 46rem; }
+.soon-eyebrow {
+  margin: 0 0 .85rem; color: var(--accent-ink);
+  font: .66rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .22em; text-transform: uppercase;
+}
+.soon h2 {
+  margin: 0; color: var(--ink);
+  font-family: 'Romla', Georgia, serif; font-weight: normal;
+  font-size: clamp(1.15rem, .8rem + 1.5vw, 1.7rem); line-height: 1.25;
+  text-wrap: balance;
+}
+.soon-line { position: relative; display: inline-block; padding: 0 1.9rem; }
+.soon-sub { margin: .75rem 0 0; color: var(--accent-ink); font-size: .9rem; line-height: 1.5; }
+
+.soon-star {
+  position: absolute; width: var(--sz, .8rem); height: var(--sz, .8rem);
+  fill: var(--logo-cobalt); opacity: .8; pointer-events: none;
+  animation: soon-twinkle var(--dur, 3.2s) ease-in-out var(--delay, 0s) infinite;
+}
+.soon-star.s1 { --sz: 1.05rem; left: .2rem;   top: -.35rem; }
+.soon-star.s2 { --sz: .5rem;   left: -.25rem; top: 1.05rem;  --delay: -1.1s; --dur: 2.6s; }
+.soon-star.s3 { --sz: .85rem;  right: .15rem; bottom: -.2rem; --delay: -1.9s; }
+.soon-star.s4 { --sz: .45rem;  right: -.2rem; top: -.1rem;   --delay: -.6s;  --dur: 2.8s; }
+.soon-star.s5 { --sz: .38rem;  right: 1.25rem; top: -.75rem; --delay: -2.4s; --dur: 3.8s; }
+@keyframes soon-twinkle {
+  0%, 100% { opacity: .12; transform: scale(.55) rotate(0deg); }
+  50%      { opacity: .95; transform: scale(1) rotate(45deg); }
+}
+
+.soon-progress {
+  width: 8.5rem; height: 1px; margin: 1.35rem auto 0;
+  background: var(--line); overflow: hidden;
+}
+.soon-progress i {
+  display: block; height: 100%; background: var(--logo-cobalt);
+  transform-origin: left center; transform: scaleX(.38);
+}
+/* only a scripted banner loads: each completed fill hangs one more piece */
+.soon.is-live .soon-progress i { animation: soon-fill 3.6s cubic-bezier(.45, 0, .2, 1) infinite; }
+@keyframes soon-fill {
+  0%   { transform: scaleX(0); opacity: 1; }
+  82%  { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+.soon.is-paused .soon-star,
+.soon.is-paused .soon-track,
+.soon.is-paused .soon-progress i { animation-play-state: paused; }
+
+/* skip-link-style motion control: keyboard focus and screen readers only */
+.soon-pause {
+  position: absolute; right: .7rem; bottom: .7rem;
+  padding: .3rem .8rem; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink); font: inherit; font-size: .75rem; cursor: pointer;
+  opacity: 0;
+}
+.soon-pause:focus-visible { opacity: 1; outline: 2px solid var(--logo-cobalt); outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .soon { min-height: 11.5rem; padding: 1.9rem .9rem; margin-bottom: 1.1rem; }
+  .soon-wall { opacity: .2; }
+  .soon-tile { width: 5.2rem; height: 6.8rem; margin-right: .7rem; }
+  .soon-tile.t1 { width: 6.4rem; height: 4.9rem; }
+  .soon-tile.t2 { height: 7.8rem; }
+  .soon-tile.t3 { width: 4.5rem; height: 5.8rem; }
+  .soon-line { padding: 0 1.3rem; }
+  .soon-sub { font-size: .84rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .soon-star { animation: none; opacity: .8; }
+  .soon-track { animation: none; }
+  .soon.is-live .soon-progress i { animation: none; transform: scaleX(.38); }
+  .soon-tile img { transition: none; filter: saturate(.85); }
+  .soon-pause { display: none; }
+}
