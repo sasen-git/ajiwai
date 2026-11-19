@@ -36,9 +36,24 @@ async function scene({ width = 390, height = 844, signedIn = false, respond } = 
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
   });
   await page.goto(`${base}/app?tab=gallery`);
-  await page.locator('#discovery-community option[value="black"]').waitFor({ state: 'attached' });
+  await page.locator('#ef-community input[value="black"]').waitFor({ state: 'attached' });
   return { page, ctx, errors, requests };
 }
+// The single Explore filter: every facet is a checklist that starts fully ticked.
+async function openFilters(page) { if (await page.locator('#ef-pop').isHidden()) await page.locator('#ef-btn').click(); }
+async function expand(page, key) {
+  await openFilters(page);
+  const x = page.locator(`#ef-${key} > .ef-head .ef-x`);
+  if (await x.getAttribute('aria-expanded') !== 'true') await x.click();
+}
+// Narrow one facet to exactly these values.
+async function only(page, key, ...values) {
+  await expand(page, key);
+  await page.locator(`[data-all="${key}"]`).uncheck();
+  for (const value of values) await page.locator(`#ef-${key} input[value="${value}"]`).check();
+}
+async function everything(page, key) { await expand(page, key); await page.locator(`[data-all="${key}"]`).check(); }
+const ticked = (page, key, value) => page.locator(`#ef-${key} input[value="${value}"]`).isChecked();
 async function close(s) { check('no uncaught browser errors', s.errors.length === 0); await s.ctx.close(); }
 async function ready(page) { await page.waitForFunction(() => document.querySelector('#gallery-grid')?.getAttribute('aria-busy') === 'false'); }
 try {
@@ -48,22 +63,46 @@ try {
       return { artworks: [work(Number(url.searchParams.get('page')) ? 'second' : 'first')], hasMore: !Number(url.searchParams.get('page')) };
     } });
     const p = s.page;
-    check('public controls are available without exposing signed-in controls', await p.locator('#discovery-filters').isVisible() && !await p.locator('#explore-bar').isVisible());
-    await p.getByLabel('Community', { exact: true }).selectOption('black'); await ready(p);
+    check('the white discovery panel is gone', await p.locator('#discovery-filters').count() === 0);
+    check('public controls are available without exposing signed-in controls', await p.locator('#ef-btn').isVisible()
+      && !await p.locator('#explore-tabs').isVisible() && !await p.locator('#explore-q').isVisible());
+    await openFilters(p);
+    check('everything starts selected', await p.locator('#ef-pop input[type="checkbox"]:visible').evaluateAll((boxes) => boxes.every((b) => b.checked)));
+    check('signed out, only artist facets are offered', await p.locator('#ef-community').isVisible()
+      && await p.locator('#ef-stage').isVisible() && await p.locator('#ef-country').isVisible()
+      && !await p.locator('#ef-medium').isVisible() && !await p.locator('#ef-price').isVisible());
+    check('privacy note stays with the filters', (await p.locator('#ef-note').innerText()).includes('Only details artists choose to make public'));
+    await only(p, 'community', 'black'); await ready(p);
     check('selection displays actual results', await p.locator('#discovery-items figure').count() === 1);
     check('signed-out artwork retains the account privacy gate', (await p.locator('#discovery-items').innerText()).includes('create an account') && !(await p.locator('#discovery-items').innerText()).includes('$250'));
+    await p.keyboard.press('Escape');
     await p.getByRole('button', { name: 'show more', exact: true }).click(); await ready(p);
     check('load more appends without duplicates', await p.locator('#discovery-items figure').count() === 2);
     check('end of results hides load more', !await p.locator('.discovery-more').isVisible());
-    await p.getByLabel('Based in', { exact: true }).selectOption('ER'); await ready(p);
-    check('combined filters reach the server', s.requests.at(-1).searchParams.get('community') === 'black' && s.requests.at(-1).searchParams.get('country') === 'ER');
+    await expand(p, 'country');
+    await p.locator('#ef-country .ef-find').fill('erit');
+    check('country list can be narrowed by typing', await p.locator('#ef-country .ef-item:visible').count() === 1);
+    await only(p, 'country', 'ER'); await ready(p);
+    check('combined filters reach the server', s.requests.at(-1).searchParams.getAll('community').join() === 'black' && s.requests.at(-1).searchParams.getAll('country').join() === 'ER');
     check('empty state is truthful and actionable', (await p.locator('#discovery-status').innerText()).includes('Try a broader selection'));
-    await p.getByRole('button', { name: 'Remove Eritrea filter' }).click(); await ready(p);
-    check('removing one chip preserves the other selection', await p.locator('#discovery-community').inputValue() === 'black');
+    await p.locator('#ef-country input[value="CA"]').evaluate((el) => el.click()); await ready(p);
+    check('several values in one facet are sent together', s.requests.at(-1).searchParams.getAll('country').sort().join() === 'CA,ER');
+    await everything(p, 'country'); await ready(p);
+    check('selecting a whole facet again preserves the other selection', await ticked(p, 'community', 'black')
+      && !await ticked(p, 'community', 'lgbtq') && !s.requests.at(-1).searchParams.has('country'));
     check('filter affinities are not added to the page URL', !p.url().includes('black'));
-    await p.getByLabel('Career stage', { exact: true }).selectOption('Emerging'); await ready(p);
-    await p.getByRole('button', { name: 'clear filters', exact: true }).click();
-    check('clear restores the ordinary Explore grid', !await p.locator('#gallery-grid').evaluate((el) => el.classList.contains('discovery-mode')));
+    await only(p, 'stage', 'Emerging'); await ready(p);
+    check('the filter button counts narrowed facets', (await p.locator('#ef-btn').innerText()).includes('2'));
+    await p.getByRole('button', { name: 'deselect all', exact: true }).click();
+    check('deselect all explains that nothing is selected', (await p.locator('#gallery-grid').innerText()).includes('Nothing is selected under Community'));
+    await p.getByRole('button', { name: 'select all', exact: true }).click();
+    check('select all restores the ordinary Explore grid', !await p.locator('#gallery-grid').evaluate((el) => el.classList.contains('discovery-mode'))
+      && await p.locator('#ef-reset').isHidden());
+    await only(p, 'stage', 'Emerging'); await ready(p);
+    await p.keyboard.press('Escape');
+    check('Escape closes the filter panel', await p.locator('#ef-pop').isHidden());
+    await p.locator('#ef-reset').click();
+    check('reset restores the ordinary Explore grid', !await p.locator('#gallery-grid').evaluate((el) => el.classList.contains('discovery-mode')));
     await p.screenshot({ path: join(output, 'phone-controls.png'), fullPage: false });
     await close(s);
   }
@@ -75,21 +114,24 @@ try {
         : { artworks: empty ? [] : [work('nyc-fixture')], hasMore: false };
     } });
     const p = s.page;
-    check(`${width}px New York is the first community option`, await p.locator('#discovery-community option').nth(1).getAttribute('value') === 'new-york');
-    await p.locator('#discovery-community').selectOption('new-york'); await ready(p);
-    check(`${width}px New York selection reaches the shared API`, s.requests.at(-1).searchParams.get('community') === 'new-york');
-    check(`${width}px New York has a clearly labelled removable chip`, await p.getByRole('button', { name: 'Remove New York–based artists filter' }).isVisible());
+    check(`${width}px New York is the first community option`, await p.locator('#ef-community .ef-items input').first().getAttribute('value') === 'new-york');
+    await only(p, 'community', 'new-york'); await ready(p);
+    check(`${width}px New York selection reaches the shared API`, s.requests.at(-1).searchParams.getAll('community').join() === 'new-york');
+    check(`${width}px the narrowed facet is labelled`, (await p.locator('#ef-community > .ef-head .ef-sum').innerText()) === '1 of 16'
+      && await p.getByRole('button', { name: 'Filters, 1 narrowed' }).isVisible());
     check(`${width}px New York label does not overflow`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (width === 1280) {
       await p.locator('#explore-scope').selectOption('artists'); await ready(p);
       check('New York selection also filters artist cards', s.requests.at(-1).pathname === '/api/artists' && s.requests.at(-1).searchParams.get('community') === 'new-york' && await p.locator('#discovery-items .artist-card').count() === 1);
     }
-    await p.locator('#discovery-country').selectOption('CA'); await ready(p);
+    await only(p, 'country', 'CA'); await ready(p);
     check(`${width}px conflicting country gives an honest empty state`, (await p.locator('#discovery-status').innerText()).includes('No matches yet'));
-    await p.getByRole('button', { name: 'Remove Canada filter' }).click(); await ready(p);
-    check(`${width}px removing country preserves New York`, await p.locator('#discovery-community').inputValue() === 'new-york' && (await p.locator('#discovery-status').innerText()).includes('1 '));
+    await everything(p, 'country'); await ready(p);
+    check(`${width}px restoring country preserves New York`, await ticked(p, 'community', 'new-york') && !await ticked(p, 'community', 'black')
+      && (await p.locator('#discovery-status').innerText()).includes('1 '));
+    check(`${width}px open filters do not overflow`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.screenshot({ path: join(output, `new-york-${width}.png`), fullPage: false });
-    await p.getByRole('button', { name: 'Remove New York–based artists filter' }).click();
+    await everything(p, 'community');
     check(`${width}px removing New York restores unfiltered Explore`, !await p.locator('#gallery-grid').evaluate((el) => el.classList.contains('discovery-mode')));
     await close(s);
   }
@@ -106,9 +148,10 @@ try {
       const original = window.fetch;
       window.fetch = (url, options) => original(url, String(url).includes('discovery=') ? { ...options, signal: undefined } : options);
     });
-    await s.page.locator('#discovery-community').selectOption('black'); await waiting;
+    await only(s.page, 'community', 'black'); await waiting;
     check('pending request has a visible loading state', (await s.page.locator('#discovery-status').innerText()).includes('Finding'));
-    await s.page.locator('#discovery-community').selectOption('lgbtq'); await ready(s.page);
+    await s.page.locator('#ef-community input[value="lgbtq"]').check();
+    await s.page.locator('#ef-community input[value="black"]').uncheck(); await ready(s.page);
     const late = s.page.waitForResponse((r) => r.url().includes('community=black'));
     release(); await late;
     await s.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -124,23 +167,34 @@ try {
         : { artworks: [work('second')], hasMore: false };
     } });
     const p = s.page;
-    await p.locator('#discovery-community').selectOption('lgbtq'); await ready(p);
-    check('failure preserves the selection and offers retry', (await p.locator('#discovery-status').innerText()).includes('Could not load') && await p.locator('#discovery-community').inputValue() === 'lgbtq');
+    await openFilters(p);
+    check('signed in, every facet is offered', await p.locator('#ef-medium').isVisible() && await p.locator('#ef-price').isVisible());
+    await only(p, 'community', 'lgbtq'); await ready(p);
+    check('failure preserves the selection and offers retry', (await p.locator('#discovery-status').innerText()).includes('Could not load') && await ticked(p, 'community', 'lgbtq'));
+    await p.keyboard.press('Escape');
     fail = false; await p.getByRole('button', { name: 'try again', exact: true }).click(); await ready(p);
     check('retry recovers the results', await p.locator('#discovery-items figure').count() === 1);
-    await p.locator('#explore-price').selectOption('100-500'); await ready(p);
-    check('existing price controls compose with new filters', s.requests.at(-1).searchParams.get('price') === '100-500');
+    await only(p, 'price', '100-500'); await ready(p);
+    check('price ranges compose with community filters', s.requests.at(-1).searchParams.getAll('price').join() === '100-500');
+    await expand(p, 'medium');
+    await p.locator('#ef-medium [data-group="Painting"]').uncheck(); await ready(p);
+    check('unticking a medium heading sends every other heading', !s.requests.at(-1).searchParams.getAll('medium').includes('g:Painting')
+      && s.requests.at(-1).searchParams.getAll('medium').includes('g:Drawing'));
+    await everything(p, 'medium'); await everything(p, 'price'); await ready(p);
+    await p.keyboard.press('Escape');
     await p.locator('#explore-scope').selectOption('saves'); await ready(p);
     check('saved scope is included in the server query', JSON.parse(s.requests.at(-1).searchParams.get('ids')).includes('second'));
     await p.locator('#explore-scope').selectOption('artists'); await ready(p);
     check('artist scope uses filtered artist cards', await p.locator('#discovery-items .artist-card').count() === 1);
-    check('irrelevant artwork price controls are hidden in artist search', !await p.locator('#explore-price').isVisible());
+    await openFilters(p);
+    check('irrelevant artwork facets are hidden in artist search', !await p.locator('#ef-price').isVisible() && !await p.locator('#ef-medium').isVisible());
+    await p.keyboard.press('Escape');
     check('artist cards link to their actual visitor storefront', (await p.locator('#discovery-items .ac-body a').getAttribute('href')).includes('artist=fixture'));
     await p.locator('#explore-q').fill('Fixture');
     await p.waitForRequest((r) => r.url().includes('search=Fixture')); await ready(p);
     check('artist search clearly names its scope', await p.locator('#explore-q').getAttribute('placeholder') === 'search artist names…');
     await p.getByRole('button', { name: 'Clear search', exact: true }).click(); await ready(p);
-    check('clear search retains community and returns focus', await p.locator('#discovery-community').inputValue() === 'lgbtq' && await p.locator('#explore-q').evaluate((el) => el === document.activeElement));
+    check('clear search retains community and returns focus', await ticked(p, 'community', 'lgbtq') && !await ticked(p, 'community', 'black') && await p.locator('#explore-q').evaluate((el) => el === document.activeElement));
     await p.screenshot({ path: join(output, 'desktop-artists.png') });
     await close(s);
   }
@@ -181,16 +235,16 @@ try {
     check(`${width}px using filters stops the glow and leaves a quiet return action`, await p.locator('#ii-filters').evaluate(button =>
       !button.classList.contains('ii-primary-action') && button.textContent === 'show the guide'
       && getComputedStyle(button, '::before').animationName === 'none'));
-    check(`${width}px tour leads to the real community control`, await p.locator('#discovery-community').evaluate((el) => el === document.activeElement));
-    const bounds = await p.locator('#discovery-community').boundingBox(), bubble = await p.locator('.ii-card').boundingBox();
+    const first = p.locator('#ef-community input[value="new-york"]');
+    check(`${width}px tour opens the real filter on Community`, await p.locator('#ef-pop').isVisible()
+      && await first.evaluate((el) => el === document.activeElement));
+    const bounds = await first.boundingBox(), bubble = await p.locator('.ii-card').boundingBox();
     check(`${width}px focused filter is not covered by the tour`, bounds.y >= 0 && bounds.y + bounds.height <= bubble.y);
-    // Native collapsed-select typeahead avoids the OS popup, which headless
-    // macOS Chromium does not operate through synthetic arrow keys.
-    await p.keyboard.press('b');
+    await p.keyboard.press('Space');
+    check(`${width}px checkboxes support keyboard selection`, !await first.isChecked());
     await p.keyboard.press('Tab');
-    check(`${width}px native dropdown supports keyboard selection`, !!await p.locator('#discovery-community').inputValue());
-    const stageBounds = await p.locator('#discovery-stage').boundingBox();
-    check(`${width}×${height} next focused control stays above the compact guide`, stageBounds.y >= 0 && stageBounds.y + stageBounds.height <= bubble.y);
+    const nextBounds = await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return { y: r.y, height: r.height }; });
+    check(`${width}×${height} next focused control stays above the compact guide`, nextBounds.y >= 0 && nextBounds.y + nextBounds.height <= bubble.y);
     await ready(p);
     check(`${width}px no horizontal page overflow`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.screenshot({ path: join(output, `tour-${width}-${height}.png`), fullPage: false });
@@ -200,7 +254,7 @@ try {
       button.classList.contains('ii-primary-action') && button.textContent === 'try the community filters ↑'
       && getComputedStyle(button).color === 'rgb(255, 255, 255)'));
     await p.locator('#ii-close').click();
-    check(`${width}px dismissing the tour keeps selected filters usable`, await p.locator('#discovery-filters').isVisible() && await p.locator('#discovery-community').inputValue() !== '');
+    check(`${width}px dismissing the tour keeps selected filters usable`, await p.locator('#ef-btn').isVisible() && !await ticked(p, 'community', 'new-york'));
     await close(s);
   }
 } finally { await browser.close(); }

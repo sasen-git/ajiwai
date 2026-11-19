@@ -642,19 +642,15 @@
     </section>
 
     <section id="gallery-view" hidden>
-      <section id="discovery-filters" aria-labelledby="discovery-title">
-        <div class="discovery-heading"><h2 id="discovery-title">Art from the people you want to support</h2>
-          <p>Discover communities, emerging artists and work closer to home.</p></div>
-        <div class="discovery-fields">
-          <div class="discovery-community"><label for="discovery-community">Community</label>
-            <select id="discovery-community" aria-describedby="discovery-privacy"><option value="">All communities</option></select></div>
-          <div><label for="discovery-stage">Career stage</label>
-            <select id="discovery-stage"><option value="">All stages</option></select></div>
-          <div><label for="discovery-country">Based in</label>
-            <select id="discovery-country"><option value="">Any country</option></select></div>
+      <section id="soon-banner" class="soon" aria-labelledby="soon-title">
+        <div class="soon-wall" aria-hidden="true"></div>
+        <div class="soon-copy">
+          <p class="soon-eyebrow">The first hang</p>
+          <h2 id="soon-title"><span class="soon-line"><svg class="soon-star s1" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg><svg class="soon-star s2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg><svg class="soon-star s3" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg><svg class="soon-star s4" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg><svg class="soon-star s5" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg>First batch of art coming&nbsp;soon</span></h2>
+          <p class="soon-sub">We’re gathering our first collection of original work from independent artists.</p>
+          <div class="soon-progress" aria-hidden="true"><i></i></div>
         </div>
-        <div class="discovery-selections"><div id="discovery-chips"></div><button type="button" class="ghost-btn" id="discovery-clear" hidden>clear filters</button></div>
-        <p id="discovery-privacy">Only details artists choose to make public. Country means where they are based.</p>
+        <button type="button" class="soon-pause" aria-pressed="false">Pause banner animation</button>
       </section>
       <div id="explore-bar">
         <div class="segmented" id="explore-tabs">
@@ -672,31 +668,14 @@
             <option value="saves">my saves</option>
           </select>
         </span>
-        <div class="mfilter" id="mfilter">
-          <button type="button" id="mfilter-btn" aria-haspopup="true"
-            aria-expanded="false">any medium <i aria-hidden="true">▾</i></button>
-          <div class="mfilter-pop" id="mfilter-pop" hidden></div>
+        <div class="efilter" id="explore-filter">
+          <button type="button" id="ef-btn" aria-expanded="false" aria-controls="ef-pop">filters <i aria-hidden="true">▾</i></button>
+          <button type="button" id="ef-reset" class="ef-reset" hidden>reset</button>
+          <div class="ef-pop" id="ef-pop" role="group" aria-label="Filter Explore" hidden></div>
         </div>
         <button type="button" id="explore-tagchip" class="tag-chip-live" hidden>
           <span></span><i aria-hidden="true">✕</i></button>
-        <select id="explore-price">
-          <option value="">any price</option>
-          <option value="0-100">under $100</option>
-          <option value="100-500">$100–500</option>
-          <option value="500-2000">$500–2,000</option>
-          <option value="2000-999999">$2,000+</option>
-        </select>
       </div>
-      <section id="soon-banner" class="soon" aria-labelledby="soon-title">
-        <div class="soon-wall" aria-hidden="true"></div>
-        <div class="soon-copy">
-          <p class="soon-eyebrow">The first hang</p>
-          <h2 id="soon-title"><span class="soon-line"><svg class="soon-star s1" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg><svg class="soon-star s2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg><svg class="soon-star s3" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg><svg class="soon-star s4" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg><svg class="soon-star s5" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12 7.2-.9 11.1-4.8 12-12z"/></svg>First batch of art coming&nbsp;soon</span></h2>
-          <p class="soon-sub">We’re gathering our first collection of original work from independent artists.</p>
-          <div class="soon-progress" aria-hidden="true"><i></i></div>
-        </div>
-        <button type="button" class="soon-pause" aria-pressed="false">Pause banner animation</button>
-      </section>
       <p class="gallery-note">Original works from independent artists, alongside
         open-access classics from the Met. Anything not by an independent artist
         carries a small tag; museum prices are placeholders and are not for sale.</p>
@@ -1229,6 +1208,6 @@
   </footer>
 
   <script type="module" src="js/app.js?v=106"></script>
-  <script type="module" src="js/coming-soon.js?v=1"></script>
+  <script type="module" src="js/coming-soon.js?v=2"></script>
 </body>
 </html>

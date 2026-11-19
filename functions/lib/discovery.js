@@ -11,50 +11,61 @@ export const DISCOVERY_PAGE_SIZE = 24;
 export function discoveryQuery(params, { artwork = false } = {}) {
   const where = ["u.roles LIKE '%artist%'", 'u.public_profile != 0'];
   const args = [];
-  function basedInCountry(code) {
+  // Every discovery control is a checklist: within one control the ticked
+  // values are alternatives (OR); separate controls still intersect (AND).
+  // An absent parameter means "everything", so a single value behaves exactly
+  // as it did when these were single selects.
+  const many = (key, limit) => {
+    const values = [...new Set(params.getAll(key).filter(Boolean))];
+    if (values.length > limit) throw new Error(`Too many ${key} values`);
+    return values;
+  };
+  function countryNames(code) {
     const entry = COUNTRIES.find((item) => item.code === code);
     if (!entry) throw new Error('Unknown country');
     const aliases = ({ US: ['USA', 'United States of America'], GB: ['UK', 'Great Britain'] })[code] || [];
-    const names = [...new Set([entry.code, entry.name, ...aliases].map((value) => value.toLowerCase()))];
-    where.push(`lower(trim(u.country)) IN (${names.map(() => '?').join(',')})`);
-    args.push(...names);
+    return [...new Set([entry.code, entry.name, ...aliases].map((value) => value.toLowerCase()))];
   }
-  const community = params.get('community') || '';
-  if (community) {
-    const filter = COMMUNITY_FILTERS.find((item) => item.key === community);
+  const basedIn = 'lower(trim(u.country)) IN (SELECT value FROM json_each(?))';
+  const communities = many('community', COMMUNITY_FILTERS.length).map((key) => {
+    const filter = COMMUNITY_FILTERS.find((item) => item.key === key);
     if (!filter) throw new Error('Unknown community filter');
-    if (filter.location) {
-      basedInCountry(filter.location.country);
-      // Match the same public-city boundary as artistCard. A country-only
-      // profile must not disclose its hidden city through inclusion in a group.
-      where.push('COALESCE(u.show_city, 1) != 0');
-      const cities = filter.location.cities.flatMap((city) =>
-        ['', ', NY', ', New York', ',NY', ',New York'].map((suffix) => (city + suffix).toLowerCase()));
-      where.push('lower(trim(u.city)) IN (SELECT value FROM json_each(?))');
-      args.push(JSON.stringify(cities));
-    } else {
+    return filter;
+  });
+  if (communities.length) {
+    where.push(`(${communities.map((filter) => {
+      if (filter.location) {
+        // Match the same public-city boundary as artistCard. A country-only
+        // profile must not disclose its hidden city through inclusion in a group.
+        const cities = filter.location.cities.flatMap((city) =>
+          ['', ', NY', ', New York', ',NY', ',New York'].map((suffix) => (city + suffix).toLowerCase()));
+        args.push(JSON.stringify(countryNames(filter.location.country)), JSON.stringify(cities));
+        return `(${basedIn} AND COALESCE(u.show_city, 1) != 0
+          AND lower(trim(u.city)) IN (SELECT value FROM json_each(?)))`;
+      }
       const fields = [filter.field, filter.alternate].filter(Boolean);
-      where.push(`(${fields.map((field) => {
+      return `(${fields.map((field) => {
         args.push(filter.value);
         return `(json_extract(${identity}, '$.${field}.vis') = 'show'
           AND json_type(${identity}, '$.${field}.values') = 'array'
           AND EXISTS (SELECT 1 FROM json_each(${identity}, '$.${field}.values')
             WHERE type = 'text' AND value = ?))`;
-      }).join(' OR ')})`);
-    }
+      }).join(' OR ')})`;
+    }).join(' OR ')})`);
   }
-  const stage = params.get('stage') || '';
-  if (stage) {
-    if (!CAREER_FILTERS.includes(stage)) throw new Error('Unknown career stage');
+  const stages = many('stage', CAREER_FILTERS.length);
+  if (stages.length) {
+    if (stages.some((stage) => !CAREER_FILTERS.includes(stage))) throw new Error('Unknown career stage');
     where.push(`(json_type(${pub}, '$.practice') IS NULL OR COALESCE(json_extract(${pub}, '$.practice'), 0) != 0)`);
-    where.push(`json_extract(${safeJson('u.practice')}, '$.stage') = ?`);
-    args.push(stage);
+    where.push(`json_extract(${safeJson('u.practice')}, '$.stage') IN (SELECT value FROM json_each(?))`);
+    args.push(JSON.stringify(stages));
   }
-  const country = params.get('country') || '';
-  if (country) {
-    // Legacy text input and the newer dropdown both describe where an artist
+  const countries = many('country', COUNTRIES.length);
+  if (countries.length) {
+    // Legacy text input and the newer checklist both describe where an artist
     // is based. Country is already public; this never searches hidden city.
-    basedInCountry(country);
+    where.push(basedIn);
+    args.push(JSON.stringify([...new Set(countries.flatMap(countryNames))]));
   }
   const page = Number(params.get('page') || 0);
   if (!Number.isSafeInteger(page) || page < 0 || page > 100000) throw new Error('Invalid page');
@@ -83,11 +94,12 @@ export function discoveryQuery(params, { artwork = false } = {}) {
       where.push(`EXISTS (SELECT 1 FROM json_each(?) WHERE instr(lower(${meta}), value) > 0)`);
       args.push(JSON.stringify(words.map((word) => word.toLowerCase())));
     }
-    const price = params.get('price');
-    if (price) {
-      if (!['0-100', '100-500', '500-2000', '2000-999999'].includes(price)) throw new Error('Unknown price range');
-      where.push('COALESCE(a.price_cents, 0) BETWEEN ? AND ?');
-      args.push(...price.split('-').map((value) => Number(value) * 100));
+    const ranges = ['0-100', '100-500', '500-2000', '2000-999999'];
+    const prices = many('price', ranges.length);
+    if (prices.length) {
+      if (prices.some((price) => !ranges.includes(price))) throw new Error('Unknown price range');
+      where.push(`(${prices.map(() => 'COALESCE(a.price_cents, 0) BETWEEN ? AND ?').join(' OR ')})`);
+      for (const price of prices) args.push(...price.split('-').map((value) => Number(value) * 100));
     }
     const tag = params.get('tag');
     if (tag) {

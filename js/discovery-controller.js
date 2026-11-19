@@ -1,56 +1,17 @@
-import { COMMUNITY_FILTERS, CAREER_FILTERS } from './discovery-filters.js?v=1';
-import { COUNTRIES } from './art-taxonomy.js?v=2';
-
-// One owner for public discovery controls and their cancellable result pages.
-// Selections are deliberately transient: community affinities must not be
-// copied to page URLs, analytics events, or persistent browser storage.
-export function createDiscoveryController({ onChange, artworkElement, artistElement,
+// One owner for public discovery results and their cancellable pages. The
+// choices themselves live in the single Explore filter (explore-filters.js);
+// `selection()` hands over the ticked community, stage and country values,
+// with an empty list meaning "everything" for that facet. Selections are
+// deliberately transient: community affinities must not be copied to page
+// URLs, analytics events, or persistent browser storage.
+export function createDiscoveryController({ selection, artworkElement, artistElement,
   rankArtworks = (rows) => rows, fetcher = (...args) => fetch(...args) }) {
   const byId = (id) => document.getElementById(id);
   const fields = ['community', 'stage', 'country'];
   let epoch = 0, request = null, rows = [], page = 0, busy = false, more = false;
   let current = null, list = null, status = null, button = null;
-  const read = () => Object.fromEntries(fields.map((key) => [key, byId(`discovery-${key}`).value]));
-  const active = () => Object.values(read()).some(Boolean);
+  const active = () => fields.some((key) => selection(key).length > 0);
 
-  function paintChips() {
-    const chips = byId('discovery-chips');
-    chips.replaceChildren();
-    let count = 0;
-    for (const key of fields) {
-      const select = byId(`discovery-${key}`);
-      if (!select.value) continue;
-      count++;
-      const chip = document.createElement('button');
-      chip.type = 'button'; chip.className = 'discovery-chip';
-      chip.setAttribute('data-t', 'remove-discovery-filter');
-      const label = select.selectedOptions[0].textContent;
-      chip.textContent = `${label} ×`;
-      chip.setAttribute('aria-label', `Remove ${label} filter`);
-      chip.onclick = () => { select.value = ''; change(); select.focus(); };
-      chips.append(chip);
-    }
-    byId('discovery-clear').hidden = count < 2;
-  }
-  function change() { paintChips(); onChange(); }
-  function mount() {
-    for (const [key, options] of [
-      ['community', COMMUNITY_FILTERS.map((item) => [item.key, item.label])],
-      ['stage', CAREER_FILTERS.map((stage) => [stage, stage === 'Student' ? 'Students'
-        : stage === 'Recent graduate' ? 'Recent graduates'
-          : stage === 'Returning to practice' ? stage : `${stage} artists`])],
-      ['country', COUNTRIES.map((country) => [country.code, country.name])],
-    ]) {
-      const select = byId(`discovery-${key}`);
-      for (const [value, label] of options) select.add(new Option(label, value));
-      select.value = '';
-      select.addEventListener('change', change);
-    }
-    byId('discovery-clear').onclick = () => {
-      fields.forEach((key) => { byId(`discovery-${key}`).value = ''; });
-      change(); byId('discovery-community').focus();
-    };
-  }
   function cancel() {
     epoch++; request?.abort(); request = null; busy = false;
     byId('gallery-grid').classList.remove('discovery-mode');
@@ -96,7 +57,7 @@ export function createDiscoveryController({ onChange, artworkElement, artistElem
   }
   function render({ artists = false, params = new URLSearchParams() } = {}) {
     cancel(); current = { artists, params: new URLSearchParams(params) };
-    for (const [key, value] of Object.entries(read())) if (value) current.params.set(key, value);
+    for (const key of fields) for (const value of selection(key)) current.params.append(key, value);
     rows = []; page = 0; more = false;
     const grid = byId('gallery-grid'); grid.classList.add('discovery-mode');
     status = document.createElement('p'); status.id = 'discovery-status'; status.setAttribute('role', 'status');
@@ -107,5 +68,5 @@ export function createDiscoveryController({ onChange, artworkElement, artistElem
     grid.replaceChildren(status, list, button);
     void load();
   }
-  return { mount, active, render, cancel };
+  return { active, render, cancel };
 }

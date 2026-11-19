@@ -51,6 +51,8 @@ const BUBBLE_FADE = { enter: 500, leave: 220, resultEnter: 700, easing: 'ease-ou
 
 export function createInviteIntroduction({ getAccount, accountReady, openAuthPop,
   prepare = () => {}, onDismiss = () => {}, inAppNavigation = false,
+  // Opens the real Explore filter on its Community section; returns that section.
+  revealCommunity = () => null,
   navigate = (path) => location.assign(path) } = {}) {
   let root = null, card = null, active = false, index = -1, moving = false, cancelled = false;
   let resizeObserver = null, originalTitle = '', resizeHome = null, motionQuery = null;
@@ -109,7 +111,8 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
   }
 
   function communityChosen(event) {
-    if (!active || root?.dataset.step !== 'explore' || triedCommunity || !event.target.value) return;
+    if (!active || root?.dataset.step !== 'explore' || triedCommunity
+      || event.target.type !== 'checkbox' || !event.target.closest('#ef-community')) return;
     // Remember participation only, not which community was chosen. The real
     // discovery controller still owns the filter and its results.
     triedCommunity = true;
@@ -126,8 +129,8 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
     motionQuery?.removeEventListener('change', reduceMotion); motionQuery = null;
     root?.remove(); root = null;
     onDismiss();
-    byId('discovery-filters')?.removeEventListener('focusin', revealFilter);
-    byId('discovery-community')?.removeEventListener('change', communityChosen);
+    byId('explore-filter')?.removeEventListener('focusin', revealFilter);
+    byId('explore-filter')?.removeEventListener('change', communityChosen);
     resizeObserver?.disconnect(); resizeObserver = null;
     if (resizeHome) window.removeEventListener('resize', resizeHome);
     resizeHome = null;
@@ -373,17 +376,20 @@ export function createInviteIntroduction({ getAccount, accountReady, openAuthPop
       else dismiss({ restoreFocus: true });
     });
     byId('ii-guide-toggle').addEventListener('click', () => expandGuide(!panelExpanded));
-    byId('discovery-filters')?.addEventListener('focusin', revealFilter);
-    byId('discovery-community')?.addEventListener('change', communityChosen);
+    byId('explore-filter')?.addEventListener('focusin', revealFilter);
+    byId('explore-filter')?.addEventListener('change', communityChosen);
     byId('ii-filters').addEventListener('click', () => {
       const trying = root.classList.toggle('ii-trying');
       byId('ii-filters').textContent = trying ? 'show the guide' : 'try the community filters ↑';
       byId('ii-filters').classList.toggle('ii-primary-action', !trying);
       byId('ii-filters').setAttribute('aria-expanded', String(!trying));
       if (!trying) { fadeBubble(card, 1, { from: 0 }); return; }
-      const filters = byId('discovery-filters');
-      filters?.scrollIntoView({ block: 'start', behavior: 'instant' });
-      byId('discovery-community')?.focus({ preventScroll: true });
+      byId('explore-filter')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      const community = revealCommunity();
+      const first = community?.querySelector('.ef-list input[type="checkbox"]');
+      first?.focus({ preventScroll: true });
+      // Focus moved before the panel was laid out; make sure it is in view.
+      if (first) revealFilter({ target: first });
     });
     root.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;

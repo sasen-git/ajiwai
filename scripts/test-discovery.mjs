@@ -70,6 +70,20 @@ try {
       assert.equal(new Set([...ids(a, kind), ...ids(b, kind)]).size, 26);
     }
   });
+  await test('several ticked values in one control are alternatives; controls still intersect', async () => {
+    for (const kind of ['artists', 'artworks']) {
+      assert.deepEqual(ids(await get(kind, 'community=black&country=CA&country=ER'), kind), ['canadian']);
+      assert.deepEqual(ids(await get(kind, 'community=black&country=CA&country=US&stage=Student'), kind), ['legacy-us']);
+      assert.deepEqual(ids(await get(kind, 'community=black&country=CA&stage=Student&stage=Emerging'), kind), ['canadian']);
+      assert.deepEqual(ids(await get(kind, 'community=lgbtq&community=black&country=CA'), kind), ['canadian']);
+      assert.deepEqual(ids(await get(kind, 'community=lgbtq&community=indigenous&country=CA'), kind), []);
+    }
+    assert.deepEqual(ids(await get('artworks', 'country=CA&price=0-100&price=100-500')), ['canadian']);
+    assert.deepEqual(ids(await get('artworks', 'country=CA&price=0-100&price=500-2000')), []);
+    assert.equal((await get('artworks', 'country=CA&country=ZZ')).status, 400);
+    assert.equal((await get('artworks', 'stage=Emerging&stage=Secret')).status, 400);
+    assert.equal((await get('artworks', 'price=0-100&price=bad')).status, 400);
+  });
   await test('medium, price, tag and search compose with communities on the server', async () => {
     const params = new URLSearchParams({ community: 'black', country: 'CA', medium: 'g:Painting', price: '100-500', search: 'wheatfield blue', tag: 'sky' });
     assert.deepEqual(ids(await get('artworks', params)), ['canadian']);

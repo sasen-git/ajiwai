@@ -36,7 +36,8 @@ import { createProfileController } from './profile-controller.js?v=1';
 import { createWelcomeTourController } from './welcome-tour-controller.js?v=1';
 import { createInviteIntroduction, sawInvitationIntroduction } from './invite-introduction.js?v=1';
 import { createInvitationShowcase } from './invitation-showcase.js?v=1';
-import { createDiscoveryController } from './discovery-controller.js?v=1';
+import { createDiscoveryController } from './discovery-controller.js?v=2';
+import { createExploreFilters } from './explore-filters.js?v=1';
 import { ONBOARDING_EVENTS } from './onboarding-events.js?v=1';
 import { canStartFirstArtwork } from './onboarding.js?v=1';
 import { inviteAuditCsv, resendInviteContacts, resendInviteCsv } from './invite-export.js?v=1';
@@ -2985,105 +2986,26 @@ function listingItem(a) {
   };
 }
 
-// The medium filter: whole headings and individual mediums, any mix of them.
-// A checked heading means "any painting" and auto-checks its sub-mediums; the
-// person can then untick a few and keep the rest. Selection is remembered on
-// the device always, and on the account when signed in, so it follows them.
-const mediumSel = { groups: new Set(), items: new Set() };
-
-// One value per selection, in the vocabulary mediumMatches already speaks:
-// 'g:Painting' for a whole heading, the item name for a single medium.
-const mediumSelValues = () =>
-  [...mediumSel.groups].map((g) => `g:${g}`).concat([...mediumSel.items]);
+// Every Explore facet (medium, price, community, career stage, country) lives
+// in one filter, js/explore-filters.js. Medium keeps its own persistence: the
+// device always, and the account when signed in, so it follows the person.
+let exploreFilters = null;
+const mediumSelValues = () => exploreFilters?.mediumValues() ?? [];
 
 function mediumSelMatches(text) {
   const vals = mediumSelValues();
   return !vals.length || vals.some((v) => mediumMatches(v, text));
 }
 
-function mediumSummary() {
-  const parts = [...mediumSel.groups].map((g) => `any ${g.toLowerCase()}`)
-    .concat([...mediumSel.items]);
-  if (!parts.length) return 'any medium';
-  return parts.length === 1 ? parts[0] : `${parts[0]} +${parts.length - 1}`;
-}
-
-function paintMediumUi() {
-  const btn = $('mfilter-btn');
-  if (!btn) return;
-  btn.innerHTML = `${esc(mediumSummary())} <i aria-hidden="true">▾</i>`;
-  btn.classList.toggle('on', !!mediumSelValues().length);
-  const pop = $('mfilter-pop');
-  if (!pop || pop.hidden) return;
-  pop.querySelectorAll('[data-group]').forEach((cb) => {
-    const g = MEDIUM_GROUPS.find((x) => x.label === cb.dataset.group);
-    const whole = mediumSel.groups.has(g.label);
-    cb.checked = whole;
-    cb.indeterminate = !whole && g.items.some((i) => mediumSel.items.has(i));
-  });
-  pop.querySelectorAll('[data-item]').forEach((cb) => {
-    cb.checked = mediumSel.groups.has(cb.dataset.g) || mediumSel.items.has(cb.dataset.item);
-  });
-}
-
 function clearMediumSel({ silent = false } = {}) {
-  mediumSel.groups.clear();
-  mediumSel.items.clear();
-  paintMediumUi();
+  exploreFilters?.reset('medium', { silent: true });
   if (!silent) { persistMediumSel(); renderExplore(); }
-}
-
-// Ticking a heading selects the whole group; unticking one of its mediums
-// demotes the heading to the remaining items, so partial picks stay honest.
-function toggleMediumGroup(label, on) {
-  const g = MEDIUM_GROUPS.find((x) => x.label === label);
-  if (!g) return;
-  mediumSel.groups.delete(label);
-  for (const i of g.items) mediumSel.items.delete(i);
-  if (on) mediumSel.groups.add(label);
-}
-
-function toggleMediumItem(item, on) {
-  const g = MEDIUM_GROUPS.find((x) => x.items.includes(item));
-  if (g && mediumSel.groups.has(g.label)) {
-    // the heading was covering it: expand to items, then adjust this one
-    mediumSel.groups.delete(g.label);
-    for (const i of g.items) mediumSel.items.add(i);
-  }
-  if (on) mediumSel.items.add(item); else mediumSel.items.delete(item);
-  // everything ticked again collapses back to the heading
-  if (g && g.items.every((i) => mediumSel.items.has(i))) {
-    for (const i of g.items) mediumSel.items.delete(i);
-    mediumSel.groups.add(g.label);
-  }
-}
-
-function renderMediumPop() {
-  const pop = $('mfilter-pop');
-  pop.innerHTML = `${MEDIUM_GROUPS.map((g) => `
-    <div class="mf-group">
-      <label class="mf-head"><input type="checkbox" data-group="${esc(g.label)}"> ${esc(g.label)}</label>
-      <div class="mf-items">${g.items.map((i) => `
-        <label class="mf-item"><input type="checkbox" data-item="${esc(i)}"
-          data-g="${esc(g.label)}"> ${esc(i)}</label>`).join('')}</div>
-    </div>`).join('')}
-    <button type="button" class="ghost-btn mf-clear">clear all</button>`;
-  pop.addEventListener('change', (e) => {
-    const cb = e.target;
-    if (cb.dataset?.group) toggleMediumGroup(cb.dataset.group, cb.checked);
-    else if (cb.dataset?.item) toggleMediumItem(cb.dataset.item, cb.checked);
-    else return;
-    paintMediumUi();
-    persistMediumSel();
-    renderExplore();
-  });
-  pop.querySelector('.mf-clear').addEventListener('click', () => clearMediumSel());
 }
 
 // Device always; account too when signed in, debounced so a run of ticks is one
 // write. The server merges it under prefs.explore, beside the buyer preferences.
 function persistMediumSel() {
-  const data = { groups: [...mediumSel.groups], items: [...mediumSel.items] };
+  const data = exploreFilters?.mediumSaved() ?? { groups: [], items: [] };
   try { localStorage.setItem('ajw_mediums', JSON.stringify(data)); } catch { /* private mode */ }
   if (!account || account.demo) return;
   clearTimeout(persistMediumSel._t);
@@ -3099,15 +3021,7 @@ function persistMediumSel() {
 // longer exist.
 function adoptMediumSel(data) {
   if (!data) return false;
-  mediumSel.groups.clear();
-  mediumSel.items.clear();
-  for (const gl of (Array.isArray(data.groups) ? data.groups : [])) {
-    if (MEDIUM_GROUPS.some((g) => g.label === gl)) mediumSel.groups.add(gl);
-  }
-  for (const it of (Array.isArray(data.items) ? data.items : [])) {
-    if (MEDIUM_GROUPS.some((g) => g.items.includes(it))) toggleMediumItem(it, true);
-  }
-  paintMediumUi();
+  exploreFilters?.adoptMedium(data);
   return true;
 }
 
@@ -3201,17 +3115,19 @@ function exploreItems() {
   // sign-out.
   if (!account) return items;
 
-  const price = $('explore-price').value;
+  const prices = exploreFilters?.values('price') ?? [];
   const qTokens = searchTokens(exploreQ);
   let out = items.filter((it) => {
     if (!mediumSelMatches(itemText(it))) return false;
     if (exploreTag && !hasTag(it, exploreTag)) return false;
     if (exploreScope === 'saves' && !likedSet.has(it.id)) return false;
     if (qTokens.length && searchScore(it, qTokens) < 0) return false;
-    if (price) {
-      const [lo, hi] = price.split('-').map(Number);
+    if (prices.length) {
       const p = (it.priceCents ?? 0) / 100;
-      if (p < lo || p > hi) return false;
+      if (!prices.some((range) => {
+        const [lo, hi] = range.split('-').map(Number);
+        return p >= lo && p <= hi;
+      })) return false;
     }
     return true;
   });
@@ -3279,21 +3195,32 @@ function renderExplore() {
   exploreImageObserver?.disconnect(); exploreImageObserver = null;
   const epoch = ++exploreRenderEpoch;
   const grid = $('gallery-grid');
-  // The whole control bar — feed tabs, medium filter, tag chip, price — is a
-  // signed-in feature. Public discovery controls are a separate panel.
-  const bar = $('explore-bar');
-  if (bar) bar.hidden = !account;
+  // Signed out, the bar is just the one filter (community, career stage,
+  // country). Feeds, search and the artwork facets are signed-in features.
   const artistScope = !!account && exploreScope === 'artists';
+  exploreFilters?.setContext({ signedIn: !!account, artistScope });
   const filteredArtists = artistScope && !!discovery?.active();
-  for (const id of ['explore-tabs', 'mfilter', 'explore-price']) $(id).hidden = filteredArtists;
+  $('explore-tabs').hidden = !account || filteredArtists;
+  document.querySelector('#explore-bar .esearch').hidden = !account;
   $('gallery-view').querySelector('.gallery-note').hidden = !!discovery?.active();
+  // Nothing ticked in a facet matches nothing; say so instead of an empty wall.
+  const emptyFacet = exploreFilters?.emptySection();
+  if (emptyFacet) {
+    discovery?.cancel();
+    grid.replaceChildren();
+    grid.innerHTML = `<p class="picks-empty">Nothing is selected under ${esc(emptyFacet.label)}.
+      <button type="button" class="picks-go">select all ${esc(emptyFacet.label.toLowerCase())}</button>
+      or tick a few in filters.</p>`;
+    grid.querySelector('.picks-go')?.addEventListener('click', () => exploreFilters.selectAll(emptyFacet.key));
+    return;
+  }
   $('explore-q').placeholder = discovery?.active() && artistScope ? 'search artist names…' : 'search…';
   if (discovery?.active()) {
     const params = new URLSearchParams();
     if (account) {
       params.set('search', exploreQ);
       if (!artistScope) {
-        params.set('price', $('explore-price').value);
+        exploreFilters.values('price').forEach((value) => params.append('price', value));
         params.set('tag', exploreTag);
         mediumSelValues().forEach((value) => params.append('medium', value));
         let ids = exploreScope === 'saves' ? [...likedSet].map(String) : null;
@@ -7974,7 +7901,11 @@ function initMarketplaceUi() {
     clearTimeout(qTimer); $('explore-q').value = ''; exploreQ = '';
     $('explore-q-clear').hidden = true; renderExplore(); $('explore-q').focus();
   });
-  discovery = createDiscoveryController({ onChange: renderExplore,
+  exploreFilters = createExploreFilters({ root: $('explore-filter'), onChange: ({ section }) => {
+    if (section === 'medium' || section === null) persistMediumSel();
+    renderExplore();
+  } });
+  discovery = createDiscoveryController({ selection: (key) => exploreFilters.values(key),
     artworkElement: exploreArtworkElement, rankArtworks: rankDiscoveryArtworks,
     artistElement: (artist) => {
       const card = artistCardEl(artist, false, !!account && !account.demo);
@@ -7985,7 +7916,6 @@ function initMarketplaceUi() {
       name.replaceChildren(link);
       return card;
     } });
-  discovery.mount();
   $('explore-scope').addEventListener('change', () => {
     exploreScope = $('explore-scope').value;
     if (exploreScope === 'saves' && account) loadLikes().then(() => {
@@ -7993,28 +7923,8 @@ function initMarketplaceUi() {
     });
     renderExplore();
   });
-  renderMediumPop();
   try { adoptMediumSel(JSON.parse(localStorage.getItem('ajw_mediums') || 'null')); } catch { /* none */ }
-  $('mfilter-btn').addEventListener('click', () => {
-    const pop = $('mfilter-pop');
-    pop.hidden = !pop.hidden;
-    $('mfilter-btn').setAttribute('aria-expanded', String(!pop.hidden));
-    if (!pop.hidden) paintMediumUi();
-  });
-  document.addEventListener('click', (e) => {
-    if (!$('mfilter-pop').hidden && !e.target.closest('#mfilter')) {
-      $('mfilter-pop').hidden = true;
-      $('mfilter-btn').setAttribute('aria-expanded', 'false');
-    }
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('mfilter-pop').hidden) {
-      $('mfilter-pop').hidden = true;
-      $('mfilter-btn').setAttribute('aria-expanded', 'false');
-    }
-  });
   $('explore-tagchip').addEventListener('click', () => setExploreTag(''));
-  $('explore-price').addEventListener('change', renderExplore);
   document.querySelectorAll('#taste-actions [data-choice]').forEach((b) =>
     b.addEventListener('click', () => tasteVote(b.dataset.choice)));
   $('taste-left').addEventListener('click', () => tasteVote('left'));
@@ -10708,6 +10618,7 @@ init();
 inviteIntroduction = createInviteIntroduction({
   getAccount, accountReady, openAuthPop,
   inAppNavigation: true,
+  revealCommunity: () => exploreFilters?.reveal('community', { focus: false }),
   prepare: (step, interaction) => {
     const view = step === 'explore' ? 'gallery' : step.startsWith('match') ? 'match' : step.startsWith('taste') ? 'taste' : 'artist';
     const preparing = invitationShowcase.prepare(step, interaction);

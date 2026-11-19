@@ -289,15 +289,15 @@ try {
     await p.route('**/api/artworks*', route => route.fulfill({ status: width === 390 ? 503 : 200,
       contentType: 'application/json', body: JSON.stringify(width === 390 ? { error: 'unavailable' } : { artworks: [], hasMore: false }) }));
     await p.goto(`${base}/app?tab=gallery&invitation=explore`);
-    await p.locator('#discovery-community option[value="new-york"]').waitFor({ state: 'attached' });
+    await p.locator('#ef-community input[value="new-york"]').waitFor({ state: 'attached' });
     await p.locator('#ii-filters').click();
     const before = await p.locator('#ii-next').boundingBox();
     check(`${width}: Next is usable but quiet before a community choice`, await p.locator('#ii-next').isEnabled()
       && !await p.locator('#ii-next').evaluate(el => el.classList.contains('ii-primary-action')));
-    // Native popup ownership stays with the platform. selectOption dispatches
-    // the real change through both the discovery and invitation controllers.
-    await p.locator('#discovery-community').focus();
-    await p.locator('#discovery-community').selectOption('new-york');
+    // The guide opened the real filter on Community; a keyboard toggle sends the
+    // change through both the discovery and invitation controllers.
+    await p.locator('#ef-community input[value="new-york"]').focus();
+    await p.keyboard.press('Space');
     check(`${width}: a community choice fades Next into the shared primary action`, await p.locator('#ii-next').evaluate(button => {
       const animation = button.getAnimations().find(a => a instanceof Animation
         && !(a instanceof CSSAnimation) && !(a instanceof CSSTransition) && a.effect?.target === button);
@@ -308,7 +308,7 @@ try {
     const after = await p.locator('#ii-next').boundingBox();
     check(`${width}: promotion leaves focus, page and hit target unchanged`, Math.abs(before.x - after.x) < 1
       && Math.abs(before.y - after.y) < 1 && before.width === after.width && before.height === after.height
-      && p.url().endsWith('invitation=explore') && await p.locator('#discovery-community').evaluate(el => document.activeElement === el));
+      && p.url().endsWith('invitation=explore') && await p.locator('#ef-community input[value="new-york"]').evaluate(el => document.activeElement === el));
     check(`${width}: choice is not persisted to browser storage`, await p.evaluate(() =>
       ![...Object.values(sessionStorage), ...Object.values(localStorage)].some(value => value.includes('new-york'))));
     await p.screenshot({ path: join(output, `${width}-community-next.png`) });
@@ -317,12 +317,12 @@ try {
     await p.locator('#ii-back').click();
     await p.locator('#invite-introduction[data-step="explore"]').waitFor();
     check(`${width}: Back retains participation and leaves the actual filter intact`, await p.locator('#ii-next').evaluate(el => el.classList.contains('ii-primary-action'))
-      && await p.locator('#discovery-community').inputValue() === 'new-york');
+      && !await p.locator('#ef-community input[value="new-york"]').isChecked());
     await p.emulateMedia({ reducedMotion: 'reduce' });
     check(`${width}: reduced motion stops the promoted glow`, await p.locator('#ii-next').evaluate(el =>
       getComputedStyle(el, '::before').animationName === 'none'));
     await p.locator('#ii-close').click();
-    await p.locator('#discovery-community').selectOption('black');
+    await p.locator('#ef-community input[value="black"]').evaluate(el => el.click());
     check(`${width}: dismissal removes the promotion listener safely`, await p.locator('#invite-introduction').count() === 0);
     await clean(s);
   }
@@ -330,12 +330,13 @@ try {
     const s = await scene(), p = s.page;
     await p.addInitScript(() => sessionStorage.setItem('ajw_invite', 'AJW-FIXTURE'));
     await p.goto(`${base}/app?tab=gallery&invitation=explore`);
-    await p.locator('#discovery-community').selectOption('new-york');
+    await p.locator('#ef-community input[value="new-york"]').waitFor({ state: 'attached' });
+    await p.locator('#ef-community input[value="new-york"]').evaluate(el => el.click());
     check('reduced-motion community selection promotes Next without animation', await p.locator('#ii-next').evaluate(button =>
       button.classList.contains('ii-primary-action') && button.getAnimations().length === 0
       && getComputedStyle(button, '::before').animationName === 'none'));
-    await p.getByRole('button', { name: 'Remove New York–based artists filter' }).click();
-    check('clearing a filter keeps Next available after participation', await p.locator('#discovery-community').inputValue() === ''
+    await p.locator('#ef-reset').click();
+    check('clearing a filter keeps Next available after participation', await p.locator('#ef-community input[value="new-york"]').isChecked()
       && await p.locator('#ii-next').isEnabled() && await p.locator('#ii-next').evaluate(button => button.classList.contains('ii-primary-action')));
     await clean(s);
   }
@@ -731,7 +732,7 @@ try {
     for (let i = 0; i < 2; i++) await p.locator('#ii-back').click();
     await p.locator('#invite-introduction[data-step="explore"]').waitFor();
     check('Back to Explore restores real filters and removes preview-only layout',
-      await p.locator('#discovery-community').isVisible() && await p.locator('#ii-showcase').count() === 0
+      await p.locator('#ef-btn').isVisible() && await p.locator('#ii-showcase').count() === 0
       && await p.locator('.ii-criteria').count() === 0
       && !await p.locator('body').evaluate((el) => el.classList.contains('invitation-showcase')));
     check('rapid Next and Back do not accumulate guide animations', await p.locator('.ii-card').evaluate((el) => el.getAnimations().length <= 1));

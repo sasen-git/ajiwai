@@ -66,4 +66,15 @@ async function start() {
   });
 }
 
-if (banner && wall && pause) start();
+// Load nothing until Explore is actually showing: the app shell holds every
+// view, and other views (the invitation room preview among them) must not
+// fetch the catalogue or its artwork in the background.
+if (banner && wall && pause) {
+  if ('IntersectionObserver' in window) {
+    const first = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      first.disconnect(); start();
+    });
+    first.observe(banner);
+  } else start();
+}
