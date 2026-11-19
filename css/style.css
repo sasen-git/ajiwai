@@ -5754,7 +5754,9 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   max-width: 64rem; margin: 0 auto 1.5rem;
   min-height: 13.5rem; display: grid; place-items: center;
   padding: 2.4rem 1.2rem;
-  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  /* a pale wash of the logo brown; the one tinted panel on Explore */
+  --soon-bg: #f1e9df;
+  background: var(--soon-bg); border: 1px solid #e3d6c7; border-radius: 14px;
   text-align: center;
 }
 .soon-wall {
@@ -5774,7 +5776,7 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 .soon-tile {
   position: relative; flex: none; overflow: hidden;
   width: 7.4rem; height: 9.6rem; margin-right: 1.1rem; border-radius: 3px;
-  background: #e9e9e9;
+  background: #e4d9cb;
 }
 .soon-tile.t1 { width: 9.4rem; height: 7rem; }
 .soon-tile.t2 { height: 11.2rem; }
@@ -5786,7 +5788,14 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 }
 .soon-tile img.on { opacity: 1; filter: blur(0) saturate(.85); }
 
-.soon-copy { max-width: 46rem; }
+.soon-copy { position: relative; max-width: 46rem; }
+/* a soft halo of the panel's own colour: the art dissolves before it reaches
+   the words, with no visible box or edge */
+.soon-copy::before {
+  content: ''; position: absolute; z-index: -1; inset: -2.2rem -5rem;
+  background: radial-gradient(ellipse closest-side, var(--soon-bg) 0%, var(--soon-bg) 58%, transparent 100%);
+  pointer-events: none;
+}
 .soon-eyebrow {
   margin: 0 0 .85rem; color: var(--accent-ink);
   font: .66rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -5818,7 +5827,7 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
 
 .soon-progress {
   width: 8.5rem; height: 1px; margin: 1.35rem auto 0;
-  background: var(--line); overflow: hidden;
+  background: #d8cab9; overflow: hidden;
 }
 .soon-progress i {
   display: block; height: 100%; background: var(--logo-cobalt);
@@ -5852,6 +5861,7 @@ body.room-full .vis-menu .vis-open { color: var(--room-muted); border-color: var
   .soon-tile.t2 { height: 7.8rem; }
   .soon-tile.t3 { width: 4.5rem; height: 5.8rem; }
   .soon-line { padding: 0 1.3rem; }
+  .soon-copy::before { inset: -1.6rem -1.5rem; }
   .soon-sub { font-size: .84rem; }
 }
 @media (prefers-reduced-motion: reduce) {
