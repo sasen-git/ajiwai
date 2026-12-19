@@ -69,6 +69,22 @@
 
     /* the demo sign-in nudge lives in css/header.css, shared with / */
 
+    .an-fold { margin: 1.2rem 0; border-block: 1px solid var(--line); padding-bottom: .15rem; }
+    .an-fold summary { cursor: pointer; padding: .95rem 0; font-weight: 600; }
+    #private-links { font-size: .86rem; }
+    #private-links summary { font-size: 1rem; }
+    #private-links p, #private-links small { color: var(--accent-ink); line-height: 1.5; }
+    #private-links form, .pl-bar, .pl-row { display:flex; gap:.8rem; flex-wrap:wrap; align-items:center; padding:.8rem 0; }
+    #private-links form { align-items:end; }
+    #private-links label { flex:1 1 10rem; min-width:0; font-size:.78rem; }
+    #private-links label:nth-child(2) { flex-grow:2; }
+    #private-links input, #private-links select { display:block; width:100%; padding:.6rem; margin-top:.35rem;
+      color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:6px; font:inherit; font-size:1rem; }
+    .pl-bar { justify-content:space-between; }
+    .pl-row { border-top:1px solid var(--line); }
+    .pl-row div { flex:1 1 13rem; min-width:0; overflow-wrap:anywhere; }
+    .pl-row small { display:block; }
+    .pl-row code { user-select:all; font-size:.78rem; }
     /* --- admin analytics --- */
     .admin-subnav { display: flex; gap: 1.4rem; border-bottom: 1px solid var(--line); margin-bottom: 1.2rem; }
     .asub { background: none; border: none; padding: .5rem 0; margin-bottom: -1px; font: inherit;
@@ -877,6 +893,27 @@
           <button type="button" id="an-purgemine" class="ghost-btn">Remove my own hits</button>
         </div>
         <div id="an-summary" class="an-cards"></div>
+        <details class="an-fold" id="private-links">
+          <summary>Private links</summary>
+          <p>All-time opens, including repeat visits. Signed-in owners and detected bots are excluded. Anyone with a link can share it.</p>
+          <form autocomplete="off">
+            <label>Page<select name="kind">
+              <option value="pitchdeck">Pitch deck</option>
+              <option value="works">Gallery</option>
+              <option value="about-me">About me</option>
+              <option value="go">Other link</option>
+            </select></label>
+            <label>Destination URL<input name="url" type="url" required maxlength="4096" placeholder="https://…" pattern="https://.*"></label>
+            <label>Private label<input name="label" required maxlength="100" placeholder="Recipient or group"></label>
+            <button class="btn small solid" type="submit">Create link</button>
+          </form>
+          <div class="pl-bar"><span role="status"></span><button type="button" class="ghost-btn">Refresh</button></div>
+          <div id="pl-list"></div>
+        </details>
+        <h3 class="an-vh">Every visitor <span id="an-vcount" class="opt"></span></h3>
+        <div id="an-visitors"></div>
+        <details class="an-fold">
+          <summary>Traffic breakdowns</summary>
         <div class="an-grid">
           <div class="an-panel folded"><h3>Top cities</h3><div id="an-cities" class="an-rows"></div></div>
           <div class="an-panel folded"><h3>Pages viewed</h3><div id="an-pages" class="an-rows"></div></div>
@@ -884,8 +921,7 @@
           <div class="an-panel folded"><h3>Invitation journey</h3><p class="muted">Distinct browsers at each milestone in this period, not a conversion rate. Skipping the tour is expected. Only new activity is recorded.</p><div id="an-onboarding" class="an-rows"></div></div>
           <div class="an-panel folded"><h3>Navigation (from → to)</h3><div id="an-trans" class="an-rows"></div></div>
         </div>
-        <h3 class="an-vh">Every visitor <span id="an-vcount" class="opt"></span></h3>
-        <div id="an-visitors"></div>
+        </details>
       </div>
 
       <div id="admin-moderation" hidden>
@@ -1207,6 +1243,7 @@
     <a href="/privacy">privacy</a>
   </footer>
 
+  <script type="module" src="js/private-links.js?v=1"></script>
   <script type="module" src="js/app.js?v=106"></script>
   <script type="module" src="js/coming-soon.js?v=2"></script>
 </body>

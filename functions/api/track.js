@@ -20,7 +20,7 @@ export function shouldSkipOwnVisit({ isOwn = false, trackOwn = false } = {}) {
 // datacenter matches hosting networks (real people use residential ISPs).
 const BOT_UA = /bot\b|crawl|spider|slurp|facebookexternalhit|facebookcatalog|embedly|slackbot|discordbot|telegrambot|whatsapp|redditbot|applebot|bingbot|googlebot|yandex|baidu|duckduckbot|sogou|petalbot|semrush|ahrefs|mj12|dotbot|headless|phantom|puppeteer|playwright|python-requests|python-urllib|go-http-client|curl\/|wget\/|libwww|okhttp|axios\/|node-fetch|lighthouse|pagespeed|gtmetrix|uptimerobot|pingdom|statuscake|site24x7|datadog|newrelic|prerender|monitor/i;
 const DATACENTER = /amazon|aws|google|cloud|microsoft|azure|digitalocean|linode|akamai|fastly|cloudflare|ovh|hetzner|leaseweb|vultr|scaleway|contabo|choopa|m247|colo(?:cation)?|data ?cent(?:er|re)|hosting|vps|servers?\b/i;
-function looksAutomated(ua, cf, webdriver) {
+export function looksAutomated(ua, cf, webdriver) {
   if (webdriver) return true;                           // navigator.webdriver: a driven browser
   if (cf.verifiedBotCategory) return true;              // Cloudflare-verified crawler
   if (ua && BOT_UA.test(ua)) return true;
